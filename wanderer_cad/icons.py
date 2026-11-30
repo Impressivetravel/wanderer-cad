@@ -93,10 +93,9 @@ class _IconPen:
 
 # ---- Icônes de la barre d'outils : dessin SVG (grille 24) converti en triangles colorés ----
 ICON_SET = "_c16"          # version du dessin des icônes
-ICON_PALETTES = (('EARTH', "Atlas", "One muted color per tool family (recommended)", 'e'),
-                 ('BLUE', "Blueprint", "White icons, light blue for what the tool creates or modifies", 'b'),
-                 ('AMBER', "Ochre", "The original look: white icons, ochre for what the tool creates", 'a'),
-                 ('TARGET', "Target", "Dimmed grey icons: only what the tool creates or modifies lights up, in signal red", 't'))
+ICON_PALETTES = (('EARTH', "Wanderer Classic", "One muted color per tool family (recommended)", 'e'),
+                 ('BLUE', "Wanderer Blueprint", "White icons, light blue for what the tool creates or modifies", 'b'),
+                 ('AMBER', "Wanderer Ochre", "The original look: white icons, ochre for what the tool creates", 'a'))
 
 
 def icon_suffix():
@@ -565,6 +564,14 @@ ICON_SVG["walk"] = ('<path class="pf" d="M7,23L9.8,8.9L8,9.6V13H6V8.3l5.05-2.15Q
                     'L9.1,23H7Z"/>'
                     '<path class="pf" d="M12.09,4.91Q11.5,4.32 11.5,3.5q0-0.83 0.59-1.41T13.5,1.5t1.41,0.59T15.5,3.5'
                     'q0,0.82-0.59,1.41T13.5,5.5T12.09,4.91Z"/>')
+ICON_SVG["zoom_window"] = ('<rect class="n" x="2.5" y="3" width="13" height="10.5" rx="1" stroke-dasharray="2.4 2.4"/>'
+                           '<circle class="a" cx="14.5" cy="14" r="4.3"/><path class="a" d="M17.6 17.1 21.2 20.7"/>')   # loupe sur un cadre
+ICON_SVG["zoom_selected"] = ('<rect class="af" x="4" y="5" width="8" height="7" rx="1"/><path class="n" d="M2.5 7V3.5H6M10 3.5h3.5V7M13.5 10.5V14H10M6 14H2.5v-3.5"/>'
+                             '<circle class="a" cx="15.5" cy="15.5" r="4"/><path class="a" d="M18.4 18.4 21.4 21.4"/>')   # sélection cadrée + loupe
+ICON_SVG["zoom_extents"] = ('<rect class="n" x="2.5" y="3" width="13" height="11" rx="1"/><rect class="af" x="5" y="5.5" width="3.5" height="3" rx=".5"/><rect class="af" x="9.5" y="8.5" width="3.5" height="3" rx=".5"/>'
+                            '<circle class="a" cx="15.5" cy="15.5" r="4"/><path class="a" d="M18.4 18.4 21.4 21.4"/>')   # tout le cadre + loupe
+ICON_SVG["zoom_target"] = ('<circle class="n" cx="9.5" cy="9.5" r="6.5" stroke-dasharray="2.2 2.2"/><path class="n" d="M9.5 6v7M6 9.5h7"/>'
+                           '<circle class="a" cx="15.5" cy="15.5" r="4"/><path class="a" d="M18.4 18.4 21.4 21.4"/>')   # cible + loupe
 ICON_SVG["break"] = '<path class="n" d="M2 12h7M15 12h7"/><path class="g" d="M10.5 12h3"/><circle class="af" cx="9" cy="12" r="1.7"/><circle class="af" cx="15" cy="12" r="1.7"/>'
 ICON_SVG["match_props"] = '<rect class="n" x="2.5" y="4.5" width="7" height="7"/><rect class="af" x="14.5" y="12.5" width="7" height="7"/><path class="a" d="M9.5 8L15 8L18 10.5"/><path class="af" d="M18.9 11.6L15.9 11.2L17.6 9.2z"/>'
 ICON_SVG['dim_edit'] = '<path class="n" d="M3 13v8M21 13v8"/><path class="a" d="M3.60 16.00L20.40 16.00"/><path class="af" d="M3.60 16.00L5.80 15.08L5.80 16.92zM20.40 16.00L18.20 16.92L18.20 15.08z"/><path class="n" d="M12 3v9"/><path class="n" d="M9.5 5.5 12 3l2.5 2.5M9.5 9.5 12 12l2.5-2.5"/>'
@@ -617,6 +624,10 @@ ICON_SVG.update({
     'dup_face_border': '<path class="n" d="M4 17V9L12 5L20 9V17L12 21Z"/><path class="g" d="M12 13V21" stroke-dasharray="1.4 1.4"/><path class="af" d="M4 9L12 5L20 9L12 13Z" opacity=".55"/><path class="a" d="M4 9L12 5L20 9L12 13Z"/>',
     'dup_edge': '<path class="n" d="M4 17V9L12 5L20 9V17L12 21Z"/><path class="g" d="M4 9L12 13L20 9M12 13V21" stroke-dasharray="1.4 1.4"/><path class="a" d="M12 5L20 9"/><circle class="a" cx="12" cy="5" r="1.6"/><circle class="a" cx="20" cy="9" r="1.6"/>',
     'merge_faces': '<path class="g" d="M12 4V20M3 12H21" stroke-dasharray="1.4 1.4"/><rect class="af" x="3" y="4" width="18" height="16" rx="1.5"/><rect class="a" x="3" y="4" width="18" height="16" rx="1.5"/>',
+    'smash': '<path class="n" d="M3 9C5 4 9 4 11 8S5 15 3 9Z"/><path class="n" d="M12.6 11H15.2M13.9 9.6L15.3 11L13.9 12.4"/><path class="af" d="M16.5 7L22 6L21.5 16L16 15Z"/><path class="a" d="M16.5 7L22 6L21.5 16L16 15Z"/>',
+    'squish': '<path class="n" d="M3 12C3 7 7 5 9 8C11 5 13 9 11 13C9 17 4 16 3 12Z"/><path class="n" d="M13 11H15.6M14.3 9.6L15.7 11L14.3 12.4"/><path class="af" d="M17 6C19 7 21 6 22 6L21 11L22 16C20 15 18 16 17 16L18 11Z"/><path class="a" d="M17 6C19 7 21 6 22 6L21 11L22 16C20 15 18 16 17 16L18 11Z"/>',
+    'squishback': '<rect class="n" x="2" y="6" width="7" height="10" rx="0.6"/><circle class="n" cx="5.5" cy="11" r="1.6"/><path class="n" d="M10.4 11H13M11.7 9.6L13.1 11L11.7 12.4"/><path class="af" d="M15 7C17 5 21 5 22 8V15C21 12 17 12 15 14Z"/><path class="a" d="M15 7C17 5 21 5 22 8V15C21 12 17 12 15 14Z"/><ellipse class="a" cx="18.6" cy="10" rx="1.6" ry="1.2"/>',
+    'flow_srf': '<rect class="n" x="2" y="13" width="8" height="4" rx="0.5"/><path class="n" d="M4 15H8"/><path class="n" d="M11 15H13.4M12.2 13.6L13.6 15L12.2 16.4"/><path class="af" d="M14.5 16C15 9 21 6 22.5 7.5L22 12C20 11 17 13 16.5 17Z"/><path class="a" d="M14.5 16C15 9 21 6 22.5 7.5L22 12C20 11 17 13 16.5 17Z"/><path class="a" d="M17 13.5C18 11 20 9.6 21.6 9.6"/>',
     'unroll': '<ellipse class="n" cx="8" cy="6" rx="4" ry="1.8"/><path class="n" d="M4 6V16C4 18.4 12 18.4 12 16V6"/><path class="n" d="M14 11H16.6M15.3 9.6L16.7 11L15.3 12.4"/><rect class="af" x="17.6" y="5" width="4.9" height="12" rx="0.8"/><rect class="a" x="17.6" y="5" width="4.9" height="12" rx="0.8"/>',
     'rebuild_srf': '<path class="g" d="M3 17L7 7L12 11L17 5L21 14" stroke-dasharray="1.4 1.4"/><path class="a" d="M3 17C5 12 8 9 12 9C16 9 19 11 21 14"/><circle class="a" cx="3" cy="17" r="1.4"/><circle class="a" cx="9" cy="10" r="1.4"/><circle class="a" cx="15" cy="10" r="1.4"/><circle class="a" cx="21" cy="14" r="1.4"/>',
     'orient': '<rect class="n" x="3" y="12" width="7" height="7" rx="1"/><path class="g" d="M6.5 12V8M3 15.5H1" stroke-dasharray="1.4 1.4"/><path class="a" d="M14 11L18 6M14 11L20 12"/><g transform="rotate(-30 17 15)"><rect class="af" x="13.5" y="13" width="7" height="7" rx="1"/></g><path class="n" d="M11 15L13 14M12.3 12.5L13.8 14.2L11.9 15"/>',
@@ -1164,14 +1175,14 @@ def _icon_bytes(kind="move"):
 ICON_FAMILY_COLORS = ((169, 185, 209), (224, 144, 122), (169, 189, 126), (227, 184, 99),
                       (185, 154, 196), (217, 168, 140), (201, 163, 107), (143, 194, 189), (214, 140, 170))
 ICON_FAMILIES = (
-    ("select", "sel_box", "sel_circle", "lasso", "stretch", "move", "copy", "rotate", "scale", "scale_2d", "scale_1d", "scale_size", "mirror", "array_l", "array_r", "array_p", "align", "orient", "orient3pt", "walk", "wanderer"),
+    ("select", "sel_box", "sel_circle", "lasso", "stretch", "move", "copy", "rotate", "scale", "scale_2d", "scale_1d", "scale_size", "mirror", "array_l", "array_r", "array_p", "align", "orient", "orient3pt", "walk", "wanderer", "zoom_window", "zoom_extents", "zoom_selected", "zoom_target"),
     ("join", "explode", "trim", "cut", "divide", "overkill", "split_face", "bool_u", "bool_d", "bool_i", "bool_s", "fillet", "chamfer", "fillet_c", "chamfer_c", "offset_srf", "offset",
      "block", "block_insert", "extend_crv", "merge_faces", "slice", "break", "match_props"),
     ("polyline", "xline", "curve_cp", "curve_i", "pen", "sketch", "point", "rect", "circle", "circle_d", "ellipse_c", "ellipse_d", "ellipse_f", "ellipse_k",
      "poly_c", "poly_k", "poly_a", "poly_e", "poly_s", "arc", "arc3", "project_curve",
      "blend_crv", "match_crv", "rebuild_crv", "simplify_crv", "change_degree", "insert_point", "remove_point", "intersect", "section", "contour", "dup_border", "dup_edge", "dup_face_border"),
     ("plane", "srf_pts", "planar_srf", "edge_srf", "network_srf", "patch", "extrude", "extrude_path", "revolve", "rail_revolve", "loft", "sweep", "sweep2"),
-    ("blend_srf", "match_srf", "fillet_srf", "chamfer_srf", "extend_srf", "split_iso", "untrim", "untrim_holes", "thicken", "cap", "shell", "extract_srf", "unroll", "rebuild_srf"),
+    ("blend_srf", "match_srf", "fillet_srf", "chamfer_srf", "extend_srf", "split_iso", "untrim", "untrim_holes", "thicken", "cap", "shell", "extract_srf", "unroll", "smash", "squish", "squishback", "flow_srf", "rebuild_srf"),
     ("box", "cylinder", "cone", "tcone", "pyramid", "tpyramid", "tube", "sphere", "ellipsoid", "tsphere", "torus", "pipe"),
     ("light_point", "light_spot", "light_sun", "light_area", "camera", "camera_target"),
     ("dim", "dim_chain", "dim_ord", "dim_arc", "dim_r", "dim_a", "note", "text", "center_mark", "dim_edit", "hatch", "hatch_region", "area", "dist", "id_point", "make2d", "clip_plane", "boundary", "layout", "detail", "callout"),
@@ -1197,17 +1208,6 @@ def _family_recolor(kind, data):
     n = (len(data) - 8) // 6
     off = 8 + 2 * n
     out = bytearray(data)
-    if palette == 'TARGET':     # contexte grisé, seule la cible (ce que l'outil crée) en rouge signal
-        for v in range(n):
-            o = off + 4 * v
-            c = (out[o], out[o + 1], out[o + 2])
-            if c in _ICON_ACCENT_RGB:
-                out[o], out[o + 1], out[o + 2] = 255, 70, 78
-            elif c in _ICON_CONTEXT_RGB:
-                out[o], out[o + 1], out[o + 2] = 160, 160, 166
-            elif c in _ICON_REF_RGB:
-                out[o], out[o + 1], out[o + 2] = 96, 96, 102
-        return bytes(out)
     r, g, b = (106, 169, 255) if palette == 'BLUE' else ICON_FAMILY_COLORS[fi]
     for v in range(n):
         o = off + 4 * v

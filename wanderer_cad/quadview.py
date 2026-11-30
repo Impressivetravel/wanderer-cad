@@ -1221,18 +1221,14 @@ def register_quad_keymap():
         for name in ("3D View Generic", "3D View"):
             km = kc.keymaps.new(name=name, space_type='VIEW_3D')
             kmi = km.keymap_items.new(DESSIN_OT_quad_sidebar.bl_idname, 'N', 'PRESS')
-            _QUAD_KEYMAPS.append((km, kmi))
+            _QUAD_KEYMAPS.append((km, kmi, km.name, kmi.idname))
     except (AttributeError, RuntimeError, TypeError):
         pass
 
 
 def unregister_quad_keymap():
-    for km, kmi in _QUAD_KEYMAPS:
-        try:
-            km.keymap_items.remove(kmi)
-        except (RuntimeError, ReferenceError, TypeError):
-            pass
-    _QUAD_KEYMAPS.clear()
+    from .keymap_safe import remove_keymap_items
+    remove_keymap_items(_QUAD_KEYMAPS)
 
 
 def quad_leave_then(context, then):

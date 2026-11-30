@@ -543,7 +543,8 @@ CMD_ALIASES = {
     # commandes Rhino de la 2.96.124 (une seule entrée dans la ligne de commande : l'outil de la barre)
     "pipe_tool": "pipe", "intersect_tool": "int intersect", "section_tool": "sec section", "contour_tool": "contour",
     "extract_srf_tool": "extractsrf", "dup_border_tool": "dupborder", "dup_edge_tool": "dupedge", "dup_face_border_tool": "dupfaceborder", "extend_crv_tool": "extend ex extendcrv extendcurve lengthen", "boundary_tool": "bo boundary bpoly", "break_crv_tool": "br break breakatpoint", "match_props_tool": "ma matchprop matchproperties painter",
-    "merge_faces_tool": "mergeallfaces mergeallcoplanarfaces", "unroll_tool": "unroll unrollsrf",
+    "merge_faces_tool": "mergeallfaces mergeallcoplanarfaces", "unroll_tool": "unroll unrollsrf", "smash_tool": "smash", "squish_tool": "squish",
+    "squishback_tool": "squishback sqb", "flow_srf_tool": "flowalongsrf flowsrf flow",
     "rebuild_srf_tool": "rebuildsrf", "orient_tool": "orient orient2pt", "orient3pt_tool": "orient3pt o3pt", "slice_tool": "slice quickslice",
 }
 

@@ -903,7 +903,7 @@ class DESSIN_OT_extract_srf(_FacePickOp):
     def show_prompt(self):
         n = len(self.made)
         set_prompt(self.area, "Extract Surface: click a face" + (f"  ({n} extracted)" if n else "")
-                   + f"  |  C: copy = {'yes' if self.copy else 'no'}  |  Enter / Esc: finish")
+                   + f"   |   C: copy = {'yes' if self.copy else 'no'}   |   Enter / Esc: finish")
 
     def hover(self, context, obj, idx, loc):
         key = (obj.name, idx)
@@ -996,7 +996,7 @@ class DESSIN_OT_dup_edge(_FacePickOp):
 
     def show_prompt(self):
         n = len(self.made)
-        set_prompt(self.area, "Duplicate Edge: click near an edge" + (f"  ({n} created)" if n else "") + "  |  Enter / Esc: finish")
+        set_prompt(self.area, "Duplicate Edge: click near an edge" + (f"  ({n} created)" if n else "") + "   |   Enter / Esc: finish")
 
     def free_bm(self):
         c = getattr(self, "_bmc", None)
@@ -1095,7 +1095,7 @@ class DESSIN_OT_dup_face_border(DESSIN_OT_dup_edge):
 
     def show_prompt(self):
         n = len(self.made)
-        set_prompt(self.area, "Duplicate Face Border: click a face" + (f"  ({n} created)" if n else "") + "  |  Enter / Esc: finish")
+        set_prompt(self.area, "Duplicate Face Border: click a face" + (f"  ({n} created)" if n else "") + "   |   Enter / Esc: finish")
 
     def chain(self, obj, idx, loc):
         c = getattr(self, "_bmc", None)

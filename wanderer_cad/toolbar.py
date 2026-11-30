@@ -10,7 +10,7 @@ class DESSIN_TT_deplacer(bpy.types.WorkSpaceTool):
     bl_space_type = 'VIEW_3D'
     bl_context_mode = 'OBJECT'
     bl_idname = "dessin.deplacer_tool"
-    bl_label = "Move (base → destination)"
+    bl_label = "Move"
     bl_description = ("Moves the selection with a snapped base point and destination point. Shift: orthogonal, C: copy, type a distance then Enter")
     bl_icon = "ops.transform.translate"
     bl_widget = None
@@ -31,7 +31,7 @@ class DESSIN_TT_copier(bpy.types.WorkSpaceTool):
     bl_space_type = 'VIEW_3D'
     bl_context_mode = 'OBJECT'
     bl_idname = "dessin.copier_tool"
-    bl_label = "Copy (base → destinations)"
+    bl_label = "Copy"
     bl_description = ("Copies the selection with a base point then several snapped destinations. Shift: orthogonal, type a distance then Enter, Enter/Esc: finish")
     bl_icon = "ops.transform.translate"
     bl_widget = None
@@ -139,7 +139,7 @@ class DESSIN_TT_polyligne(bpy.types.WorkSpaceTool):
     bl_space_type = 'VIEW_3D'
     bl_context_mode = 'OBJECT'
     bl_idname = "dessin.polyligne_tool"
-    bl_label = "Polyline (point by point)"
+    bl_label = "Polyline"
     bl_description = ("Draws a polyline point by point with snapping; click the first point to close the shape, Enter to finish, length can be typed")
     bl_icon = "ops.gpencil.draw"
     bl_widget = None
@@ -160,7 +160,7 @@ class DESSIN_TT_plan(bpy.types.WorkSpaceTool):
     bl_space_type = 'VIEW_3D'
     bl_context_mode = 'OBJECT'
     bl_idname = "dessin.plan_tool"
-    bl_label = "Plane (first corner → opposite corner)"
+    bl_label = "Plane"
     bl_description = ("Draws a plane with the mouse with snapping, starting from the chosen point (C: from center, type width / Tab / height then Enter)")
     bl_icon = "ops.mesh.primitive_plane_add_gizmo"
     bl_widget = None
@@ -180,7 +180,7 @@ class DESSIN_TT_rotation(bpy.types.WorkSpaceTool):
     bl_space_type = 'VIEW_3D'
     bl_context_mode = 'OBJECT'
     bl_idname = "dessin.rotation_tool"
-    bl_label = "Rotate (center, reference, angle)"
+    bl_label = "Rotate"
     bl_description = ("Rotates the selection: center, reference point, target point or typed angle. R: Reference (reference angle by two points, then the new angle). Shift: 15° steps, C: copy")
     bl_icon = "ops.transform.rotate"
     bl_widget = None
@@ -414,19 +414,20 @@ DESSIN_TT_tore = _draw_tool_cls(
     "DESSIN_TT_tore", "dessin.tore_tool", "dessin.tore", "Torus",
     "Torus: center, major radius then tube radius",
     "Center, major radius, tube radius  ·  type R, Tab, r")
-DESSIN_TT_cylindre._in_group = True
+# deux menus déroulants : Box (faces planes : Box, Pyramid, Truncated Pyramid) et Cylinder (solides arrondis : Cylinder,
+# Cone, Truncated Cone, Tube, Sphere, Ellipsoid, Truncated Sphere, Torus), côte à côte dans la barre
 DESSIN_TT_cone._in_group = True
 DESSIN_TT_cone_tronque._in_group = True
 DESSIN_TT_pyramide._in_group = True
 DESSIN_TT_pyramide_tronquee._in_group = True
 DESSIN_TT_tube._in_group = True
 DESSIN_TT_ellipsoide._in_group = True
-DESSIN_TT_sphere._in_group = True          # Sphere et ses variantes : dans le menu déroulant de Box
+DESSIN_TT_sphere._in_group = True          # Sphere et ses variantes : dans le menu déroulant de Cylinder
 DESSIN_TT_sphere_tronquee._in_group = True
 DESSIN_TT_tore._in_group = True
 
 DESSIN_TT_cotation = _draw_tool_cls(
-    "DESSIN_TT_cotation", "dessin.cotation_tool", "dessin.cotation", "Dimension (measure)",
+    "DESSIN_TT_cotation", "dessin.cotation_tool", "dessin.cotation", "Dimension",
     "Measures and dimensions: two points then the position of the dimension line (D: aligned / horizontal / vertical)",
     "Two points then the dimension line  ·  D: aligned / horizontal / vertical")
 
@@ -655,7 +656,7 @@ DESSIN_TT_srf_corners = _draw_tool_cls(
     "Surface from 3 or 4 corner points, with snapping (the 4th click finishes, Enter after the 3rd: triangle)",
     "Click the 3 or 4 corners  ·  4th click: finish  ·  Enter after the 3rd corner: triangle  ·  Backspace: undo last point")
 DESSIN_TT_pen = _draw_tool_cls(
-    "DESSIN_TT_pen", "dessin.pen_tool", "dessin.pen", "Pen (Bezier)",
+    "DESSIN_TT_pen", "dessin.pen_tool", "dessin.pen", "Pen",
     "Bezier curve with anchor points and handles: click = corner point, click and drag = smooth point (Alt while dragging: break the handle)",
     "Click: corner point  ·  click and drag: smooth point  ·  Alt: break the handle  ·  click the first point: close  ·  Enter: finish  ·  Backspace: undo last point")
 DESSIN_TT_point = _draw_tool_cls(
@@ -1089,6 +1090,24 @@ DESSIN_TT_unroll = _pick_then_run_tool(
     "DESSIN_TT_unroll", "dessin.unroll_tool", "dessin.unroll", "Unroll Surface",
     "Like UnrollSrf: flattens a developable surface (cylinder, cone, folded plates) onto the construction plane, true lengths. Click the surface, then Enter",
     "Click the surfaces  ·  Enter / Space: unroll  ·  Esc: leave")
+DESSIN_TT_smash = _pick_then_run_tool(
+    "DESSIN_TT_smash", "dessin.smash_tool", "dessin.smash", "Smash",
+    "Like Smash: flattens any surface, even one that does not unroll (simple, approximate lengths). Click the surfaces, then Enter",
+    "Click the surfaces  ·  Enter / Space: flat pattern  ·  Esc: leave")
+DESSIN_TT_squish = _pick_then_run_tool(
+    "DESSIN_TT_squish", "dessin.squish_tool", "dessin.squish", "Squish",
+    "Like Squish: flattens a surface as a material would (fabric, leather, sheet: springs, like a cloth). Click the surfaces, then Enter",
+    "Click the surfaces  ·  Enter / Space: flat pattern, then choose the material in the window  ·  Esc: leave")
+DESSIN_TT_squishback = _pick_then_run_tool(
+    "DESSIN_TT_squishback", "dessin.squishback_tool", "dessin.squishback", "SquishBack",
+    "Like SquishBack: brings what is drawn on a flat pattern (Smash, Squish) back onto the 3D surface. Click the curves or objects, then Enter",
+    "Click the curves or objects drawn on the pattern  ·  Enter / Space: back onto the surface  ·  Esc: leave")
+DESSIN_TT_flow_srf = _pick_then_run_tool(
+    "DESSIN_TT_flow_srf", "dessin.flow_srf_tool", "dessin.flow_srf", "Flow Along Surface",
+    "Like FlowAlongSrf: wraps objects lying on a flat base surface onto a curved target surface. Click the objects and the base, the target last, then Enter",
+    "Click the objects and the flat base, then the target surface last  ·  Enter / Space: wrap  ·  Esc: leave")
+for _t in (DESSIN_TT_smash, DESSIN_TT_squish, DESSIN_TT_squishback, DESSIN_TT_flow_srf):
+    _t._in_group = True             # menu déroulant d'Unroll Surface
 DESSIN_TT_rebuild_srf = _pick_then_run_tool(
     "DESSIN_TT_rebuild_srf", "dessin.rebuild_srf_tool", "dessin.rebuild_srf", "Rebuild Surface",
     "Like Rebuild: rebuilds a surface made of a grid of quads with the number of points you choose in U and V. Click the surface, then Enter",
@@ -1111,6 +1130,33 @@ DESSIN_TT_walk = _draw_tool_cls(
     "and mouse sensitivity are set in Preferences > Navigation > Walk",
     "Click in the view to walk  ·  W A S D: move  ·  mouse: look  ·  Q / E: down / up  ·  Shift: faster  ·  "
     "Alt: slower  ·  wheel: speed  ·  Tab: gravity  ·  click / Enter: confirm  ·  Esc / right click: cancel", hover=False)
+DESSIN_TT_zoom_window = _draw_tool_cls(
+    "DESSIN_TT_zoom_window", "dessin.zoom_window_tool", "dessin.zoom_window", "Zoom Window",
+    "Like Zoom Window: drag a rectangle around the part to see, the view zooms on it. Ctrl + drag: zoom out. "
+    "Then back to Select. Command line: zw",
+    "Drag a rectangle: zoom on it  ·  Ctrl + drag: zoom out  ·  then back to Select", hover=False)
+DESSIN_TT_zoom_selected = type("DESSIN_TT_zoom_selected", (bpy.types.WorkSpaceTool,), {
+    "bl_space_type": 'VIEW_3D', "bl_context_mode": 'OBJECT', "bl_idname": "dessin.zoom_selected_tool",
+    "bl_label": "Zoom Selected",
+    "bl_description": "Like Zoom Selected: the view frames the selected objects at once, then back to Select. Command line: zs",
+    "bl_icon": "ops.generic.select_box", "bl_widget": None, "bl_keymap": (), "dessin_icon": "zoom_selected",
+    "dessin_hint": "Click: frame the selection"})
+DESSIN_TT_zoom_extents = type("DESSIN_TT_zoom_extents", (bpy.types.WorkSpaceTool,), {
+    "bl_space_type": 'VIEW_3D', "bl_context_mode": 'OBJECT', "bl_idname": "dessin.zoom_extents_tool",
+    "bl_label": "Zoom Extents",
+    "bl_description": "Like Zoom Extents: the view frames all the objects at once (on a layout: the whole sheet), then back to Select. Command line: z",
+    "bl_icon": "ops.generic.select_box", "bl_widget": None, "bl_keymap": (), "dessin_icon": "zoom_extents",
+    "dessin_hint": "Click: frame everything"})
+DESSIN_TT_zoom_target = _draw_tool_cls(
+    "DESSIN_TT_zoom_target", "dessin.zoom_target_tool", "dessin.zoom_target", "Zoom Target",
+    "Like Zoom Target: click the point to look at, move out and click for the size of the area, the view zooms on it. "
+    "A single click centers the view on the point. Then back to Select. Command line: zt",
+    "Click the target point, move out, click  ·  single click: center the view  ·  Esc: cancel", hover=False)
+DESSIN_TT_zoom_selected._in_group = True      # menu déroulant de Zoom Window
+DESSIN_TT_zoom_extents._in_group = True
+for _t in (DESSIN_TT_zoom_window, DESSIN_TT_zoom_extents, DESSIN_TT_zoom_selected, DESSIN_TT_zoom_target):
+    _t.dessin_cmd_hidden = True    # la ligne de commande a déjà zw / zs / zt (sans doublon dans les suggestions)
+DESSIN_TT_zoom_target._in_group = True
 DESSIN_TT_slice = _draw_tool_cls(
     "DESSIN_TT_slice", "dessin.slice_tool", "dessin.slice", "Slice",
     "Like QuickSlice in 3ds Max: slices meshes with a plane defined by a line of two points. Only the edges of the cut are added, the object stays in one piece. In Edit mode, only the selected faces are sliced",
@@ -1123,8 +1169,9 @@ DESSIN_TT_extend_crv.dessin_icon = "extend_crv"
 for _t, _k in ((DESSIN_TT_pipe, "pipe"), (DESSIN_TT_intersect, "intersect"), (DESSIN_TT_section, "section"), (DESSIN_TT_contour, "contour"),
                (DESSIN_TT_extract_srf, "extract_srf"), (DESSIN_TT_dup_border, "dup_border"), (DESSIN_TT_dup_edge, "dup_edge"), (DESSIN_TT_dup_face_border, "dup_face_border"),
                (DESSIN_TT_merge_faces, "merge_faces"), (DESSIN_TT_unroll, "unroll"), (DESSIN_TT_rebuild_srf, "rebuild_srf"),
+               (DESSIN_TT_smash, "smash"), (DESSIN_TT_squish, "squish"), (DESSIN_TT_squishback, "squishback"), (DESSIN_TT_flow_srf, "flow_srf"),
                (DESSIN_TT_orient, "orient"), (DESSIN_TT_orient3pt, "orient3pt"), (DESSIN_TT_slice, "slice"),
-               (DESSIN_TT_walk, "walk")):
+               (DESSIN_TT_walk, "walk"), (DESSIN_TT_zoom_window, "zoom_window"), (DESSIN_TT_zoom_target, "zoom_target")):
     _t.dessin_icon = _k
 DESSIN_TT_toolbar_switch = type("DESSIN_TT_toolbar_switch", (bpy.types.WorkSpaceTool,), {
     "bl_space_type": 'VIEW_3D', "bl_context_mode": 'OBJECT', "bl_idname": "dessin.toolbar_switch",
@@ -1136,9 +1183,11 @@ DESSIN_TT_toolbar_switch = type("DESSIN_TT_toolbar_switch", (bpy.types.WorkSpace
 RHINO_TOOLS = {
     "curves": [DESSIN_TT_intersect, DESSIN_TT_section, DESSIN_TT_contour, DESSIN_TT_dup_border, DESSIN_TT_dup_face_border, DESSIN_TT_dup_edge],
     "transform": [DESSIN_TT_orient, DESSIN_TT_orient3pt],      # dans le menu déroulant d'Align
-    "nav": [DESSIN_TT_toolbar_switch, DESSIN_TT_walk],         # juste à côté de Select : outils Wanderer / Blender, Walk
+    "nav": [DESSIN_TT_toolbar_switch, DESSIN_TT_walk,
+            [DESSIN_TT_zoom_window, DESSIN_TT_zoom_extents, DESSIN_TT_zoom_selected, DESSIN_TT_zoom_target]],   # W en tête, Select, Walk, menu des zooms
     "modify": [DESSIN_TT_extend_crv, DESSIN_TT_break, DESSIN_TT_match_props, DESSIN_TT_merge_faces, DESSIN_TT_slice],
-    "srf_edit": [DESSIN_TT_extract_srf, DESSIN_TT_unroll, DESSIN_TT_rebuild_srf],
+    "srf_edit": [DESSIN_TT_extract_srf, DESSIN_TT_unroll, DESSIN_TT_smash, DESSIN_TT_squish, DESSIN_TT_squishback,
+                 DESSIN_TT_flow_srf, DESSIN_TT_rebuild_srf],
     "solids": [DESSIN_TT_pipe],
     "annotation": [DESSIN_TT_boundary],
 }
@@ -1168,7 +1217,9 @@ LAYOUT_TOOLS = [DESSIN_TT_layout, DESSIN_TT_layout_detail, DESSIN_TT_detail_call
 
 # ordre dans la barre d'outils (un séparateur avant chaque famille)
 # Polyline, Control Point Curve, Interpolate Curve, Pen et Sketch : côte à côte dans la barre, sans menu déroulant
-for _t in (DESSIN_TT_srf_corners, DESSIN_TT_planar_srf, DESSIN_TT_edge_srf, DESSIN_TT_network_srf, DESSIN_TT_patch,      # tête : Plane
+# Plane, Surface from Corner Points et Planar Surface : côte à côte dans la barre ; Edge Surface, Network Surface et Patch
+# dans le menu déroulant de Planar Surface (surfaces faites à partir de courbes)
+for _t in (DESSIN_TT_edge_srf, DESSIN_TT_network_srf, DESSIN_TT_patch,                             # tête : Planar Surface
            DESSIN_TT_extrude_srf, DESSIN_TT_extrude_path,                                          # tête : Extrude Curve
            DESSIN_TT_rail_revolve,                                                                 # tête : Revolve
            DESSIN_TT_sweep1, DESSIN_TT_sweep2):                                                    # tête : Loft
@@ -1217,11 +1268,11 @@ TOOL_ORDER = (
     (DESSIN_TT_plan, "plane", False),
     (DESSIN_TT_srf_corners, "srf_pts", False),
     (DESSIN_TT_boite, "box", True),
+    (DESSIN_TT_pyramide, "pyramid", False),
+    (DESSIN_TT_pyramide_tronquee, "tpyramid", False),
     (DESSIN_TT_cylindre, "cylinder", False),
     (DESSIN_TT_cone, "cone", False),
     (DESSIN_TT_cone_tronque, "tcone", False),
-    (DESSIN_TT_pyramide, "pyramid", False),
-    (DESSIN_TT_pyramide_tronquee, "tpyramid", False),
     (DESSIN_TT_tube, "tube", False),
     (DESSIN_TT_sphere, "sphere", False),
     (DESSIN_TT_ellipsoide, "ellipsoid", False),

@@ -137,6 +137,82 @@ def layer_color_key(col):
     return (0, int(round(h * 24.0)) % 24, round(-li, 3))     # teintes voisines (15°) ensemble ; le rouge fait le tour
 
 
+def collection_color_icon(c):
+    """Icône de collection dans sa couleur (Color Tag), comme dans l'Outliner."""
+    tag = getattr(c, "color_tag", 'NONE')
+    return ("COLLECTION_" + tag) if tag and tag.startswith("COLOR_") else 'OUTLINER_COLLECTION'
+
+
+_LINE_ICONS = {"coll": None, "ids": {}}
+
+
+def collection_line_icon(c):
+    """Icône « trait vertical » dans la couleur de la collection (Color Tag) : posée dans la marge des lignes qu'elle
+    contient, elle dessine le trait de couleur de l'Outliner. 0 : collection sans couleur."""
+    tag = getattr(c, "color_tag", 'NONE') if c is not None else 'NONE'
+    if not tag or not tag.startswith("COLOR_"):
+        return 0
+    ids = _LINE_ICONS["ids"]
+    if tag in ids:
+        return ids[tag]
+    try:
+        import numpy as np
+        if _LINE_ICONS["coll"] is None:
+            from bpy.utils import previews
+            _LINE_ICONS["coll"] = previews.new()
+        idx = int(tag[-2:]) - 1
+        try:
+            col = tuple(bpy.context.preferences.themes[0].collection_color[idx].color)
+        except (AttributeError, IndexError):
+            col = ((0.89, 0.38, 0.36), (0.95, 0.64, 0.33), (0.95, 0.86, 0.33), (0.48, 0.8, 0.48),
+                   (0.36, 0.71, 0.92), (0.55, 0.35, 0.85), (0.78, 0.45, 0.72), (0.48, 0.33, 0.25))[idx]
+        px = np.zeros((32, 32, 4), dtype=np.float32)
+        px[:, 15:18, :3] = col[:3]
+        px[:, 15:18, 3] = 1.0
+        pv = _LINE_ICONS["coll"].new("line_" + tag)
+        pv.icon_size = (32, 32)
+        pv.icon_pixels_float = px.ravel()
+        ids[tag] = pv.icon_id
+        return pv.icon_id
+    except Exception:          # sans interface (tests en arrière-plan) : pas de trait
+        ids[tag] = 0
+        return 0
+
+
+def line_icons_free():
+    coll = _LINE_ICONS["coll"]
+    _LINE_ICONS["coll"] = None
+    _LINE_ICONS["ids"].clear()
+    if coll is not None:
+        try:
+            from bpy.utils import previews
+            previews.remove(coll)
+        except (RuntimeError, AttributeError, KeyError):
+            pass
+
+
+def collection_chain(scene, c):
+    """Les collections au-dessus de c, de la plus haute à c (sans la collection de la scène)."""
+    out = []
+    root = scene.collection
+    up = c
+    while up is not None and up != root and len(out) < 32:
+        out.insert(0, up)
+        up = collection_parent(root, up)
+    return out
+
+
+def indent_lines(layout, chain, depth, start=1):
+    """Marge d'une ligne : une colonne par niveau ; un trait de couleur sous chaque collection colorée au-dessus."""
+    for j in range(start, depth):
+        c = chain[j - 1] if 0 <= j - 1 < len(chain) else None
+        iv = collection_line_icon(c) if c is not None else 0
+        if iv:
+            layout.label(text="", icon_value=iv)
+        else:
+            layout.label(text="", icon='BLANK1')
+
+
 def layer_rows(context):
     """[(profondeur, layer_collection)] : la scène puis ses calques, dans l'ordre de l'arborescence."""
     out = []
@@ -968,6 +1044,179 @@ class DESSIN_OT_layer_select(bpy.types.Operator):
         return {'FINISHED'}
 
 
+# ---- Calque de la sélection, comme dans AutoCAD : LAYISO (isoler), LAYUNISO (revenir), LAYFRZ (geler), LAYTHW (dégeler) ----
+LAYISO_KEY = "wd_layiso"          # état des calques (œil) avant l'isolement, gardé dans la scène
+ISO_LAST_KEY = "wd_iso_last"      # dernier isolement : 'LAYER' (calques) ou 'OBJECT' (objets) ; Unisolate annule celui-là
+
+
+def selection_layers(context):
+    """Calques (collections) des objets sélectionnés ; la scène elle-même n'est pas un calque."""
+    out = []
+    root = context.scene.collection
+    for o in getattr(context, "selected_objects", []) or []:
+        try:
+            for c in o.users_collection:
+                if c != root and c not in out:
+                    out.append(c)
+        except ReferenceError:
+            pass
+    return out
+
+
+def layiso_snapshot(context):
+    """Garde l'œil de chaque calque avant un isolement (une seule fois : un 2e isolement garde l'état d'origine)."""
+    sc = context.scene
+    if sc.get(LAYISO_KEY):
+        return
+    snap = {lc.name: bool(lc.hide_viewport) for _d, lc in layer_rows(context) if lc != context.view_layer.layer_collection}
+    sc[LAYISO_KEY] = json.dumps(snap)
+
+
+def layiso_active(context):
+    try:
+        return bool(context.scene.get(LAYISO_KEY))
+    except (AttributeError, ReferenceError):
+        return False
+
+
+def layiso_restore(context):
+    sc = context.scene
+    raw = sc.get(LAYISO_KEY)
+    if not raw:
+        return 0
+    try:
+        snap = json.loads(raw)
+    except ValueError:
+        snap = {}
+    n = 0
+    for _d, lc in layer_rows(context):
+        if lc.name in snap:
+            lc.hide_viewport = bool(snap[lc.name])
+            n += 1
+    del sc[LAYISO_KEY]
+    if sc.get(ISO_LAST_KEY) == 'LAYER':
+        del sc[ISO_LAST_KEY]
+    return n
+
+
+def layers_keep_only(context, names):
+    """Masque (œil) tous les calques sauf ceux-ci, leurs sous-calques et leurs parents."""
+    keep = set()
+
+    def mark_down(lc):
+        keep.add(lc.name)
+        for ch in lc.children:
+            mark_down(ch)
+
+    for n in names:
+        lc = find_layer_collection(context.view_layer.layer_collection, n)
+        if lc is None:
+            continue
+        mark_down(lc)
+        up = lc.collection
+        while up is not None and up != context.scene.collection:
+            keep.add(up.name)
+            up = collection_parent(context.scene.collection, up)
+    for _d, lc in layer_rows(context):
+        if lc != context.view_layer.layer_collection:
+            lc.hide_viewport = lc.name not in keep
+            if lc.name in keep:
+                lc.exclude = False
+
+
+class DESSIN_OT_layer_iso(bpy.types.Operator):
+    bl_idname = "dessin.layer_iso"
+    bl_label = "Isolate Layer"
+    bl_description = ("Like LAYISO in AutoCAD: hides every layer except the layers of the selected objects. "
+                      "Unisolate brings the layers back as they were")
+    bl_options = {'REGISTER', 'UNDO'}
+
+    @classmethod
+    def poll(cls, context):
+        return context.mode == 'OBJECT' and bool(selection_layers(context))
+
+    def execute(self, context):
+        cols = selection_layers(context)
+        layiso_snapshot(context)
+        layers_keep_only(context, [c.name for c in cols])
+        context.scene[ISO_LAST_KEY] = 'LAYER'
+        self.report({'INFO'}, f"Isolated: {', '.join(c.name for c in cols[:3])}{' ...' if len(cols) > 3 else ''} "
+                              f"(Unisolate brings the other layers back)")
+        return {'FINISHED'}
+
+
+class DESSIN_OT_layer_uniso(bpy.types.Operator):
+    bl_idname = "dessin.layer_uniso"
+    bl_label = "Unisolate Layer"
+    bl_description = "Like LAYUNISO in AutoCAD: shows the layers again as they were before Isolate Layer"
+    bl_options = {'REGISTER', 'UNDO'}
+
+    @classmethod
+    def poll(cls, context):
+        return layiso_active(context)
+
+    def execute(self, context):
+        n = layiso_restore(context)
+        self.report({'INFO'}, f"{n} layer(s) back as before")
+        return {'FINISHED'}
+
+
+class DESSIN_OT_layer_freeze(bpy.types.Operator):
+    bl_idname = "dessin.layer_freeze"
+    bl_label = "Freeze Layer"
+    bl_description = ("Like LAYFRZ in AutoCAD: freezes the layers of the selected objects, as the screen icon of the "
+                      "layer list does (Disable in Viewports): hidden in every view and not computed. Thaw All brings them back")
+    bl_options = {'REGISTER', 'UNDO'}
+
+    @classmethod
+    def poll(cls, context):
+        return context.mode == 'OBJECT' and bool(selection_layers(context))
+
+    def execute(self, context):
+        cols = selection_layers(context)
+        for c in cols:
+            c.hide_viewport = True
+        self.report({'INFO'}, f"Frozen: {', '.join(c.name for c in cols[:3])}{' ...' if len(cols) > 3 else ''} "
+                              f"(Thaw All brings them back)")
+        return {'FINISHED'}
+
+
+def frozen_layers(context):
+    out = []
+
+    def walk(c):
+        for ch in c.children:
+            if ch.hide_viewport:
+                out.append(ch)
+            walk(ch)
+    try:
+        walk(context.scene.collection)
+    except (AttributeError, ReferenceError):
+        pass
+    return out
+
+
+class DESSIN_OT_layer_thaw_all(bpy.types.Operator):
+    bl_idname = "dessin.layer_thaw_all"
+    bl_label = "Thaw All Layers"
+    bl_description = "Like LAYTHW in AutoCAD: thaws every frozen layer (screen icon of the layer list)"
+    bl_options = {'REGISTER', 'UNDO'}
+
+    @classmethod
+    def poll(cls, context):
+        return bool(frozen_layers(context))
+
+    def execute(self, context):
+        cols = frozen_layers(context)
+        for c in cols:
+            c.hide_viewport = False
+        self.report({'INFO'}, f"{len(cols)} layer(s) thawed")
+        return {'FINISHED'}
+
+
+LAYER_SEL_CLASSES = (DESSIN_OT_layer_iso, DESSIN_OT_layer_uniso, DESSIN_OT_layer_freeze, DESSIN_OT_layer_thaw_all)
+
+
 class DESSIN_OT_layer_isolate(bpy.types.Operator):
     bl_idname = "dessin.layer_isolate"
     bl_label = "Isolate Layer"
@@ -978,6 +1227,8 @@ class DESSIN_OT_layer_isolate(bpy.types.Operator):
 
     def execute(self, context):
         layer_activate(context, self.layer)
+        layiso_snapshot(context)                 # Unisolate remettra les calques comme avant
+        context.scene[ISO_LAST_KEY] = 'LAYER'
         keep = set()
 
         def mark_down(lc):
@@ -1088,6 +1339,8 @@ def layer_button_menu(self, context):
         try:
             if bop is not None and bop.bl_rna.identifier == "DESSIN_OT_layer_click":
                 col = bpy.data.collections.get(bop.layer)
+            elif bop is not None and bop.bl_rna.identifier == "DESSIN_OT_tree_click" and bop.kind == 'COL':
+                col = bpy.data.collections.get(bop.name)          # liste Collections de l'onglet Properties
         except (AttributeError, ReferenceError):
             col = None
     if col is None or col == context.scene.collection or col.name not in bpy.data.collections:
@@ -1097,7 +1350,6 @@ def layer_button_menu(self, context):
         return
     targets = layer_targets(context, col.name)
     lay = self.layout
-    lay.separator()
     multi = len(targets) > 1
     lay.label(text=(f"{len(targets)} layers" if multi else "Layer: " + col.name), icon='OUTLINER_COLLECTION')
     if not multi and context.mode == 'OBJECT' and context.selected_objects:
@@ -1157,6 +1409,8 @@ def layer_button_menu(self, context):
     item("Delete Layer (keep contents)", DESSIN_OT_layer_delete.bl_idname, 'TRASH')
     item("Delete Layer and Contents", DESSIN_OT_layer_delete_all.bl_idname, 'X')
     lay.operator(DESSIN_OT_layer_purge.bl_idname, text="Delete Empty Layers", icon='BRUSH_DATA')
+    lay.prop_menu_enum(col, "color_tag", text="Set Color Tag", icon='COLOR')
+    lay.separator()                       # (en tête du menu de Blender, comme le menu de l'Outliner)
 
 
 def tool_families():
@@ -1169,13 +1423,13 @@ def tool_families():
 
     return [
         ("Select", [DESSIN_TT_selection_boite, DESSIN_TT_selection_rect, DESSIN_TT_selection_cercle, DESSIN_TT_selection_lasso]
-         + RHINO_TOOLS.get("nav", [])),
+         + [x for c in RHINO_TOOLS.get("nav", []) for x in (c if isinstance(c, (list, tuple)) else (c,))]),
         ("Curves", between(DESSIN_TT_polyligne, DESSIN_TT_arc_3pts) + [DESSIN_TT_project_curve] + RHINO_TOOLS["curves"]),
         ("Transform", between(DESSIN_TT_deplacer, DESSIN_TT_array_polar) + [DESSIN_TT_align] + RHINO_TOOLS["transform"] + [DESSIN_TT_stretch]),
         ("Modify", [DESSIN_TT_join, DESSIN_TT_explode, DESSIN_TT_trim, DESSIN_TT_cut, DESSIN_TT_divide, DESSIN_TT_overkill,
                     DESSIN_TT_split_face, DESSIN_TT_fillet_c, DESSIN_TT_chamfer_c] + between(DESSIN_TT_bool_union, DESSIN_TT_chamfer)
          + [DESSIN_TT_offset_surface, DESSIN_TT_offset] + RHINO_TOOLS["modify"]),
-        ("Surfaces", [DESSIN_TT_plan, DESSIN_TT_srf_corners, DESSIN_TT_planar_srf, DESSIN_TT_edge_srf, DESSIN_TT_patch, DESSIN_TT_extrude_crv, DESSIN_TT_extrude_srf, DESSIN_TT_extrude_path,
+        ("Surfaces", [DESSIN_TT_plan, DESSIN_TT_planar_srf, DESSIN_TT_srf_corners, DESSIN_TT_edge_srf, DESSIN_TT_patch, DESSIN_TT_extrude_crv, DESSIN_TT_extrude_srf, DESSIN_TT_extrude_path,
                       DESSIN_TT_revolve, DESSIN_TT_rail_revolve, DESSIN_TT_loft, DESSIN_TT_sweep1, DESSIN_TT_sweep2]),
         ("Surface editing", [DESSIN_TT_blend_srf, DESSIN_TT_match_srf, DESSIN_TT_thicken, DESSIN_TT_cap, DESSIN_TT_shell] + RHINO_TOOLS["srf_edit"]),
         ("Solids", between(DESSIN_TT_boite, DESSIN_TT_tore) + RHINO_TOOLS["solids"]),
@@ -1686,7 +1940,7 @@ class DESSIN_PT_layers(bpy.types.Panel):
                 orow = col.row(align=False)
                 orow.alignment = 'LEFT'
                 nm = layer_cell(orow, widths, "name")
-                nm.separator(factor=1.2 * depth + 0.8)
+                indent_lines(nm, collection_chain(context.scene, c), depth + 1, start=1)   # traits de couleur
                 op = nm.operator(DESSIN_OT_layer_object.bl_idname, text=o.name, emboss=o.select_get(),
                                  icon=OBJ_ICONS.get(o.type, 'OBJECT_DATA'))
                 op.name = o.name
@@ -1696,13 +1950,14 @@ class DESSIN_PT_layers(bpy.types.Panel):
             row = col.row(align=False)
             row.alignment = 'LEFT'
             nm = layer_cell(row, widths, "name")
-            if depth > 1:
-                nm.separator(factor=1.2 * (depth - 1))
+            if depth > 1:                 # traits de couleur des calques parents, comme l'Outliner
+                indent_lines(nm, collection_chain(context.scene, c)[:-1], depth, start=1)
             if lc.children:
                 fd = c.dessin_layer.folded
                 nm.prop(c.dessin_layer, "folded", text="", emboss=False, icon='TRIA_RIGHT' if fd else 'TRIA_DOWN')
             else:
                 nm.label(text="", icon='BLANK1')
+            nm.label(text="", icon=collection_color_icon(c))        # couleur de la collection (Color Tag de l'Outliner)
             op = nm.operator(DESSIN_OT_layer_click.bl_idname, text=c.name, icon='CHECKMARK' if is_cur else 'NONE',
                              emboss=is_cur or lc.name in sel or c.name in sel_cols, depress=c.name in sel_cols)
             op.layer = lc.name

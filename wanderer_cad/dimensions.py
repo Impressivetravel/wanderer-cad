@@ -2210,13 +2210,7 @@ class DESSIN_PT_cotation(bpy.types.Panel):
         col.operator(DESSIN_OT_dimstyle_add.bl_idname, icon='ADD', text="")
         col.operator(DESSIN_OT_dimstyle_remove.bl_idname, icon='REMOVE', text="")
         col.operator(DESSIN_OT_dimstyle_update.bl_idname, icon='FILE_REFRESH', text="")
-        dob = dim_owner(context.active_object)
-        if dob is not None:
-            box = lay.box()
-            box.label(text="Selected dimension", icon='DRIVER_DISTANCE')
-            box.prop(dob.dessin_dim, "text")
-            box.label(text="<> = measured value, e.g. 4x <>  or  <> TYP")
-        draw_cotation_style(lay, st)
+        draw_cotation_style(lay, st)        # (la cote sélectionnée : onglet Properties)
         lay.separator()
         lay.operator(DESSIN_OT_cotations_supprimer.bl_idname, icon='TRASH')
 
@@ -2232,14 +2226,7 @@ class DESSIN_PT_hatch(bpy.types.Panel):
     def draw(self, context):
         st = context.scene.dessin
         lay = self.layout
-        ob = context.active_object
-        hs = [o for o in context.selected_objects if is_hatch(o)]
-        if hs:
-            src = ob if is_hatch(ob) else hs[0]
-            box = lay.box()
-            box.label(text=f"Selected hatch{'es' if len(hs) > 1 else ''} ({len(hs)})", icon='MOD_LATTICE')
-            draw_hatch_editor(box, context, src)
-        lay.label(text="New hatches")
+        lay.label(text="New hatches")         # (les hachures sélectionnées : onglet Properties)
         row = lay.row()
         row.template_icon_view(st, "hatch_pattern", show_labels=True, scale=5.0, scale_popup=4.0)
         col = row.column(align=True)

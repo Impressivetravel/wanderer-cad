@@ -2612,18 +2612,14 @@ def erase_keys_register():
         for key, confirm in (('DEL', False), ('X', True)):
             kmi = km.keymap_items.new("dessin.layout_erase", key, 'PRESS')
             kmi.properties.confirm = confirm
-            _ERASE_KEYS.append((km, kmi))
+            _ERASE_KEYS.append((km, kmi, km.name, kmi.idname))
     except (AttributeError, RuntimeError, TypeError):
         pass
 
 
 def erase_keys_unregister():
-    for km, kmi in _ERASE_KEYS:
-        try:
-            km.keymap_items.remove(kmi)
-        except (RuntimeError, ReferenceError, TypeError):
-            pass
-    _ERASE_KEYS.clear()
+    from .keymap_safe import remove_keymap_items
+    remove_keymap_items(_ERASE_KEYS)
 
 
 class DESSIN_OT_layout_duplicate(bpy.types.Operator):
@@ -3690,22 +3686,18 @@ def viewport_keys_register():
         km = kc.keymaps.new(name="Object Mode", space_type='EMPTY')
         kmi = km.keymap_items.new(DESSIN_OT_detail_pan.bl_idname, 'LEFTMOUSE', 'DOUBLE_CLICK')
         kmi.properties.pick = True
-        _VP_KEYS.append((km, kmi))
+        _VP_KEYS.append((km, kmi, km.name, kmi.idname))
         # double-clic sur le cartouche : on le modifie sur la feuille (essayé après les fenêtres, qui laissent passer le clic)
         kmi = km.keymap_items.new("dessin.title_edit", 'LEFTMOUSE', 'DOUBLE_CLICK')
         kmi.properties.pick = True
-        _VP_KEYS.append((km, kmi))
+        _VP_KEYS.append((km, kmi, km.name, kmi.idname))
     except (AttributeError, RuntimeError, TypeError):
         pass
 
 
 def viewport_keys_unregister():
-    for km, kmi in _VP_KEYS:
-        try:
-            km.keymap_items.remove(kmi)
-        except (RuntimeError, ReferenceError, TypeError):
-            pass
-    _VP_KEYS.clear()
+    from .keymap_safe import remove_keymap_items
+    remove_keymap_items(_VP_KEYS)
 
 
 def bar_tabs(context):

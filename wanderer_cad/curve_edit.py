@@ -491,7 +491,7 @@ class DESSIN_OT_divide(bpy.types.Operator):
 def _idle_later():
     """Retour à Select / Move juste après la fin de la commande (hors de l'opérateur en cours)."""
     def _go():
-        back_to_idle()
+        back_to_idle(force=False)       # fin de commande : selon « Return to Select »
         return None
     try:
         bpy.app.timers.register(_go, first_interval=0.05)

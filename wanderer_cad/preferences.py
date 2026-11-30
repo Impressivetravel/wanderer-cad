@@ -436,30 +436,30 @@ class DESSIN_OT_alias_edit(bpy.types.Operator):
 
 PRESET_STYLES = (('RHINO', "Rhino"), ('AUTOCAD', "AutoCAD"), ('MAX', "3ds Max"), ('BLENDER', "Blender"))
 _WORKFLOW_KEYS = ("nav_style", "cursor_style", "nav_zoom_cursor", "cmd_line", "cmd_type", "rclick_enter", "enter_last",
-                  "auto_idle", "esc_deselect", "copy_key", "view_persp_mods")
+                  "auto_idle", "esc_deselect", "copy_key", "view_persp_mods", "gumball_mirror")
 WORKFLOW_PRESETS = {
     # Rhino : le bouton droit tourne la vue, clic droit = Entrée. Quick Type (taper une lettre lance la ligne de commande)
     # reste éteint par défaut : les lettres gardent les raccourcis de Blender, Espace ouvre la ligne de commande ; on
     # l'allume depuis la barre du bas (ou Maj + Q) quand on le veut
     'RHINO': {"nav_style": 'RHINO', "cursor_style": 'RHINO', "nav_zoom_cursor": True, "cmd_line": True, "cmd_type": False,
               "rclick_enter": True, "enter_last": True, "auto_idle": True, "esc_deselect": True, "copy_key": 'ALT',
-              "view_persp_mods": 'CTRL_SHIFT'},     # sortir d'une vue de côté en orbitant : Ctrl + Maj + clic droit (Rhino)
+              "view_persp_mods": 'CTRL_SHIFT', "gumball_mirror": False},     # sortir d'une vue de côté en orbitant : Ctrl + Maj + clic droit (Rhino)
     # AutoCAD : le bouton du milieu déplace la vue, réticule ; Quick Type éteint par défaut, comme pour Rhino
     'AUTOCAD': {"nav_style": 'AUTOCAD', "cursor_style": 'AUTOCAD', "nav_zoom_cursor": True, "cmd_line": True, "cmd_type": False,
                 "rclick_enter": True, "enter_last": True, "auto_idle": True, "esc_deselect": True, "copy_key": 'ALT',
-                "view_persp_mods": 'ALT'},          # Alt + molette pour quitter la vue 2D en orbitant
+                "view_persp_mods": 'SHIFT', "gumball_mirror": False},        # Maj + molette : l'orbite d'AutoCAD, aussi pour quitter la vue 2D
     # 3ds Max : le bouton du milieu déplace la vue (Alt + milieu tourne), zoom vers la souris, Maj + glisser copie ;
     # un clic droit termine la commande, mais Entrée ne relance pas la précédente (ce n'est pas une habitude de 3ds Max)
     'MAX': {"nav_style": 'MAX', "cursor_style": 'RHINO', "nav_zoom_cursor": True, "cmd_line": True, "cmd_type": False,
             "rclick_enter": True, "enter_last": False, "auto_idle": True, "esc_deselect": True, "copy_key": 'SHIFT',
-            "view_persp_mods": 'ALT'},
+            "view_persp_mods": 'ALT', "gumball_mirror": True},
     # Blender : navigation et raccourcis de Blender (les lettres gardent leur rôle ; Espace ouvre la ligne de commande)
     'BLENDER': {k: PREF_DEFAULTS[k] for k in _WORKFLOW_KEYS},
 }
 PRESET_TIPS = {
-    'RHINO': "Work as in Rhino: the right button orbits (a quick right click is Enter; Ctrl + Shift + right button orbits out of a side view), Rhino cursor, zoom towards the cursor. Space opens the command line; Quick Type stays off (turn it on in the bottom bar, or Shift+Q, to start a command by typing a letter)",
-    'AUTOCAD': "Work as in AutoCAD: the middle button pans (Shift + middle orbits; Alt + middle orbits out of a side view), crosshair cursor, zoom towards the cursor. Space opens the command line; Quick Type stays off (turn it on in the bottom bar, or Shift+Q, to start a command by typing a letter)",
-    'MAX': "Work as in 3ds Max: the middle button pans (Alt + middle orbits), zoom towards the cursor, Shift + drag copies an object (Clone Options: copy or instance, number, name) and extrudes edges or faces. Space opens the command line; Quick Type stays off (turn it on in the bottom bar, or Shift+Q, to start a command by typing a letter)",
+    'RHINO': "Work as in Rhino: the right button orbits (a quick right click is Enter; Ctrl + Shift + right button orbits out of a side view), Rhino cursor, zoom towards the cursor. Space opens the command line; Quick Type stays off (the switch at the end of the command line, or Shift+Q, to start a command by typing a letter)",
+    'AUTOCAD': "Work as in AutoCAD: the middle button pans (Shift + middle orbits, also out of a side view), crosshair cursor, zoom towards the cursor. Space opens the command line; Quick Type stays off (the switch at the end of the command line, or Shift+Q, to start a command by typing a letter)",
+    'MAX': "Work as in 3ds Max: the middle button pans (Alt + middle orbits), zoom towards the cursor, Shift + drag copies an object (Clone Options: copy or instance, number, name) and extrudes edges or faces, double-clicking a Gizmo arrow mirrors the selection. Space opens the command line; Quick Type stays off (the switch at the end of the command line, or Shift+Q, to start a command by typing a letter)",
     'BLENDER': "Work as in Blender: Blender's navigation, the letters keep Blender's shortcuts (Space opens the command line). The Wanderer tools stay",
 }
 
@@ -557,7 +557,7 @@ class DESSIN_AP_prefs(bpy.types.AddonPreferences):
         description="Move, Rotate, Scale... on a heavy selection or a very complex scene: boxes follow the mouse and the real objects move at the click, so the viewport stays smooth")
     auto_idle: bpy.props.BoolProperty(
         name="Return to Select", default=True,
-        description="After a command, or Esc, the Select tool becomes active again. Off: the tool stays active")
+        description="After a command, the Select tool becomes active again. Off: the tool stays active (Esc always leaves it)")
     smart_tracks: bpy.props.BoolProperty(
         name="Smart Tracks", default=True,
         description="Tracking lines from snapped points (axis alignment, intersections, midpoint of two tracked points)")
@@ -592,6 +592,10 @@ class DESSIN_AP_prefs(bpy.types.AddonPreferences):
     gumball_rot90: bpy.props.BoolProperty(
         name="Gizmo rotation in steps", default=True,
         description="On: the Gizmo rotates in steps and Shift gives free rotation. Off: free rotation, Shift gives steps")
+    gumball_mirror: bpy.props.BoolProperty(
+        name="Double-click an arrow: mirror", default=False,
+        description="Double-click a move or scale arrow of the Gizmo to mirror the selection across that axis, through "
+                    "the object's origin (with the copy key: mirror a copy)")
     copy_key: bpy.props.EnumProperty(
         name="Copy while dragging",
         items=(('ALT', "Alt + drag (Rhino)", "Hold Alt while dragging an object or a Gizmo handle to move a copy, like in Rhino. "
@@ -637,15 +641,12 @@ class DESSIN_AP_prefs(bpy.types.AddonPreferences):
         description="As in Rhino: in the 4 views, Blender's header (modes, menus, snapping) and the tool settings are in a single "
                     "strip above all the views, and N shows one sidebar for the four views, laid over their right edge. "
                     "Off: the header stays in the top-left view and N acts per view")
-    view_pan: bpy.props.BoolProperty(
-        name="Pan in orthographic side views", default=True, update=_update_view_keymap,
-        description="In Front / Top / Right... views the orbit button pans instead of orbiting (perspective views are unchanged).")
     view_persp: bpy.props.BoolProperty(
         name="Orbit out of the view with", default=True, update=_update_view_keymap,
         description="In orthographic side views, holding these keys with the orbit button orbits. The view switches to perspective "
                     "only if Auto Perspective is on in Preferences > Navigation; otherwise it stays orthographic (User Orthographic)")
     view_persp_mods: bpy.props.EnumProperty(
-        name="Keys", default='ALT', update=_update_view_keymap,
+        name="Keys", default='SHIFT', update=_update_view_keymap,
         items=(('ALT', "Alt + orbit button", "Alt + middle button (Alt + right button with the Rhino style): like leaving "
                                              "the 2D view"),
                ('SHIFT', "Shift + orbit button", "Shift + middle button: quick way back to perspective (in side views the "
@@ -776,6 +777,30 @@ class DESSIN_AP_prefs(bpy.types.AddonPreferences):
         for style, name in PRESET_STYLES:
             op = row.operator(DESSIN_OT_apply_preset.bl_idname, text=name, depress=(now == style))
             op.style = style
+        if now != 'BLENDER':
+            self._draw_quick_type_hint(layout)
+
+    def _draw_quick_type_hint(self, layout):
+        """Rappel de l'état de Quick Type sous les préréglages : beaucoup ne voient pas pourquoi les lettres ne
+        lancent plus les raccourcis de Blender (ou l'inverse). Deux lignes : un libellé ne passe pas à la ligne."""
+        col = layout.column(align=True)
+        if self.cmd_type:
+            col.label(text="Quick Type is on: typing a letter in the viewport starts a command, so letters no longer "
+                           "run Blender's shortcuts.", icon='EVENT_Q')
+            col.label(text="To get Blender's shortcuts back, turn off the Quick Type switch at the end of the "
+                           "command line, or press Shift + Q.", icon='BLANK1')
+        elif self.cmd_type_ortho:
+            col.label(text="Quick Type is on in 2D views: typing a letter there starts a command instead of a "
+                           "Blender shortcut.", icon='EVENT_Q')
+            col.label(text="To change it, use the Quick Type switch at the end of the command line, or press Shift + Q.",
+                      icon='BLANK1')
+        else:
+            kname = {k: n for k, n, _d in CMD_KEY_ITEMS}.get(self.cmd_key, "")
+            col.label(text="Quick Type is off: letters keep Blender's shortcuts" +
+                           (" and " + kname + " opens the command line." if self.cmd_key != 'NONE' else "."),
+                      icon='EVENT_Q')
+            col.label(text="To start a command by typing its first letter, turn on the Quick Type switch at the end "
+                           "of the command line, or press Shift + Q.", icon='BLANK1')
 
     def _draw_appearance(self, layout):
         col = layout.column(align=True)        # (deux lignes : un libellé de Blender ne passe pas à la ligne)
@@ -820,10 +845,8 @@ class DESSIN_AP_prefs(bpy.types.AddonPreferences):
             layout.label(text="The middle button is already used by the orbit / context menu setting above.", icon='ERROR')
         layout.separator()
         layout.prop(self, "quad_shared_bars")
-        layout.label(text="Orthographic side views (Front, Top, Right...)")
-        layout.prop(self, "view_pan")
+        layout.label(text="Orthographic side views (Front, Top, Right...): the orbit button pans, like in Rhino and AutoCAD")
         row = layout.row()
-        row.enabled = self.view_pan
         row.prop(self, "view_persp")
         sub = row.row()
         sub.enabled = self.view_persp
@@ -872,6 +895,7 @@ class DESSIN_AP_prefs(bpy.types.AddonPreferences):
             col.label(text="Alt also emulates the middle button (Blender: Input > Emulate 3 Button Mouse): use Shift, "
                            "or change that setting", icon='ERROR')
         col.prop(self, "gumball_rot90")
+        col.prop(self, "gumball_mirror")
         col.prop(self, "gumball_step")
         col.prop(self, "gumball_line")
         col.prop(self, "gumball_reach")

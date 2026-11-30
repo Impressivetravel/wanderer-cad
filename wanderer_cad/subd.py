@@ -7,6 +7,7 @@ import numpy as np
 from gpu_extras.batch import batch_for_shader
 from mathutils import Matrix, Vector, geometry
 
+from .xform_keep import set_world_matrix
 from .core import copy_shift, edit_add_geometry, plane_axes
 from .linetypes import lt_resume, lt_suspend
 from .drawing import get_shader
@@ -911,9 +912,8 @@ def copy_moved_objects(context, items):
     dups = []
     for obj, mw in items:
         try:
-            dup = duplicate_hierarchy(obj)
-            dup.matrix_world = obj.matrix_world.copy()
-            obj.matrix_world = mw
+            dup = duplicate_hierarchy(obj)            # (la copie garde la position posée : mêmes valeurs locales)
+            set_world_matrix(obj, mw)
         except ReferenceError:
             continue
         dups.append(dup)
@@ -1020,7 +1020,7 @@ def clone_dialog(context, items):
     for obj, mw in items:
         try:
             _CLONE["items"].append((obj.name, mw.copy(), obj.matrix_world.copy()))
-            obj.matrix_world = mw
+            set_world_matrix(obj, mw)
         except ReferenceError:
             continue
     if not _CLONE["items"]:
@@ -1063,7 +1063,7 @@ def clone_make(context, mode, count, name):
         for k in range(max(1, int(count))):
             m = step @ m
             dup = duplicate_hierarchy(obj, linked=(mode == 'INSTANCE'))
-            dup.matrix_world = m
+            set_world_matrix(dup, m)
             if name and len(_CLONE["items"]) == 1:
                 dup.name = clone_name_next(name, k)
             made.append(dup)

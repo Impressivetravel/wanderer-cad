@@ -4,6 +4,7 @@ import bmesh
 import bpy
 
 from .units_text import typing_add
+from .xform_keep import set_world_matrix
 import math
 import numpy as np
 import time
@@ -832,7 +833,7 @@ class GumballBase(bpy.types.Operator):
             return
         for obj, mw in self.items:
             try:
-                obj.matrix_world = mw
+                set_world_matrix(obj, mw)
             except ReferenceError:
                 pass
 
@@ -900,7 +901,8 @@ class GumballBase(bpy.types.Operator):
         else:
             free = getattr(self, "free", False)
             txt = (f"{self.label()}   |   {'click' if free else 'release'}: apply   Esc: cancel"
-                   + ("" if self.kind == 'PLANE' or free else "   (a click without dragging lets you type the value)")
+                   + ("" if self.kind == 'PLANE' or free else "   (a click without dragging lets you type the value"
+                      + ("; double-click: mirror" if self.kind in {'MOVE', 'SCALE'} and pref("gumball_mirror") else "") + ")")
                    + (f"   |   90° steps, {lock_key_name()}: free rotation" if self.kind == 'ROTATE' else ""))
             if self.kind in {'MOVE', 'PLANE'}:
                 txt += "   |   Ctrl: snap on / off   B: base point"
@@ -973,6 +975,60 @@ class GumballBase(bpy.types.Operator):
         self.header(context)
         return {'RUNNING_MODAL'}
 
+    def is_double_click(self, context, event):
+        """Deuxième clic sur la même flèche, juste après le premier."""
+        if event.value not in {'DOUBLE_CLICK', 'PRESS'} or getattr(self, "_click_t", None) is None:
+            return False
+        if event.value == 'PRESS' and time.time() - self._click_t > 0.45:
+            return False
+        try:
+            return (self.mouse(context, event) - self._click_m).length <= 8.0 * px_scale()
+        except (AttributeError, TypeError):
+            return False
+
+    def mirror(self, context):
+        """Double-clic sur une flèche : symétrie de la sélection par le plan perpendiculaire à cet axe, passant par
+        l'origine de l'objet actif, comme Mirror dans 3ds Max (Alt, ou la touche de copie choisie : symétrie en copie ;
+        en mode édition, la copie est toujours détachée, jamais une extrusion)."""
+        d = self.dir.normalized()
+        pivot = self.mirror_pivot(context)
+        R = Matrix.Identity(4)
+        for i in range(3):
+            for j in range(3):
+                R[i][j] -= 2.0 * d[i] * d[j]
+        X = Matrix.Translation(pivot) @ R @ Matrix.Translation(-pivot)
+        gumball_drag_xform(X)
+        copy = getattr(self, "alt_copy", False) and not getattr(self, "NO_COPY", False)
+        _GB_DRAG["typing"] = False
+        if self.edit:
+            self.edit_apply(X)
+            if not copy:
+                _reverse_faces(self.items, moved_only=True)    # faces retournées par la symétrie : normales dehors
+                return self.commit(context)
+            self.ctrl_held = True                   # copie détachée (avec Maj, 3ds Max ferait une extrusion)
+            res = self.commit(context)
+            _reverse_faces(self.items, moved_only=False)       # la copie (sélectionnée) a les faces retournées
+            return res
+        for obj, mw in self.items:
+            try:
+                set_world_matrix(obj, X @ mw)     # (une seule échelle retournée, rotation gardée)
+            except ReferenceError:
+                pass
+        return self.commit(context)
+
+    def mirror_pivot(self, context):
+        """Origine de l'objet actif (ou du premier objet concerné) ; à défaut, le centre du Gizmo."""
+        objs = [it[0] for it in self.items]
+        act = context.view_layer.objects.active
+        try:
+            if act is not None and act in objs:
+                return act.matrix_world.translation.copy()
+            if objs:
+                return objs[0].matrix_world.translation.copy()
+        except ReferenceError:
+            pass
+        return self.pivot.copy()
+
     def typed_value(self):
         t = self.typed
         if t in ('', '-', '.', '-.'):
@@ -1043,10 +1099,20 @@ class GumballBase(bpy.types.Operator):
         elif event.value == 'PRESS' and copy_held(event):
             self.alt_copy = True
         if self.mode == 'type':
+            if (et == 'LEFTMOUSE' and self.kind in {'MOVE', 'SCALE'} and pref("gumball_mirror")
+                    and self.is_double_click(context, event)):
+                return self.mirror(context)
             if event.value == 'PRESS':
                 if et == 'ESC':
                     return self.cancel_all(context)
-                if et in {'RET', 'NUMPAD_ENTER'}:
+                space_ok = (et == 'SPACE' and not (event.ctrl or event.alt or event.oskey)
+                            and typing_add(self.typed, " ") is None)
+                if space_ok and event.is_repeat:
+                    return {'RUNNING_MODAL'}        # Espace maintenu : pas de validation involontaire
+                if et in {'RET', 'NUMPAD_ENTER'} or space_ok:
+                    # Espace valide comme Entrée, comme dans AutoCAD (#31) ; avant, il passait à Blender pendant la
+                    # saisie (lecture de l'animation, ligne de commande...) et la valeur tapée n'était pas appliquée.
+                    # Exception : 10' 6 1/2" (pieds puis pouces), où l'espace fait partie de la longueur.
                     self.enter_last(True)
                     self.apply(self.value)          # l'objet se déplace maintenant, une fois la valeur validée
                     return self.commit(context)
@@ -1091,6 +1157,8 @@ class GumballBase(bpy.types.Operator):
             if self.kind == 'PLANE':
                 return self.cancel_all(context)         # déplacement dans un plan : pas de valeur à taper, un clic ne fait rien
             self.mode = 'type'          # simple clic : on tape la valeur
+            self._click_t = time.time()
+            self._click_m = self.mouse(context, event)
             _GB_DRAG["typing"] = True
             self.typed = ''
             self.value = self.default_value()
@@ -1099,6 +1167,28 @@ class GumballBase(bpy.types.Operator):
         if et in {'ESC', 'RIGHTMOUSE'} and event.value == 'PRESS':
             return self.cancel_all(context)
         return {'RUNNING_MODAL'}
+
+
+def _reverse_faces(items, moved_only):
+    """Retourne les faces après une symétrie en mode édition : celles dont tous les sommets ont bougé (moved_only),
+    ou les faces sélectionnées (la copie faite par la symétrie)."""
+    for it in items:
+        obj, idx = it[0], it[1]
+        if obj.type != 'MESH':
+            continue
+        try:
+            bm = bmesh.from_edit_mesh(obj.data)
+        except (ValueError, ReferenceError):
+            continue
+        bm.verts.ensure_lookup_table()
+        if moved_only:
+            moved = set(idx)
+            faces = [f for f in bm.faces if all(v.index in moved for v in f.verts)]
+        else:
+            faces = [f for f in bm.faces if f.select]
+        if faces:
+            bmesh.ops.reverse_faces(bm, faces=faces)
+            bmesh.update_edit_mesh(obj.data, loop_triangles=True, destructive=False)
 
 
 class DESSIN_OT_gumball(GumballBase):
@@ -1127,7 +1217,8 @@ def gumball_handle_tip(kind):
             "Smooth / Snappy Dragging and Snap from (closest point, Gizmo centre, origin): Gizmo menu")
     if kind == 'MOVE':
         return ("Drag to move the selection along this axis, or click without dragging, then type the distance and "
-                "press Enter.\n" + snap)
+                "press Enter." + (" Double-click: mirror the selection across this axis, through the object's origin (" + ck + ": mirror a copy)."
+                                  if pref("gumball_mirror") else "") + "\n" + snap)
     if kind == 'PLANE':
         return "Drag to move the selection in this plane.\n" + snap
     if kind == 'ROTATE':
@@ -1136,7 +1227,9 @@ def gumball_handle_tip(kind):
         return ("Drag to rotate the selection around this axis (the swept angle is shown), or click without dragging, "
                 f"then type the angle and press Enter.\nWhile dragging: {free}, {ck}: copy")
     return ("Drag to scale the selection along this axis, or click without dragging, then type the factor and press "
-            f"Enter.\nWhile dragging: {lk}: uniform scale, {ck}: copy")
+            f"Enter." + (f" Double-click: mirror the selection across this axis, through the object's origin ({ck}: mirror a copy)."
+                         if pref("gumball_mirror") else "") + "\n"
+            f"While dragging: {lk}: uniform scale, {ck}: copy")
 
 
 def _gb_redraw(context):

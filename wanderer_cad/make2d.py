@@ -66,41 +66,65 @@ def make2d_collect(objs, depsgraph):
     return bms, bvh, verts
 
 
-def make2d_project(bms, bvh, quat, diag, tangent=False, hidden=False, sharp_deg=25.0):
-    """Projette les arêtes caractéristiques selon la rotation `quat` (projection parallèle, l'observateur regarde vers -Z de la vue).
-    Retourne {objet: ([segments visibles (a, b)], [segments cachés])} avec a, b = points 2D (u, v)."""
+def make2d_project(bms, bvh, quat, diag, tangent=False, hidden=False, sharp_deg=25.0, eye=None, focal=1.0):
+    """Projette les arêtes caractéristiques selon la rotation `quat` (l'observateur regarde vers -Z de la vue).
+    eye = None : projection parallèle. eye = point : perspective depuis ce point (comme la vue 3D), `focal` donne
+    l'échelle du dessin (la distance de l'œil à la cible : ce qui est à cette distance garde sa taille).
+    Retourne {objet: ([visibles], [cachés], [silhouettes visibles])}, segments ((u, v), (u, v))."""
     from mathutils import Vector
     right = quat @ Vector((1.0, 0.0, 0.0))
     up = quat @ Vector((0.0, 1.0, 0.0))
     look = quat @ Vector((0.0, 0.0, -1.0))
-    toward = -look                          # vers l'observateur
+    toward = -look                          # vers l'observateur (projection parallèle)
     eps = max(diag * 1e-5, 1e-9)
     far = diag * 4.0 + 1.0
     sharp = math.radians(sharp_deg)
     tan_min = math.radians(1.0)
+    persp = eye is not None
+    near = max(diag * 1e-4, 1e-6)
 
     def visible(p):
         if bvh is None:
             return True
+        if persp:
+            d = eye - p
+            L = d.length
+            if L <= eps * 2:
+                return True
+            d /= L
+            return bvh.ray_cast(p + d * eps, d, L - eps * 2)[0] is None
         return bvh.ray_cast(p + toward * eps, toward, far)[0] is None
 
+    def depth(p):
+        return (p - eye).dot(look)
+
     def uv(p):
+        if persp:
+            q = p - eye
+            z = max(q.dot(look), near)
+            return (q.dot(right) * focal / z, q.dot(up) * focal / z)
         return (p.dot(right), p.dot(up))
+
+    def front(f):
+        if persp:
+            return f.normal.dot(f.calc_center_median() - eye) < 0.0
+        return f.normal.dot(look) < 0.0
 
     out = {}
     for obj, bm in bms:
-        vis_segs, hid_segs = [], []
+        vis_segs, hid_segs, sil_segs = [], [], []
+        fr = {f.index: front(f) for f in bm.faces}
         for e in bm.edges:
             faces = e.link_faces
             nf = len(faces)
-            keep = False
+            keep = sil = False
             if nf != 2:
                 keep = True                                  # bord, arête libre ou non-variété
+                sil = nf == 1                                # contour d'une surface ouverte
             else:
                 f0, f1 = faces
-                front0, front1 = f0.normal.dot(look) < 0.0, f1.normal.dot(look) < 0.0
-                if front0 != front1:
-                    keep = True                              # silhouette
+                if fr[f0.index] != fr[f1.index]:
+                    keep = sil = True                        # silhouette
                 else:
                     ang = e.calc_face_angle(0.0)
                     if ang >= sharp or not e.smooth:
@@ -109,7 +133,15 @@ def make2d_project(bms, bvh, quat, diag, tangent=False, hidden=False, sharp_deg=
                         keep = True                          # arête tangente (surfaces lisses)
             if not keep:
                 continue
-            a, b = e.verts[0].co, e.verts[1].co
+            a, b = e.verts[0].co.copy(), e.verts[1].co.copy()
+            if persp:                                        # ce qui est derrière l'œil n'est pas dessiné
+                da, db = depth(a), depth(b)
+                if da < near and db < near:
+                    continue
+                if da < near:
+                    a = a.lerp(b, (near - da) / (db - da))
+                elif db < near:
+                    b = b.lerp(a, (near - db) / (da - db))
             ua, ub = uv(a), uv(b)
             l2d = math.hypot(ub[0] - ua[0], ub[1] - ua[1])
             if l2d < diag * 1e-7:
@@ -139,10 +171,10 @@ def make2d_project(bms, bvh, quat, diag, tangent=False, hidden=False, sharp_deg=
                     continue
                 seg = (uv(a.lerp(b, t0)), uv(a.lerp(b, t1)))
                 if state:
-                    vis_segs.append(seg)
+                    (sil_segs if sil else vis_segs).append(seg)
                 elif hidden:
                     hid_segs.append(seg)
-        out[obj] = (vis_segs, hid_segs)
+        out[obj] = (vis_segs, hid_segs, sil_segs)
     return out
 
 
@@ -208,6 +240,39 @@ def output_collection(context, name):
     return col
 
 
+# Sous-calques du résultat, comme le Make2D de Rhino : (suffixe, épaisseur d'impression, type de ligne, couleur ou None)
+MAKE2D_LAYERS = (
+    ('VISIBLE', "Visible", 'W025', 'CONTINUOUS', None),
+    ('SILHOUETTE', "Silhouette", 'W050', 'CONTINUOUS', None),
+    ('HIDDEN', "Hidden", 'W018', 'HIDDEN', (0.55, 0.55, 0.58)),
+)
+
+
+def make2d_sublayer(parent, kind):
+    """Sous-calque « <parent> Visible / Silhouette / Hidden » ; réglé à sa création seulement (vos changements restent)."""
+    _k, suffix, width, lt, color = next(x for x in MAKE2D_LAYERS if x[0] == kind)
+    name = f"{parent.name} {suffix}"
+    col = bpy.data.collections.get(name)
+    if col is None:
+        col = bpy.data.collections.new(name)
+        pg = getattr(col, "dessin_layer", None)
+        if pg is not None:
+            try:
+                pg.print_width = width
+                pg.linetype = lt
+                if color is not None:
+                    pg.color = color
+                    pg.use_color = True
+            except (TypeError, AttributeError):
+                pass
+    if col.name not in parent.children:
+        try:
+            parent.children.link(col)
+        except RuntimeError:
+            pass
+    return col
+
+
 class DESSIN_OT_make2d(bpy.types.Operator):
     bl_idname = "dessin.make2d"
     bl_label = "Make 2D"
@@ -219,13 +284,21 @@ class DESSIN_OT_make2d(bpy.types.Operator):
     projection: bpy.props.EnumProperty(
         name="Projection", default='VIEW',
         items=(('VIEW', "View", "Parallel projection seen from the chosen view"),
+               ('PERSP', "Perspective (current view)", "The current view as you see it, with its perspective"),
                ('THIRD', "Third angle projection", "Front, with Top above and Right on the right"),
                ('FIRST', "First angle projection", "Front, with Top below and Right on the left")))
+    eye: bpy.props.FloatVectorProperty(size=3, options={'HIDDEN', 'SKIP_SAVE'})
+    eye_rot: bpy.props.FloatVectorProperty(size=4, default=(1.0, 0.0, 0.0, 0.0), options={'HIDDEN', 'SKIP_SAVE'})
+    has_eye: bpy.props.BoolProperty(default=False, options={'HIDDEN', 'SKIP_SAVE'})
+    sublayers: bpy.props.BoolProperty(
+        name="Sublayers", default=True,
+        description="Puts the result on sublayers Visible, Silhouette (thicker) and Hidden (dashed), with their own "
+                    "print widths, like Make2D in Rhino")
     tangent_edges: bpy.props.BoolProperty(
         name="Tangent edges", default=False,
         description="Also draws the edges between smooth surfaces (can add many lines on finely tessellated meshes)")
     hidden_lines: bpy.props.BoolProperty(name="Hidden lines", default=False,
-                                         description="Also creates the hidden lines, as separate grey objects")
+                                         description="Also creates the hidden lines (sublayer Hidden, dashed)")
     viewport_rect: bpy.props.BoolProperty(name="Viewport rectangle", default=False,
                                           description="Adds a rectangle around each drawing")
     group_output: bpy.props.BoolProperty(name="Group output", default=False,
@@ -248,12 +321,31 @@ class DESSIN_OT_make2d(bpy.types.Operator):
         names = [i[0] for i in make2d_view_items(self, context)]
         cur = current_view_name(context)
         self.view = cur if cur in names else "Top"
+        self.capture_eye(context)
+        rv = context.region_data
+        if rv is not None and rv.is_perspective and self.projection == 'VIEW':
+            self.projection = 'PERSP'             # vue en perspective : on la garde telle qu'on la voit
         return context.window_manager.invoke_props_dialog(self, width=340)
+
+    def capture_eye(self, context):
+        """Œil et orientation de la vue 3D courante (pour la perspective)."""
+        rv = context.region_data
+        if rv is None:
+            return
+        try:
+            m = rv.view_matrix.inverted()
+            self.eye = m.translation
+            self.eye_rot = m.to_quaternion()
+            self.has_eye = True
+        except (AttributeError, ValueError):
+            pass
 
     def draw(self, context):
         layout = self.layout
         layout.label(text="View")
-        layout.prop(self, "view", text="")
+        r = layout.row()
+        r.enabled = self.projection == 'VIEW'
+        r.prop(self, "view", text="")
         layout.label(text="Projection")
         col = layout.column(align=True)
         col.prop(self, "projection", expand=True)
@@ -262,13 +354,16 @@ class DESSIN_OT_make2d(bpy.types.Operator):
         col.prop(self, "tangent_edges")
         col.prop(self, "hidden_lines")
         col.prop(self, "viewport_rect")
+        col.prop(self, "sublayers")
         col.prop(self, "group_output")
         col.prop(self, "place_beside")
         col.prop(self, "sharp_angle")
         layout.label(text="Collection name")
         layout.prop(self, "collection_name", text="")
-        if self.projection != 'VIEW':
+        if self.projection in {'THIRD', 'FIRST'}:
             layout.label(text="Top / Front / Right are used (the view above is ignored)", icon='INFO')
+        elif self.projection == 'PERSP':
+            layout.label(text="The current view, with its perspective", icon='INFO')
 
     def execute(self, context):
         scene = context.scene
@@ -287,14 +382,28 @@ class DESSIN_OT_make2d(bpy.types.Operator):
             diag = float(np.linalg.norm(hi - lo)) or 1.0
             if sum(len(bm.edges) for _o, bm in bms) > MAKE2D_LIMIT:
                 self.report({'WARNING'}, "Very heavy model: Make 2D may take a while")
-            if self.projection == 'VIEW':
+            eye, focal = None, 1.0
+            if self.projection == 'PERSP':
+                from mathutils import Quaternion, Vector
+                if not self.has_eye:
+                    self.capture_eye(context)
+                if not self.has_eye:
+                    self.report({'WARNING'}, "Perspective: run Make 2D from a 3D view")
+                    return {'CANCELLED'}
+                eye = Vector(self.eye)
+                quat = Quaternion(self.eye_rot)
+                ctr = Vector(((lo + hi) / 2.0).tolist())
+                focal = max((ctr - eye).dot(quat @ Vector((0.0, 0.0, -1.0))), diag * 0.05)
+                views = [("Perspective", quat)]
+            elif self.projection == 'VIEW':
                 views = [(self.view, named_view_rotation(scene, self.view))]
             else:
                 views = [(n, _axis_quat(a)) for n, a in (("Front", 'FRONT'), ("Top", 'TOP'), ("Right", 'RIGHT'))]
             results = {}
             for vname, quat in views:
-                res = make2d_project(bms, bvh, quat, diag, self.tangent_edges, self.hidden_lines, self.sharp_angle)
-                allsegs = [s for vis, hid in res.values() for s in vis + hid]
+                res = make2d_project(bms, bvh, quat, diag, self.tangent_edges, self.hidden_lines, self.sharp_angle,
+                                     eye=eye, focal=focal)
+                allsegs = [s for vis, hid, sil in res.values() for s in vis + hid + sil]
                 results[vname] = (res, bbox_2d(allsegs))
         finally:
             for _o, bm in bms:
@@ -320,19 +429,37 @@ class DESSIN_OT_make2d(bpy.types.Operator):
                 parent.empty_display_size = diag * 0.02
                 col.objects.link(parent)
                 made.append(parent)
-            for obj, (vis, hid) in res.items():
-                for suffix, segs, grey in ((label, vis, False), (f"{label} hidden", hid, True)):
+            for obj, (vis, hid, sil) in res.items():
+                if self.sublayers:
+                    parts = (('VISIBLE', label, vis), ('SILHOUETTE', f"{label} silhouette", sil),
+                             ('HIDDEN', f"{label} hidden", hid))
+                else:
+                    parts = (('VISIBLE', label, vis + sil), ('HIDDEN', f"{label} hidden", hid))
+                for kind, suffix, segs in parts:
                     paths = merge_segments(segs, tol)
                     if not paths:
                         continue
                     cu = new_poly_curve(f"{obj.name} {suffix}", paths, place)
                     o = bpy.data.objects.new(cu.name, cu)
-                    if grey:
+                    dest = make2d_sublayer(col, kind) if self.sublayers else col
+                    if not self.sublayers and kind == 'HIDDEN':
                         o.color = (0.5, 0.5, 0.5, 1.0)
-                    col.objects.link(o)
+                    dest.objects.link(o)
                     if parent is not None:
                         o.parent = parent
                     made.append(o)
+            if self.sublayers:
+                try:
+                    from .layers import layer_apply_color
+                    from .linetypes import lt_apply
+                    for k in ('VISIBLE', 'SILHOUETTE', 'HIDDEN'):
+                        sub = bpy.data.collections.get(f"{col.name} {next(x[1] for x in MAKE2D_LAYERS if x[0] == k)}")
+                        if sub is not None:
+                            layer_apply_color(sub)
+                    for o in made:
+                        lt_apply(o)                # pointillés du calque Hidden dans les vues
+                except (ImportError, AttributeError, RuntimeError):
+                    pass
             if self.viewport_rect:
                 pad = diag * 0.02
                 x0, y0, x1, y1 = bb[0] - pad, bb[1] - pad, bb[2] + pad, bb[3] + pad
@@ -357,7 +484,7 @@ class DESSIN_OT_make2d(bpy.types.Operator):
             return {n: (0.0, 0.0) for n in results}
         def bb(n):
             return results[n][1]
-        if self.projection == 'VIEW':
+        if self.projection in {'VIEW', 'PERSP'}:
             n = next(iter(results))
             b = bb(n)
             if b is None:

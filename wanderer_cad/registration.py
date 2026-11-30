@@ -4,7 +4,7 @@ import bpy
 import time
 
 from .core import (
-    CPLANES, _CPLANE, _LANG_APPLIED, addon_globals, apply_language, lang, idle_tool_id, oneshot_clear, oneshot_keys, oneshot_reset, pref,
+    CPLANES, _CPLANE, _LANG_APPLIED, addon_globals, apply_language, lang, idle_tool_id, toolbar_blender, toolbar_blender_set, hovered_view3d, oneshot_clear, oneshot_keys, oneshot_reset, pref,
 )
 from .snapping import _LOD, _lod_timer, _perf_caches_clear
 from .drawing import (
@@ -49,6 +49,8 @@ from .dimensions import (
     DESSIN_OT_dimstyle_update, DESSIN_OT_dist, DESSIN_OT_id_point, DESSIN_OT_mesure_aire, DESSIN_OT_text,
     DESSIN_PT_cotation, DESSIN_PT_hatch, DESSIN_UL_dimstyles,
 )
+from .properties_panel import CLASSES as PROPS_CLASSES
+from .collection_tree import TREE_CLASSES
 from .layers import (
     DESSIN_MT_layer_move_to, DESSIN_OT_layer_carry, DESSIN_OT_layer_click, DESSIN_OT_layer_colors_view,
     DESSIN_OT_layer_current, DESSIN_OT_layer_delete, DESSIN_OT_layer_delete_all, DESSIN_OT_layer_duplicate,
@@ -56,7 +58,7 @@ from .layers import (
     DESSIN_OT_layer_move_selection, DESSIN_OT_layer_new, DESSIN_OT_layer_object, DESSIN_OT_layer_purge,
     DESSIN_OT_layer_refresh_colors, DESSIN_OT_layer_rename, DESSIN_OT_layer_reparent, DESSIN_OT_layer_select,
     DESSIN_OT_layer_set, DESSIN_OT_layer_show_all, DESSIN_OT_layer_state, DESSIN_PG_layer, DESSIN_PT_layers,
-    DESSIN_PT_layers_filter, DESSIN_OT_toolbox_fold, DESSIN_PT_toolbox, LAYER_PRINT_CLASSES, layer_button_menu,
+    DESSIN_PT_layers_filter, DESSIN_OT_toolbox_fold, DESSIN_PT_toolbox, LAYER_PRINT_CLASSES, LAYER_SEL_CLASSES, layer_button_menu,
 )
 from .import_dxf import DESSIN_OT_export_cad, DESSIN_OT_import_cad, menu_export_cad, menu_import_cad
 from .objects import (
@@ -159,7 +161,7 @@ from .toolbar import (
 from .navigation import (
     DEFAULT_TABS, DESSIN_OT_context_menu, DESSIN_OT_grs_key, DESSIN_OT_middle_action, DESSIN_OT_mouse_block,
     DESSIN_OT_mouse_track, DESSIN_OT_orbit_hold, DESSIN_OT_orbit_pan, DESSIN_OT_orbit_persp, DESSIN_OT_pan2d,
-    DESSIN_OT_shortcuts_clear, DESSIN_OT_trackpad_pan, DESSIN_OT_trackpad_persp, add_grs_to_tool_keymaps,
+    DESSIN_OT_zoom_window, DESSIN_OT_zoom_target, DESSIN_OT_shortcuts_clear, DESSIN_OT_trackpad_pan, DESSIN_OT_trackpad_persp, add_grs_to_tool_keymaps,
     apply_nav_inputs, nav_in_hovered, nav_inputs_sync_soon, register_grs_keymap, register_shortcuts, register_view_keymap, start_navigation,
     unregister_grs_keymap, unregister_shortcuts, unregister_view_keymap,
 )
@@ -176,6 +178,7 @@ from .rhino_commands import (
     DESSIN_OT_merge_faces, DESSIN_OT_orient, DESSIN_OT_orient3pt, DESSIN_OT_pipe, DESSIN_OT_rebuild_srf, DESSIN_OT_section,
     DESSIN_OT_unroll,
 )
+from .flatten import DESSIN_OT_flow_srf, DESSIN_OT_smash, DESSIN_OT_squish, DESSIN_OT_squishback
 from .command_line import (
     CmdKeyEvent, DESSIN_MT_auto_cplane, DESSIN_MT_grid_snap, DESSIN_MT_mouse_menu, DESSIN_MT_osnap, DESSIN_MT_polar_angle,
     DESSIN_OT_command_line, DESSIN_OT_cplane_named, DESSIN_OT_grid_snap_set, DESSIN_OT_grid_snap_step, DESSIN_OT_osnap_hold,
@@ -208,6 +211,8 @@ classes = (
     DESSIN_MT_named_views,
     DESSIN_OT_orbit_hold,
     DESSIN_OT_pan2d,
+    DESSIN_OT_zoom_window,
+    DESSIN_OT_zoom_target,
     DESSIN_MT_mouse_menu,
     DESSIN_OT_context_menu,
     DESSIN_OT_middle_action,
@@ -346,6 +351,10 @@ classes = (
     DESSIN_OT_dup_border,
     DESSIN_OT_merge_faces,
     DESSIN_OT_unroll,
+    DESSIN_OT_smash,
+    DESSIN_OT_squish,
+    DESSIN_OT_squishback,
+    DESSIN_OT_flow_srf,
     DESSIN_OT_rebuild_srf,
     DESSIN_OT_orient,
     DESSIN_OT_orient3pt,
@@ -440,7 +449,10 @@ classes = (
     DESSIN_OT_layer_lock_all,
     DESSIN_OT_layer_colors_view,
     DESSIN_OT_layer_refresh_colors,
+    *LAYER_SEL_CLASSES,
     DESSIN_PT_layers,
+    *PROPS_CLASSES,          # onglet Properties juste après Layers dans la barre N
+    *TREE_CLASSES,
     DESSIN_OT_group,
     DESSIN_OT_ungroup,
     DESSIN_OT_group_edit,
@@ -512,6 +524,41 @@ classes = (
 ) + LAYER_PRINT_CLASSES + LAYOUT_CLASSES + SHEET_CLASSES + QUAD_CLASSES
 
 
+# Ordre des onglets de la barre latérale (N) : Blender les range dans l'ordre où leurs panneaux sont enregistrés,
+# après ses propres onglets (Item, Tool, View). Les panneaux de la barre passent donc en dernier, onglet par onglet.
+SIDEBAR_TAB_ORDER = ("Layers", "Properties", "Collection", "Wanderer", "Selection Filters", "Layout")
+
+
+def _sidebar_order(seq):
+    by_id = {getattr(c, "bl_idname", None): c for c in seq}
+
+    def root_cat(c):
+        seen = 0
+        while getattr(c, "bl_parent_id", "") and seen < 10:
+            c = by_id.get(c.bl_parent_id, c); seen += 1
+        return getattr(c, "bl_category", "")
+
+    def is_side(c):
+        return (isinstance(c, type) and issubclass(c, bpy.types.Panel) and getattr(c, "bl_space_type", "") == 'VIEW_3D'
+                and getattr(c, "bl_region_type", "") == 'UI')
+
+    def depth(c):
+        n = 0
+        while getattr(c, "bl_parent_id", "") and n < 10:
+            c = by_id.get(c.bl_parent_id, c); n += 1
+        return n
+
+    rest = [c for c in seq if not is_side(c)]
+    side = [c for c in seq if is_side(c)]
+    rank = {k: i for i, k in enumerate(SIDEBAR_TAB_ORDER)}
+    side.sort(key=lambda c: (rank.get(root_cat(c), len(rank)), depth(c)))       # (tri stable : l'ordre d'origine dans un onglet)
+    from .properties_panel import merge_sidebar
+    return merge_sidebar(tuple(rest + side), is_side, root_cat)      # un seul onglet « Wanderer », sections par icônes
+
+
+classes = _sidebar_order(classes)
+
+
 def _tool_list(mode):
     from bl_ui.space_toolsystem_common import ToolSelectPanelHelper
     return ToolSelectPanelHelper._tool_class_from_space_type('VIEW_3D')._tools[mode]
@@ -543,8 +590,17 @@ def _arrange_tools(mode, chain, head=(), nav=()):
                     pos = k
                     break
         tools.insert(pos, group)
-        for k, c in enumerate(nav):
+        k = 0
+        for c in nav:
+            if getattr(c, "bl_idname", "") == "dessin.toolbar_switch":
+                continue
             tools.insert(pos + 1 + k, tuple(x._bl_tool for x in c) if isinstance(c, (list, tuple)) else c._bl_tool)
+            k += 1
+    for c in nav:
+        # le W tout en haut de la barre, avant Select (celui de Wanderer comme celui de Blender) : on le retrouve à la
+        # même place dans les deux jeux d'outils
+        if getattr(c, "bl_idname", "") == "dessin.toolbar_switch":
+            tools.insert(0, c._bl_tool)
     idx = len(tools) - 1
     for k, t in enumerate(tools):
         if isinstance(t, ToolDef) and t.idname == "builtin.transform":
@@ -632,10 +688,10 @@ def toolbar_hidden_ids():
     return {t for t in raw.split(",") if t}
 
 
-def _toolbar_ours_hidden():
+def _toolbar_ours_hidden(blender=None):
     """Outils Wanderer à ne pas montrer dans la barre : tous (barre de Blender, ou outils Wanderer désactivés), sinon ceux
     décochés dans les préférences. Le W reste toujours, pour revenir."""
-    if pref("toolbar_blender"):
+    if blender if blender is not None else pref("toolbar_blender"):
         return _toolbar_wanderer_ids() | set(_SELECT_TOOL_IDS)
     if not pref("show_toolbar_tools"):
         return _toolbar_wanderer_ids()
@@ -643,32 +699,72 @@ def _toolbar_ours_hidden():
 
 
 def _toolbar_switch_fire():
-    """Le W vient d'être cliqué : la barre passe aux outils de l'autre jeu, et l'outil de repos de ce jeu devient actif."""
+    """Le W vient d'être cliqué dans une vue : SA barre passe aux outils de l'autre jeu (les autres vues gardent la leur),
+    et l'outil de repos de ce jeu devient actif."""
     _SWITCH["pending"] = False
+    win, area = _SWITCH.get("win"), _SWITCH.get("area")
+    _SWITCH["win"] = _SWITCH["area"] = None
     try:
-        prefs = bpy.context.preferences.addons[__package__].preferences
-        prefs.toolbar_blender = not prefs.toolbar_blender
-    except (KeyError, AttributeError, ReferenceError):
-        return None
-    wm = bpy.context.window_manager
-    for win in wm.windows:
-        for area in win.screen.areas:
-            if area.type != 'VIEW_3D':
-                continue
-            region = next((r for r in area.regions if r.type == 'WINDOW'), None)
+        screen = win.screen
+        if area is None or area.type != 'VIEW_3D':
+            raise AttributeError
+        toolbar_blender_set(area, screen, not toolbar_blender(area, screen))
+        area.tag_redraw()          # barres du bas : masquées dans une vue aux outils de Blender, de retour sinon
+
+        def _redraw_again():       # au retour, la 1re image place les barres avec des largeurs d'avant : une 2e les recale
             try:
-                with bpy.context.temp_override(window=win, area=area, region=region):
-                    tool = win.workspace.tools.from_space_view3d_mode(bpy.context.mode, create=False)
-                    if tool is not None and tool.idname == SWITCH_TOOL:
-                        for name in (idle_tool_id(), "builtin.select_box"):
-                            try:
-                                bpy.ops.wm.tool_set_by_id(name=name, space_type='VIEW_3D')
-                                break
-                            except (RuntimeError, TypeError):
-                                continue
-            except (RuntimeError, TypeError, AttributeError, ReferenceError):
-                continue
+                area.tag_redraw()
+            except (ReferenceError, AttributeError):
+                pass
+            return None
+        bpy.app.timers.register(_redraw_again, first_interval=0.05)
+    except (AttributeError, ReferenceError, RuntimeError, TypeError):
+        return None
+    region = next((r for r in area.regions if r.type == 'WINDOW'), None)
+    try:
+        with bpy.context.temp_override(window=win, area=area, region=region):
+            tool = win.workspace.tools.from_space_view3d_mode(bpy.context.mode, create=False)
+            if tool is not None and tool.idname == SWITCH_TOOL:
+                for name in (idle_tool_id(), "builtin.select_box"):
+                    try:
+                        bpy.ops.wm.tool_set_by_id(name=name, space_type='VIEW_3D')
+                        break
+                    except (RuntimeError, TypeError):
+                        continue
+    except (RuntimeError, TypeError, AttributeError, ReferenceError):
+        pass
     _update_toolbar_filter()
+    return None
+
+
+# Outils « action » : un clic sur l'outil dans la barre fait l'action tout de suite, dans la vue survolée, puis on revient à
+# Select (comme le bouton Zoom Selected de Rhino). Aucun clic dans la vue n'est attendu.
+ACTION_TOOLS = {"dessin.zoom_selected_tool": "view3d.view_selected", "dessin.zoom_extents_tool": "zoom_extents"}
+_ACTION = {"pending": False}
+
+
+def _action_tool_fire(win, area, op_id):
+    _ACTION["pending"] = False
+    region = next((r for r in area.regions if r.type == 'WINDOW'), None) if area is not None else None
+    try:
+        with bpy.context.temp_override(window=win, area=area, region=region):
+            try:
+                if op_id == "zoom_extents":          # comme la commande z : sur une mise en page, toute la feuille
+                    from .command_line import _act_zoom_extents
+                    _act_zoom_extents(bpy.context)
+                else:
+                    mod, name = op_id.split(".")
+                    getattr(getattr(bpy.ops, mod), name)()
+            except RuntimeError:
+                pass                     # (rien de sélectionné : la vue ne bouge pas)
+            for idn in (idle_tool_id(), "builtin.select_box"):
+                try:
+                    bpy.ops.wm.tool_set_by_id(name=idn, space_type='VIEW_3D')
+                    break
+                except (RuntimeError, TypeError):
+                    continue
+    except (RuntimeError, TypeError, AttributeError, ReferenceError):
+        pass
     return None
 
 
@@ -678,8 +774,15 @@ def _toolbar_switch_watch(context):
         tool = context.workspace.tools.from_space_view3d_mode(context.mode, create=False)
     except (AttributeError, ReferenceError, RuntimeError, TypeError):
         return
+    if tool is not None and tool.idname in ACTION_TOOLS and not _ACTION["pending"]:
+        _ACTION["pending"] = True
+        win, area, op_id = context.window, hovered_view3d(context.window) or context.area, ACTION_TOOLS[tool.idname]
+        bpy.app.timers.register(lambda: _action_tool_fire(win, area, op_id), first_interval=0.0)
+        return
     if tool is not None and tool.idname == SWITCH_TOOL and not _SWITCH["pending"]:
         _SWITCH["pending"] = True
+        # la vue où le W a été cliqué : celle sous la souris (la barre qui se redessine en premier peut être une autre)
+        _SWITCH["win"], _SWITCH["area"] = context.window, hovered_view3d(context.window) or context.area
         bpy.app.timers.register(_toolbar_switch_fire, first_interval=0.0)
 
 
@@ -700,8 +803,8 @@ def _install_toolbar_filter():
             if caller is None or caller.f_code.co_name != "draw_cls":
                 return items
             _toolbar_switch_watch(context)
-            ours = _toolbar_ours_hidden()
-            blender = pref("toolbar_blender")
+            blender = toolbar_blender(context.area, context.screen)       # le choix de CETTE vue
+            ours = _toolbar_ours_hidden(blender)
         except (ValueError, AttributeError, KeyError):
             return items
         if blender:                # barre de Blender : tous ses outils (sauf ceux d'animation), aucun outil Wanderer sauf le W
@@ -1151,7 +1254,7 @@ def register():
     bpy.types.VIEW3D_MT_add.prepend(menu_add)
     bpy.types.TOPBAR_MT_file_import.append(menu_import_cad)
     bpy.types.TOPBAR_MT_file_export.append(menu_export_cad)
-    bpy.types.UI_MT_button_context_menu.append(layer_button_menu)
+    bpy.types.UI_MT_button_context_menu.prepend(layer_button_menu)      # en tête, comme le menu de l'Outliner
     bpy.types.VIEW3D_MT_object_context_menu.prepend(menu_group)
     install_ctx_object_menu()
     bpy.types.VIEW3D_MT_edit_mesh_context_menu.append(menu_ctx_extra)
@@ -1191,7 +1294,7 @@ def register():
         for _c in _grp:
             _c.bl_icon = ensure_icon(_c.dessin_icon, "ops.generic.select_box")
     for _grp in list(RHINO_TOOLS.values()) + [LAYOUT_TOOLS]:
-        for _c in _grp:
+        for _c in _nav_flat(_grp):          # (nav : un menu déroulant est une liste d'outils)
             _c.bl_icon = ensure_icon(_c.dessin_icon, "ops.generic.select_box")
     DESSIN_TT_selection_boite.bl_icon = ensure_icon("select", "ops.generic.select_box")
     DESSIN_TT_selection_rect.bl_icon = ensure_icon("sel_box", "ops.generic.select_box")
@@ -1285,7 +1388,7 @@ def register():
         _between(DESSIN_TT_deplacer, DESSIN_TT_array_polar) + [DESSIN_TT_align] + RHINO_TOOLS["transform"] + [DESSIN_TT_stretch],   # transformer (Orient dans le menu d'Align)
         [DESSIN_TT_join, DESSIN_TT_explode, DESSIN_TT_trim, DESSIN_TT_cut, DESSIN_TT_divide, DESSIN_TT_overkill, DESSIN_TT_split_face, DESSIN_TT_fillet_c, DESSIN_TT_chamfer_c] + _between(DESSIN_TT_bool_union, DESSIN_TT_chamfer)
             + [DESSIN_TT_offset_surface, DESSIN_TT_offset, DESSIN_TT_block, DESSIN_TT_block_insert],  # modifier, blocs
-        [DESSIN_TT_plan, DESSIN_TT_srf_corners, DESSIN_TT_planar_srf, DESSIN_TT_edge_srf, DESSIN_TT_network_srf, DESSIN_TT_patch, DESSIN_TT_extrude_crv, DESSIN_TT_extrude_srf, DESSIN_TT_extrude_path, DESSIN_TT_revolve,
+        [DESSIN_TT_plan, DESSIN_TT_planar_srf, DESSIN_TT_edge_srf, DESSIN_TT_network_srf, DESSIN_TT_patch, DESSIN_TT_srf_corners, DESSIN_TT_extrude_crv, DESSIN_TT_extrude_srf, DESSIN_TT_extrude_path, DESSIN_TT_revolve,
          DESSIN_TT_rail_revolve, DESSIN_TT_loft, DESSIN_TT_sweep1, DESSIN_TT_sweep2],                                  # surfaces
         [DESSIN_TT_blend_srf, DESSIN_TT_match_srf, DESSIN_TT_fillet_srf, DESSIN_TT_chamfer_srf, DESSIN_TT_extend_srf, DESSIN_TT_split_iso,
          DESSIN_TT_untrim, DESSIN_TT_untrim_holes, DESSIN_TT_thicken, DESSIN_TT_cap, DESSIN_TT_shell],  # édition de surfaces
@@ -1324,12 +1427,13 @@ def register():
     # Extrude (faces du maillage, mode édition seulement) : à la place de l'extrusion du mode Objet, en tête du groupe des surfaces
     k_ext = [c for c, _s in edit_chain].index(_edit_of[DESSIN_TT_extrude_crv])
     edit_chain.insert(k_ext, (DESSIN_TT_extrude, False))
-    _nav_edit = [_edit_variant(c) for c in RHINO_TOOLS["nav"]]           # Walk : aussi en mode édition
+    _nav_edit = [[_edit_variant(x) for x in c] if isinstance(c, (list, tuple)) else _edit_variant(c)
+                 for c in RHINO_TOOLS["nav"]]           # Walk, les zooms : aussi en mode édition
     register_set('OBJECT', DESSIN_TT_selection_boite, DESSIN_TT_selection_lasso, obj_chain, extra=(DESSIN_TT_selection_rect, DESSIN_TT_selection_cercle),
                  nav=RHINO_TOOLS["nav"])
     register_set('EDIT_MESH', _EDIT_TOOLS[-3], _EDIT_TOOLS[-4], edit_chain, extra=(_EDIT_TOOLS[-2], _EDIT_TOOLS[-1]), nav=_nav_edit)
     _EDIT_TOOLS.append(DESSIN_TT_extrude)
-    _EDIT_TOOLS.extend(_nav_edit)
+    _EDIT_TOOLS.extend(_nav_flat(_nav_edit))
     _EDIT_TOOLS.extend(_edit_extra)
     _EDIT_TOOLS.extend(c for c, _s in _sub_edit)
     # mode édition d'une courbe : outils de courbe, de transformation, de modification et de surfaces (ils quittent l'édition puis se lancent)
@@ -1393,6 +1497,8 @@ def register():
         _CP_DRAW["handle"] = bpy.types.SpaceView3D.draw_handler_add(cplane_draw_cb, (), 'WINDOW', 'POST_VIEW')
     from . import header_bars
     header_bars.register()                       # bouton des barres du bas, dans l'en-tête de la vue 3D
+    from . import properties_panel
+    properties_panel.register()                  # onglet Properties et ligne d'infos de la sélection
     if not bpy.app.timers.is_registered(autocp_timer):
         bpy.app.timers.register(autocp_timer, first_interval=0.5, persistent=True)
     if not bpy.app.timers.is_registered(project_persp_timer):
@@ -1476,6 +1582,8 @@ def unregister():
         bpy.app.timers.unregister(project_persp_timer)
     from . import header_bars
     header_bars.unregister()
+    from . import properties_panel
+    properties_panel.unregister()
     from .gumball_handles import tool_gizmo_timer, tool_gizmo_restore
     if bpy.app.timers.is_registered(tool_gizmo_timer):
         bpy.app.timers.unregister(tool_gizmo_timer)
@@ -1533,7 +1641,7 @@ def unregister():
                DESSIN_TT_block, DESSIN_TT_block_insert, DESSIN_TT_untrim, DESSIN_TT_untrim_holes):
         bpy.utils.unregister_tool(_c)
     for _g in list(RHINO_TOOLS.values()) + [LAYOUT_TOOLS]:
-        for _c in _g:
+        for _c in _nav_flat(_g):
             try:
                 bpy.utils.unregister_tool(_c)
             except (RuntimeError, ValueError, KeyError):

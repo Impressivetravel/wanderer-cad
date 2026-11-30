@@ -425,6 +425,10 @@ class DessinBoolean(DessinBase):
             self.refresh(context)
             return {'RUNNING_MODAL'}
         if et == 'TAB':
+            if event.value == 'PRESS' and not (event.ctrl or event.alt or event.oskey or event.shift):
+                self.cleanup(context)          # Tab : la commande s'arrête et Tab change de mode (#21)
+                self.go_idle()
+                return {'CANCELLED', 'PASS_THROUGH'}
             return {'RUNNING_MODAL'}
         return {'PASS_THROUGH'}
 

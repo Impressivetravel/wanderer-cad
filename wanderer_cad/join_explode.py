@@ -11,7 +11,7 @@ from bpy_extras.view3d_utils import region_2d_to_origin_3d, region_2d_to_vector_
 from gpu_extras.batch import batch_for_shader
 from mathutils import Vector
 
-from .core import _redraw_all_areas, addon_globals, idle_tool, pref
+from .core import _redraw_all_areas, addon_globals, call_dessin_op, idle_tool, pref
 from .drawing import _HOVER, find_window_region, get_shader, px_scale, region_rv3d
 from .base import DessinBase
 from .selection import _project_region, draw_box_cb, draw_fence_cb, objects_screen_bounds
@@ -672,7 +672,7 @@ def pick_run(context, cmd, action=""):
     except (RuntimeError, TypeError, AttributeError):
         pass
     try:
-        return f('INVOKE_DEFAULT', action=action) if action else f('INVOKE_DEFAULT')
+        return call_dessin_op(cmd, action=action) if action else call_dessin_op(cmd)
     except (RuntimeError, TypeError):
         return {'CANCELLED'}
 

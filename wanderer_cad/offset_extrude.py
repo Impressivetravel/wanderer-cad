@@ -186,9 +186,9 @@ def offset_arrows(targets, limit=8):
 _OFFSET_ACTIVE = []
 
 
-def back_to_idle():
-    """Retour à Select / Move (Échap dans un outil de la barre)."""
-    if not pref("auto_idle"):
+def back_to_idle(force=True):
+    """Retour à Select / Move (Échap dans un outil de la barre : toujours, même avec « Return to Select » décoché)."""
+    if not (force or pref("auto_idle")):
         return
     for name in (idle_tool_id(), IDLE_FALLBACK):
         try:

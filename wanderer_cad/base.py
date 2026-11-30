@@ -100,6 +100,7 @@ class DessinBase(bpy.types.Operator):
     LOCK_OK = True  # X / Y / Z : verrouille le déplacement du curseur sur un axe à partir du dernier point posé
     CORNER_STAGES = ()   # étapes où l'on pose le coin opposé d'un rectangle : Ortho / Polar ne s'y appliquent pas
     PLANAR = True  # False : les points accrochés gardent leur vraie position 3D
+    SNAP_3D = False  # True : un point accroché sur un objet garde sa hauteur, même dans le plan de construction (#33)
     LOCK_3D = False  # True : une commande plane peut tout de même quitter son plan le long d'un axe verrouillé (Polyline : Z)
     PROP = ()      # étapes (nb de points posés) où Maj impose des proportions : 1 = base carrée, 2 = hauteur = côté (cube)
     ONESHOT_USER = True   # la commande désigne des points : un accrochage ponctuel (Maj + clic) s'éteint avec elle
@@ -151,6 +152,14 @@ class DessinBase(bpy.types.Operator):
                     pass
         if context.mode != 'OBJECT' and not (self.EDIT_OK and context.mode == 'EDIT_MESH') \
                 and not (getattr(self, 'CURVE_EDIT_OK', False) and context.mode == 'EDIT_CURVE'):
+            try:
+                # l'outil de la commande ne reste pas armé dans le mode qu'on quitte : en y revenant (Tab), il relançait
+                # la commande, qui repassait en mode Objet (#21)
+                tid = self.active_dessin_tool(context)
+                if tid is not None and not tid.startswith("dessin.selection"):
+                    bpy.ops.wm.tool_set_by_id(name=idle_tool_id())
+            except (RuntimeError, TypeError, NameError):
+                pass
             try:
                 bpy.ops.object.mode_set(mode='OBJECT')
             except RuntimeError:
@@ -319,14 +328,16 @@ class DessinBase(bpy.types.Operator):
         except (RuntimeError, AttributeError):
             pass
 
-    def go_idle(self):
-        """Quitte l'outil : on retrouve Select / Move (ou la sélection de Blender si l'add-on n'est pas complet)."""
+    def go_idle(self, force=False):
+        """Quitte l'outil : on retrouve Select / Move (ou la sélection de Blender si l'add-on n'est pas complet).
+        force : même avec « Return to Select » décoché (Échap quitte toujours l'outil, sinon un outil armé au survol
+        relançait sa commande sans fin)."""
         try:     # les puces de la commande qui se termine ne doivent plus capter les clics de Select
             _CMD["hit"].pop(self.area.as_pointer(), None)
             self.area.tag_redraw()
         except (AttributeError, ReferenceError, NameError):
             pass
-        if not getattr(self, "tool_id", None) or not pref("auto_idle"):
+        if not getattr(self, "tool_id", None) or not (force or pref("auto_idle")):
             return
         for name in (idle_tool_id(), IDLE_FALLBACK):
             try:
@@ -343,7 +354,7 @@ class DessinBase(bpy.types.Operator):
             return {'FINISHED'}
         if pref("esc_deselect"):
             self.deselect_all()  # Échap : la sélection est relâchée aussi
-        self.go_idle()      # Échap / Entrée sans rien faire : on sort de l'outil
+        self.go_idle(force=True)      # Échap / Entrée sans rien faire : on sort de l'outil
         return {'CANCELLED'}
 
     def undo_step(self, context, event):
@@ -409,7 +420,7 @@ class DessinBase(bpy.types.Operator):
         if snap is not None:
             p, self.snap_screen, self.snap_kind = snap
             self._snap_pt = p.copy()
-            if osnap("project") or (self.points and self.PLANAR):
+            if osnap("project") or (self.points and self.PLANAR and not self.SNAP_3D):
                 p = p - n * (p - origin).dot(n)     # Project : on reste dans le plan de construction
             self.cur = p
             if self.points and self.snap_on and self.lock is None and pref("smart_tracks"):
@@ -1169,6 +1180,23 @@ class DessinBase(bpy.types.Operator):
             # l'utilisateur a choisi un autre outil : on rend la main sans avaler son clic
             self.cleanup(context)
             return {'CANCELLED', 'PASS_THROUGH'}
+        mode0 = getattr(self, "_mode0", None)
+        if mode0 is None:
+            self._mode0 = mode0 = context.mode
+        if context.mode != mode0:
+            # le mode a changé pendant la commande (menu, raccourci) : elle s'arrête au lieu de rester armée (#21)
+            self.cleanup(context)
+            return {'CANCELLED', 'PASS_THROUGH'}
+        if (event.type == 'TAB' and event.value == 'PRESS' and not (event.ctrl or event.alt or event.oskey or event.shift)
+                and not any(getattr(self, "typed", None) or []) and not getattr(self, "coord", "")):
+            # Tab sans valeur en cours de saisie : la commande s'arrête et Tab change de mode, comme dans Blender (#21)
+            self.cleanup(context)
+            if self.finished:
+                cmd_log(self.TITLE)
+                self.after_finish(context)
+                return {'FINISHED', 'PASS_THROUGH'}
+            self.go_idle()
+            return {'CANCELLED', 'PASS_THROUGH'}
         et = event.type
         self.shift = bool(event.shift)
         osnap_hold_event(context, event)        # Maj tenu au-dessus des cases OSnap : elles se décochent (accrochage ponctuel)
@@ -1258,8 +1286,8 @@ class DessinBase(bpy.types.Operator):
                           and pref("cmd_line") and pref("cmd_key") == 'SPACE')
             res = self.exit(context)
             if idle_space:      # outil armé, rien en cours : Espace quitte l'outil ET ouvre la ligne de commande
-                try:
-                    self.in_view(context, lambda c: bpy.ops.dessin.command_line('INVOKE_DEFAULT'))
+                try:          # (sans répéter la commande qu'on vient de quitter, même avec Quick Type, #29)
+                    self.in_view(context, lambda c: bpy.ops.dessin.command_line('INVOKE_DEFAULT', no_repeat=True))
                 except RuntimeError:
                     pass
             return res

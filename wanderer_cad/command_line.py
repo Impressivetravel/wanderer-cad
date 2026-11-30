@@ -1,6 +1,6 @@
 """Wanderer CAD : Ligne de commande, barre d'état, modes."""
 
-import blf
+import blf as _blf
 import bpy
 import gpu
 import math
@@ -8,10 +8,30 @@ import re
 import time
 from gpu_extras.batch import batch_for_shader
 
+
+class _CrispBlf:
+    """Texte net comme celui de Blender : Blender dessine ses textes à une taille entière et sur des pixels entiers.
+    Une taille fractionnaire (11 x 0,9 = 9,9) perd le hinting de la police et une position fractionnaire étale chaque
+    trait horizontal sur deux lignes de pixels : le texte des barres paraissait flou à côté de l'interface."""
+
+    def __getattr__(self, name):
+        return getattr(_blf, name)
+
+    @staticmethod
+    def position(fontid, x, y, z=0.0):
+        _blf.position(fontid, round(x), round(y), z)
+
+    @staticmethod
+    def size(fontid, size, *args):
+        _blf.size(fontid, max(1, round(size)), *args)
+
+
+blf = _CrispBlf()
+
 from .core import (
     FR_ACTION_ALIASES, FR_ALIASES, GRID_SNAP_PRESETS, ONESHOT_KEYS, TAU, _redraw_all_areas, grid_snap_shown, grid_snap_store,
     lang, mouse_over_statusbar, oneshot_clear, oneshot_hold, oneshot_hold_set, oneshot_keys, oneshot_reset, oneshot_shown, shift_held, shift_held_set,
-    idle_tool, oneshot_toggle, osnap_shown, pref, redraw_bars, tr_label, tr_text, unit_info,
+    idle_tool, oneshot_toggle, osnap_shown, pref, redraw_bars, toolbar_blender, tr_label, tr_text, unit_info,
 )
 from .drawing import bars_frame, find_window_region, get_shader
 from .base import DessinBase
@@ -22,7 +42,7 @@ from .gumball_handles import OSNAP_BAR
 from .toolbar import DESSIN_TT_selection_boite, PICK_RUN_TOOLS, _SELECT_TOOL_IDS
 from .navigation import BASE_VIEWS, DESSIN_OT_mouse_track, MOUSE_KEYMAPS, _update_view_keymap
 from .languages import LANG_ALIASES, LANG_LABELS
-from .core import language_caches_clear, pref_applied_language
+from .core import call_dessin_op, language_caches_clear, pref_applied_language
 from .views import CMD_ALIASES, CMD_KEY_ITEMS, DESSIN_MT_named_views, _CMD, current_view_name, tab_names, view_label
 from .layout import bar_tabs, is_layout, layout_zoom_page, tab_click
 from .quadview import (
@@ -123,6 +143,16 @@ def _act_select_all(action):
     return run
 
 
+def _act_op_invoke_zoom_target(context):
+    bpy.ops.dessin.zoom_target('INVOKE_DEFAULT')
+    return ""
+
+
+def _act_zoom_window(context):
+    bpy.ops.dessin.zoom_window('INVOKE_DEFAULT', wait=True)       # ligne de commande : deux clics pour le rectangle
+    return ""
+
+
 def _act_zoom_extents(context):
     if not layout_zoom_page(context):
         bpy.ops.view3d.view_all()
@@ -155,12 +185,18 @@ CMD_ACTIONS = (
     ("Invert Selection", "si invert selinvert", "", "Invert the selection", _act_select_all('INVERT')),
     ("Hide", "hi hide hideobjects", "", "Hide the selected objects (Show shows them back)", _act_op("dessin.hide")),
     ("Isolate", "isolate iso isolateobjects", "", "Hide everything except the selected objects (Unisolate shows them back)", _act_op("dessin.isolate")),
-    ("Unisolate", "unisolate uniso unisolateobjects", "", "Show the objects hidden by Isolate (objects hidden with Hide stay hidden)", _act_op("dessin.unisolate")),
+    ("Unisolate", "unisolate uniso unisolateobjects", "", "Undo the last Isolate or Isolate Layer (objects hidden with Hide stay hidden)", _act_op("dessin.unisolate")),
+    ("Isolate Layer", "layiso layerisolate isolatelayer", "", "Hide every layer except the layers of the selected objects (Unisolate brings them back)", _act_op("dessin.layer_iso")),
+    ("Unisolate Layer", "layuniso layerunisolate", "", "Show the layers again as they were before Isolate Layer", _act_op("dessin.layer_uniso")),
+    ("Freeze Layer", "layfrz layerfreeze freezelayer", "", "Freeze the layers of the selected objects (screen icon of the layer list)", _act_op("dessin.layer_freeze")),
+    ("Thaw All Layers", "laythw thawall thaw", "", "Thaw every frozen layer", _act_op("dessin.layer_thaw_all")),
     ("Show", "show showall unhide", "", "Show every hidden object (hidden with Hide or by Isolate)", _act_op("dessin.show")),
     ("Lock", "lock freeze", "", "Lock the selected objects: visible and snappable, but no longer selectable (Freeze in 3ds Max)", _act_op("dessin.lock")),
     ("Unlock All", "unlock unlockall unfreeze unfreezeall", "", "Unlock every locked object (Unfreeze All in 3ds Max)", _act_op("dessin.unlock_all")),
     ("Unlock Selected", "unlockselected", "", "Click the locked objects to unlock, then Enter", _act_invoke("dessin.unlock_selected")),
     ("Zoom Extents", "z ze zoom extents zoomall", "", "Frame all the objects (on a layout: the whole sheet)", _act_zoom_extents),
+    ("Zoom Window", "zw zoomwindow zoom window", "", "Click two corners of a rectangle: the view zooms on it", _act_zoom_window),
+    ("Zoom Target", "zt zoomtarget zoom target", "", "Click the target point, then the size of the area to see", _act_op_invoke_zoom_target),
     ("Zoom Selected", "zs zoomselected", "", "Frame the selected objects", _act_op("view3d.view_selected")),
     ("Perspective / Ortho", "ortho persp projection", "", "Toggle perspective / orthographic projection", _act_op("view3d.view_persportho")),
     ("Wireframe", "wire wireframe", "", "Wireframe shading", _act_shading('WIREFRAME')),
@@ -497,6 +533,20 @@ def cmd_native_ok(e):
 CMD_PAPER_FIRST = {"Pan Viewport", "Paper Space"}      # commandes d'une mise en page qui partagent un alias avec une commande du modèle
 
 
+def _fit_text(text, maxw, W):
+    """Le texte raccourci avec … pour tenir dans maxw (W : largeur d'un texte)."""
+    if W(text) <= maxw:
+        return text
+    lo, hi = 0, len(text)
+    while lo < hi:
+        mid = (lo + hi + 1) // 2
+        if W(text[:mid].rstrip() + "…") <= maxw:
+            lo = mid
+        else:
+            hi = mid - 1
+    return (text[:lo].rstrip() + "…") if lo > 0 else ""
+
+
 def cmd_suggest(text, limit=8):
     """Commandes correspondant au texte saisi, les meilleures d'abord (exact, début, mot, contient, lettres dans l'ordre).
     Les opérateurs natifs génériques passent après les outils et n'apparaissent qu'à partir de 2 lettres."""
@@ -555,7 +605,9 @@ RUN_ON_SELECTION = {"dessin.join_tool": "join", "dessin.explode_tool": "explode"
                     "dessin.divide_tool": "divide", "dessin.overkill_tool": "overkill",
                     "dessin.fillet_curve_tool": "fillet_curve", "dessin.chamfer_curve_tool": "chamfer_curve",
                     "dessin.pipe_tool": "pipe", "dessin.intersect_tool": "intersect", "dessin.dup_border_tool": "dup_border",
-                    "dessin.merge_faces_tool": "merge_faces", "dessin.unroll_tool": "unroll", "dessin.rebuild_srf_tool": "rebuild_srf"}
+                    "dessin.merge_faces_tool": "merge_faces", "dessin.unroll_tool": "unroll", "dessin.rebuild_srf_tool": "rebuild_srf",
+                    "dessin.smash_tool": "smash", "dessin.squish_tool": "squish", "dessin.squishback_tool": "squishback",
+                    "dessin.flow_srf_tool": "flow_srf"}
 
 # Commandes « on survole, on clique » dont l'outil de la barre attend un premier clic pour démarrer : tapées dans la ligne de
 # commande, elles démarrent tout de suite (rien à désigner avant), comme avant la 2.97.1
@@ -589,13 +641,13 @@ def run_soon(fn, delay=0.1):
 
 def op_invoke(name):
     """Lance dessin.<name> dans la vue courante (comme un clic sur son bouton)."""
-    getattr(bpy.ops.dessin, name)('INVOKE_DEFAULT')
+    call_dessin_op(name)
 
 
 def op_invoke_in(window, area, region, name):
     """Lance dessin.<name> dans une vue 3D donnée (depuis un minuteur, il n'y a pas de contexte de vue)."""
     with bpy.context.temp_override(window=window, area=area, region=region):
-        getattr(bpy.ops.dessin, name)('INVOKE_DEFAULT')
+        call_dessin_op(name)
 
 
 def run_on_selection(context, tool_id):
@@ -720,8 +772,21 @@ def view_is_2d(area):
         return False
 
 
+def blender_tools_view(area, context=None):
+    """Cette vue 3D est-elle passée aux outils de Blender (le W de la barre d'outils) ? Elle redevient alors un Blender
+    classique : ni barres du bas, ni Quick Type, et Espace garde son rôle de Blender."""
+    try:
+        screen = getattr(context or bpy.context, "screen", None)
+        return area is not None and area.type == 'VIEW_3D' and toolbar_blender(area, screen)
+    except (AttributeError, ReferenceError):
+        return False
+
+
 def quick_type_on(area):
-    """Quick Type actif dans cette vue : réglé à on, ou « seulement dans les vues 2D » et la vue est orthogonale."""
+    """Quick Type actif dans cette vue : réglé à on, ou « seulement dans les vues 2D » et la vue est orthogonale.
+    Jamais dans une vue passée aux outils de Blender."""
+    if blender_tools_view(area):
+        return False
     if pref("cmd_type"):
         return True
     return bool(pref("cmd_type_ortho")) and area is not None and view_is_2d(area)
@@ -735,6 +800,7 @@ class DESSIN_OT_command_line(bpy.types.Operator):
     bl_options = {'INTERNAL'}
 
     char: bpy.props.StringProperty(default="", options={'SKIP_SAVE', 'HIDDEN'})   # première lettre tapée (saisie directe)
+    no_repeat: bpy.props.BoolProperty(default=False, options={'SKIP_SAVE', 'HIDDEN'})   # ouvrir la ligne, jamais répéter
 
     @classmethod
     def poll(cls, context):
@@ -743,6 +809,24 @@ class DESSIN_OT_command_line(bpy.types.Operator):
     def invoke(self, context, event):
         if self.char and not quick_type_on(context.area):
             return {'CANCELLED', 'PASS_THROUGH'}  # vue en perspective : la lettre garde son raccourci Blender
+        if blender_tools_view(context.area, context):
+            return {'CANCELLED', 'PASS_THROUGH'}  # vue aux outils de Blender : Espace (ou Entrée) garde son rôle de Blender
+        if (not self.char and not self.no_repeat and event is not None and event.type == pref("cmd_key")
+                and quick_type_on(context.area) and _CMD["last"]):
+            # Quick Type allumé dans cette vue (#29) : les lettres lancent déjà les commandes, donc Espace (ou Entrée)
+            # répète directement la dernière commande, comme dans AutoCAD, sans ouvrir d'abord une ligne vide.
+            # Vaut aussi quand Quick Type s'allume tout seul dans les vues 2D.
+            if event.is_repeat:
+                return {'CANCELLED'}
+            cmd_native_build()
+            entry = cmd_by_key(_CMD["last"])
+            if entry is not None:
+                quad_focus_set(context.area)
+                err = cmd_run(context, entry)
+                if err:
+                    cmd_log(err)
+                    self.report({'WARNING'}, err)
+                return {'FINISHED'}
         self.ptr = context.area.as_pointer()
         quad_focus_set(context.area)               # 4 vues : la vue où l'on tape une commande devient la vue active
         _SUGG_MEMO.clear()
@@ -826,6 +910,17 @@ class DESSIN_OT_command_line(bpy.types.Operator):
 
     def cancel(self, context):
         cmd_close()
+
+
+def _bars_pixel():
+    """Écran Retina / HiDPI : 2 pixels par point. Les barres doublent comme toute l'interface de Blender ; seul
+    l'agrandissement choisi dans les préférences (Resolution Scale) est atténué. Avant, le Retina était compté deux fois
+    (ui_scale et dpi l'incluent déjà tous les deux) puis atténué : sur Mac les barres étaient ~20 % trop grandes par
+    rapport au texte de Blender, et la ligne de commande passait sous les onglets de vue."""
+    try:
+        return max(1.0, bpy.context.preferences.system.pixel_size or 1.0)
+    except (AttributeError, ReferenceError):
+        return 1.0
 
 
 def _cmd_font(size):
@@ -1088,7 +1183,7 @@ def _cmd_theme():
     def mix(a, b, k):
         return (a[0] * k + b[0] * (1 - k), a[1] * k + b[1] * (1 - k), a[2] * k + b[2] * (1 - k))
     accent = tuple(min(1.0, c * 0.55 + 0.45) for c in acc[:3])
-    return {"bg": (*bg[:3], 0.93), "fg": (*fg[:3], 1.0), "dim": (*mix(fg, bg, 0.58), 1.0), "faint": (*mix(fg, bg, 0.38), 1.0),
+    return {"bg": (*bg[:3], 0.93), "fg": (*fg[:3], 1.0), "dim": (*mix(fg, bg, 0.86), 1.0), "faint": (*mix(fg, bg, 0.38), 1.0),
             "sel": (*sel[:3], 1.0), "sel_t": (*sel_t[:3], 1.0), "acc": (*accent, 1.0),
             "chip": (*mix(fg, bg, 0.14), 1.0), "line": (*mix(fg, bg, 0.22), 1.0),
             "warn": (*mix((1.0, 0.62, 0.22), fg, 0.8), 1.0),
@@ -1178,10 +1273,10 @@ def value_bubble_draw():
     (ax, ay), parts, text = d
     try:
         sysp = context.preferences.system
-        base = max(1.0, (sysp.ui_scale or 1.0) * ((sysp.dpi or 72) / 72.0))
+        base = max(1.0, (sysp.ui_scale or 1.0) / max(1.0, sysp.pixel_size or 1.0))
     except (AttributeError, ReferenceError):
         base = 1.0
-    sc = (1.0 + (base - 1.0) * 0.5) * CMD_SIZE_BASE * (pref("cmd_size") or 100) / 100.0
+    sc = _bars_pixel() * (1.0 + (base - 1.0) * 0.5) * CMD_SIZE_BASE * (pref("cmd_size") or 100) / 100.0
     k = vbubble_pop()
     sc *= VBUBBLE_SCALE * (0.7 + 0.3 * k)      # apparition : la bulle grandit simplement depuis la poignée (sans fondu)
     th = _cmd_theme()
@@ -1213,6 +1308,7 @@ def value_bubble_draw():
         shader.bind()
         shader.uniform_float("color", col)
         batch_for_shader(shader, 'TRIS', {"pos": tris}).draw(shader)
+        _aa_edge(col, tris)          # bords lissés, comme les widgets de Blender
 
     rad = 11 * sc
     bx = x0 if right else x1
@@ -1247,18 +1343,43 @@ def value_bubble_draw():
     fill(th["field_t"], _cmd_quad(cx, fy0 + field_h * 0.22, cx + max(1.0, 1.2 * sc), fy1 - field_h * 0.22))
 
 
+class _RRect(list):
+    """Triangles d'un rectangle arrondi, avec son contour (ring) pour en lisser le bord."""
+    ring = ()
+
+
+def _aa_edge(col, tris):
+    """Lisse le bord d'une forme pleine : un trait lissé d'un pixel suit son contour. Sans cela, les triangles sont
+    dessinés sans anticrénelage et les arrondis des barres paraissent crénelés à côté des widgets de Blender."""
+    ring = getattr(tris, "ring", None)
+    if not ring or len(ring) < 3:
+        return
+    try:
+        sh = gpu.shader.from_builtin('POLYLINE_UNIFORM_COLOR')
+        sh.bind()
+        sh.uniform_float("viewportSize", gpu.state.viewport_get()[2:])
+        sh.uniform_float("lineWidth", 1.0)
+        sh.uniform_float("color", col)
+        pts = [(x, y, 0.0) for x, y in ring] + [(ring[0][0], ring[0][1], 0.0)]
+        batch_for_shader(sh, 'LINE_STRIP', {"pos": pts}).draw(sh)
+    except Exception:           # nuanceur absent : le bord reste net mais crénelé, comme avant
+        pass
+
+
 def _cmd_rrect(x0, y0, x1, y1, r, n=7):
     """Triangles d'un rectangle aux coins arrondis (éventail autour du centre)."""
     r = max(0.0, min(r, (x1 - x0) / 2.0, (y1 - y0) / 2.0))
+    n = max(n, int(r * 0.9))                     # assez de segments pour un arrondi régulier (grands rayons, Retina)
     ring = []
     for cx, cy, a0 in ((x1 - r, y1 - r, 0.0), (x0 + r, y1 - r, 90.0), (x0 + r, y0 + r, 180.0), (x1 - r, y0 + r, 270.0)):
         for k in range(n + 1):
             a = math.radians(a0 + 90.0 * k / n)
             ring.append((cx + r * math.cos(a), cy + r * math.sin(a)))
     c = ((x0 + x1) / 2.0, (y0 + y1) / 2.0)
-    out = []
+    out = _RRect()
     for k in range(len(ring)):
         out += [c, ring[k], ring[(k + 1) % len(ring)]]
+    out.ring = ring
     return out
 
 
@@ -1270,8 +1391,10 @@ def cmd_parse_prompt(txt):
     import re
     global CMD_FRAG
     if CMD_FRAG is None:
-        CMD_FRAG = re.compile(r"(?:(?<=\s)|^)(Esc|Enter/Space|Enter|Tab|Space|Backspace|[A-Z]):\s*([^,;·()\[\]]+?)(?=,\s|\s{2,}|\s·|$)")
-    segs = [t.strip() for t in txt.split("   |   ") if t.strip()]
+        key = r"(?:Esc|Enter|Tab|Space|Backspace|[A-Z])"
+        # une touche ou plusieurs (« Enter/Space », « Enter / Esc ») avant les deux-points
+        CMD_FRAG = re.compile(r"(?:(?<=\s)|^)(" + key + r"(?:\s?/\s?" + key + r")*):\s*([^,;·()\[\]]+?)(?=,\s|\s{2,}|\s·|$)")
+    segs = [t.strip() for t in re.split(r"\s{2,}\|\s{2,}", txt) if t.strip()]      # séparateur « | » (2 ou 3 espaces)
     if not segs:
         return "", "", [], [], []
     title, _sep, rest = segs[0].partition(" : ")
@@ -1423,7 +1546,7 @@ def group_center(width, left, right, groupw, sc):
     return min(max(c, lo), hi)
 
 
-def bars_hidden(context, ptr, busy, views=False):
+def bars_hidden(context, ptr, busy, views=False, area=None):
     """Barres du bas masquées avec le bouton de l'en-tête de la vue 3D (à côté de Selectability & Visibility). La barre de
     commande revient le temps de taper ou de suivre une commande ; les onglets de vue restent masqués. Une barre masquée
     n'est plus cliquable."""
@@ -1431,6 +1554,8 @@ def bars_hidden(context, ptr, busy, views=False):
         shown = context.scene.dessin.show_bars
     except AttributeError:
         shown = True
+    if shown and area is not None and blender_tools_view(area, context):
+        shown = False        # vue passée aux outils de Blender (le W) : Blender classique, sans les barres de Wanderer
     if shown or (busy and not views):
         return False
     (_VBAR if views else _CMD)["hit"].pop(ptr, None)
@@ -1635,14 +1760,14 @@ def cmd_bar_draw(context, area, region):
         prompt = _CMD.get("tool_prompt", {}).get(tid)      # outil sélectionné mais pas encore « armé » par la souris
     if tid and tid.startswith("dessin.") and tid not in _SELECT_TOOL_IDS:
         _CMD["last"] = "tool:" + tid
-    if bars_hidden(context, ptr, st is not None or _CMD["op"].get(cptr) is not None):
+    if bars_hidden(context, ptr, st is not None or _CMD["op"].get(cptr) is not None, area=area):
         return
     try:
         sysp0 = context.preferences.system
-        base = max(1.0, (sysp0.ui_scale or 1.0) * ((sysp0.dpi or 72) / 72.0))   # sans pixel_size : blf le gère déjà (Retina)
+        base = max(1.0, (sysp0.ui_scale or 1.0) / max(1.0, sysp0.pixel_size or 1.0))   # agrandissement choisi dans les préférences (hors Retina)
     except (AttributeError, ReferenceError):
         base = 1.0
-    sc = (1.0 + (base - 1.0) * 0.5) * CMD_SIZE_BASE * (pref("cmd_size") or 100) / 100.0
+    sc = _bars_pixel() * (1.0 + (base - 1.0) * 0.5) * CMD_SIZE_BASE * (pref("cmd_size") or 100) / 100.0
     size = 11 * sc
     _cmd_font(size)
     lh = size * 1.6
@@ -1686,8 +1811,13 @@ def cmd_bar_draw(context, area, region):
     ch = lh - 2 * sc                                          # hauteur d'une puce
     W = lambda t: blf.dimensions(0, t)[0]
 
+    sw_w, sw_h = 24 * sc, 14 * sc                            # interrupteur Quick Type
+
     def chip_w(k, lab):
         return chip_pad * 2 + W(k) + (W(" ") + W(lab) if lab else 0)
+
+    def item_w(c):
+        return (W(c[1]) + 7 * sc + sw_w + chip_pad) if c[0] == "q" else chip_w(c[1], c[2])
 
     def shrink(t, w):
         if W(t) <= w:
@@ -1750,10 +1880,17 @@ def cmd_bar_draw(context, area, region):
         last = cmd_by_key(_CMD["last"]) if _CMD["last"] else None
         key = pref("cmd_key")
         kname = {k: n for k, n, _d in CMD_KEY_ITEMS}.get(key, "")
-        row = [("t", "›", "dim"), ("t", "Type a command", "faint")]
-        if last is not None and key != 'NONE':
-            row.append(("t", ("repeat " + last["label"]) if lang() in ('EN', 'FR') else tr_label("repeat") + " " + tr_label(last["label"]), "faint"))
-        lines.append((row, [("c", kname, "", 'open')] if key != 'NONE' else []))
+        qt_on = mode_state(context, "cmd_type")
+        if qt_on:                  # Quick Type : l'invite dit ce qu'une lettre va faire (beaucoup ne le voyaient pas)
+            row = [("t", "›", "acc"), ("t", "Type any letter to start a command", "fg")]
+        else:
+            # la touche qui ouvre la ligne de commande est écrite dans l'invite (Espace ou Entrée, selon le réglage)
+            row = [("t", "›", "dim"), ("t", ("Type a command by pressing " + kname) if (key != 'NONE' and kname) else "Type a command", "faint")]
+            if last is not None and key != 'NONE':
+                row.append(("t", ("repeat " + last["label"]) if lang() in ('EN', 'FR') else tr_label("repeat") + " " + tr_label(last["label"]), "faint"))
+        idle_chips = []            # (plus de puce « Space » : la touche est dans l'invite)
+        idle_chips.append(("q", tr_label("Quick Type"), "", 'mode'))      # interrupteur Quick Type, au bout du champ
+        lines.append((row, idle_chips))
 
     # mise en page : une ligne ; un texte trop long passe à la ligne au lieu d'être coupé (invite de Fillet Edge...) ; les
     # puces passent sous le texte si elles ne tiennent pas à sa suite
@@ -1778,7 +1915,7 @@ def cmd_bar_draw(context, area, region):
                                inner, gap, key=round(size, 2))
         text_lines = [[(t, b, bold) for t, b, bold, _w in ln] for ln in wrapped]
         used = max((sum(i[3] for i in ln) + gap * (len(ln) - 1) for ln in wrapped if ln), default=0.0)
-    chips_w = sum(chip_w(c[1], c[2]) + gap for c in chips)
+    chips_w = sum(item_w(c) + gap for c in chips)
     two_rows = len(text_lines) > 1 or used + (gap + chips_w if chips else 0) > inner
     if st is not None:
         used = max(used, 300 * sc)
@@ -1786,7 +1923,7 @@ def cmd_bar_draw(context, area, region):
     if two_rows and chips:            # les puces passent sous le texte ; si elles ne tiennent pas, elles continuent sur d'autres lignes
         chip_rows, curw = [[]], 0.0
         for c in chips:
-            cw_ = chip_w(c[1], c[2])
+            cw_ = item_w(c)
             if chip_rows[-1] and curw + gap + cw_ > inner:
                 chip_rows.append([])
                 curw = 0.0
@@ -1796,7 +1933,7 @@ def cmd_bar_draw(context, area, region):
     if fixed_w:
         width = maxw                # vue réduite : largeur fixe (voir cmd_fixed_width), le contenu s'y adapte
     else:
-        rows_w = max((sum(chip_w(c[1], c[2]) for c in r_) + gap * (len(r_) - 1) for r_ in chip_rows), default=0.0)
+        rows_w = max((sum(item_w(c) for c in r_) + gap * (len(r_) - 1) for r_ in chip_rows), default=0.0)
         width = min(maxw, max(used + (0 if two_rows else (gap + chips_w if chips else 0)), rows_w if two_rows else 0) + 2 * padx)
     h = nrows * lh + 2 * pv + (nrows - 1) * 4 * sc
     if _GROUP["cmd"].get(ptr) != width or _GROUP["cmd_h"].get(ptr) != h:
@@ -1815,33 +1952,46 @@ def cmd_bar_draw(context, area, region):
         shader.bind()
         shader.uniform_float("color", col)
         batch_for_shader(shader, 'TRIS', {"pos": tris}).draw(shader)
+        _aa_edge(col, tris)          # bords lissés, comme les widgets de Blender
 
     def put(x, y, text, col):
         blf.color(0, *col)
         blf.position(0, x, y, 0)
         blf.draw(0, text)
 
-    # liste de suggestions (au-dessus de la pilule, arrondie)
+    # liste de suggestions (au-dessus de la pilule, arrondie) : elle s'élargit jusqu'au nom le plus long (au plus deux fois
+    # la largeur du champ, sans sortir de la vue) ; au-delà, l'alias puis le nom sont raccourcis (…)
     if sugg_rows:
+        gap = 14 * sc
+        need = max(W(lab) + (gap + W(alias) if alias else 0) for _s, lab, alias in sugg_rows) + 2 * padx
+        room = region.width - left - right - 16 * sc
+        lw = max(width, min(need, 2.0 * width, room))
+        lx0 = max(left + 8 * sc, min(x0, region.width - right - 8 * sc - lw))
         sh = len(sugg_rows) * lh + 8 * sc
         sy0 = y0 + h + 6 * sc
-        fill(th["line"], _cmd_rrect(x0 - 1, sy0 - 1, x0 + width + 1, sy0 + sh + 1, rad + 1))
-        fill(th["bg"], _cmd_rrect(x0, sy0, x0 + width, sy0 + sh, rad))
+        fill(th["line"], _cmd_rrect(lx0 - 1, sy0 - 1, lx0 + lw + 1, sy0 + sh + 1, rad + 1))
+        fill(th["bg"], _cmd_rrect(lx0, sy0, lx0 + lw, sy0 + sh, rad))
         yy = sy0 + sh - 4 * sc - lh
         for si, (sel, lab, alias) in enumerate(sugg_rows):
-            hits.append((x0 + 5 * sc, yy, x0 + width - 5 * sc, yy + lh, 'sugg', si))
+            hits.append((lx0 + 5 * sc, yy, lx0 + lw - 5 * sc, yy + lh, 'sugg', si))
             if mouse is not None and hits[-1][0] <= mouse[0] <= hits[-1][2] and hits[-1][1] <= mouse[1] <= hits[-1][3]:
                 sel = True
             if sel:
-                fill(th["sel"], _cmd_rrect(x0 + 5 * sc, yy, x0 + width - 5 * sc, yy + lh, irad))
+                fill(th["sel"], _cmd_rrect(lx0 + 5 * sc, yy, lx0 + lw - 5 * sc, yy + lh, irad))
             col_t = th["sel_t"] if sel else th["dim"]
             ty = yy + (lh - size) / 2.0 + size * 0.12
-            put(x0 + padx, ty, lab, col_t)
+            avail = lw - 2 * padx
+            if alias and W(lab) + gap + W(alias) > avail:
+                alias = _fit_text(alias, max(avail * 0.35, avail - gap - W(lab)), W)
+            if W(lab) + (gap + W(alias) if alias else 0) > avail:
+                lab = _fit_text(lab, avail - (gap + W(alias) if alias else 0), W)
+            put(lx0 + padx, ty, lab, col_t)
             if alias:
-                put(x0 + width - padx - W(alias), ty, alias, th["sel_t"] if sel else th["faint"])
+                put(lx0 + lw - padx - W(alias), ty, alias, th["sel_t"] if sel else th["faint"])
             yy -= lh
-    # pilule
-    fill(th["line"], _cmd_rrect(x0 - 1, y0 - 1, x0 + width + 1, y0 + h + 1, rad + 1))
+    # pilule (contour d'accent quand Quick Type attend une lettre)
+    qt_lit = st is None and any(c[0] == "q" for c in chips) and mode_state(context, "cmd_type")
+    fill(th["sel"] if qt_lit else th["line"], _cmd_rrect(x0 - 1, y0 - 1, x0 + width + 1, y0 + h + 1, rad + 1))
     fill(th["bg"], _cmd_rrect(x0, y0, x0 + width, y0 + h, rad))
     ty = y0 + h - pv - lh + (lh - size) / 2.0 + size * 0.12
     x = x0 + padx
@@ -1853,8 +2003,29 @@ def cmd_bar_draw(context, area, region):
             x += W(t) + gap
             _cmd_bold(False)
 
+    qt_tip = [None]                   # zone de l'interrupteur Quick Type survolé (info-bulle)
+
     def draw_chips(chip_list, x, cy):
         for _k, k, lab, act in chip_list:
+            if _k == "q":                 # « Quick Type » + interrupteur
+                w = item_w((_k, k, lab, act))
+                on = mode_state(context, "cmd_type")
+                rect = (x, cy + 1 * sc, x + w, cy + 1 * sc + ch)
+                hits.append((*rect, 'mode', "cmd_type"))
+                over = mouse is not None and rect[0] <= mouse[0] <= rect[2] and rect[1] <= mouse[1] <= rect[3]
+                if over:
+                    qt_tip[0] = rect
+                cty = cy + (lh - size) / 2.0 + size * 0.12
+                put(x, cty, k, th["acc"] if on else (th["fg"] if over else th["dim"]))
+                sx = x + W(k) + 7 * sc
+                sy = cy + 1 * sc + (ch - sw_h) / 2.0
+                fill(th["sel"] if on else th["line"], _cmd_rrect(sx, sy, sx + sw_w, sy + sw_h, sw_h / 2.0))
+                kr = sw_h / 2.0 - 2 * sc
+                kx = sx + sw_w - sw_h / 2.0 if on else sx + sw_h / 2.0
+                fill(th["sel_t"] if on else (th["fg"] if over else th["dim"]),
+                     _cmd_rrect(kx - kr, sy + sw_h / 2.0 - kr, kx + kr, sy + sw_h / 2.0 + kr, kr))
+                x += w + gap
+                continue
             w = chip_w(k, lab)
             rect = (x, cy + 1 * sc, x + w, cy + 1 * sc + ch)
             over = False
@@ -1873,10 +2044,46 @@ def cmd_bar_draw(context, area, region):
         for r_i, row_chips in enumerate(chip_rows):
             draw_chips(row_chips, x0 + padx, y0 + h - pv - lh - (len(text_lines) + r_i) * (lh + 4 * sc))
     elif chips:
-        total = sum(chip_w(c[1], c[2]) for c in chips) + gap * (len(chips) - 1)
+        total = sum(item_w(c) for c in chips) + gap * (len(chips) - 1)
         draw_chips(chips, x0 + width - padx - total if st is not None else x, y0 + h - pv - lh)
+    if st is None and any(c[0] == "q" for c in chips):
+        hits.append((x0, y0, x0 + width, y0 + h, 'open', ""))
+    if qt_tip[0] is not None and _mode_tip_fresh(bar_mouse_ptr(ptr, region) or ptr):
+        draw_quick_type_tip(qt_tip[0], y0 + h + 8 * sc, region.width, left, right, sc, size, lh, th, fill, put, W)      # un clic ailleurs dans le champ l'ouvre (après l'interrupteur)
     _CMD["hit"][ptr] = hits
     gpu.state.blend_set('NONE')
+
+
+def quick_type_tip_lines():
+    """Info-bulle de l'interrupteur Quick Type : à quoi il sert, et les raccourcis qui vont avec."""
+    key = pref("cmd_key")
+    kname = {k: n for k, n, _d in CMD_KEY_ITEMS}.get(key, "")
+    open_ = (kname + " opens the command line.") if key != 'NONE' else "Click the command line to open it."
+    return [("Quick Type", True),
+            ("Typing a letter in the viewport starts a command with that letter (Enter or Space to run it).", False),
+            ("On: letters run commands. Shift + letter still runs Blender's own shortcut.", False),
+            ("Off: letters keep Blender's shortcuts. " + open_, False),
+            ("Shift + Q: Quick Type on / off.", False)]
+
+
+def draw_quick_type_tip(rect, ybot, region_w, left, right, sc, size, lh, th, fill, put, W):
+    lines = [(tr_text(t), b) for t, b in quick_type_tip_lines()]
+    tw = 0.0
+    for t, b in lines:
+        _cmd_bold(b)
+        tw = max(tw, W(t))
+        _cmd_bold(False)
+    tw += 20 * sc
+    th_ = len(lines) * lh + 8 * sc
+    tx0 = max(min(rect[2] - tw, region_w - right - tw - 8 * sc), left + 8 * sc)
+    fill(th["line"], _cmd_rrect(tx0 - 1, ybot - 1, tx0 + tw + 1, ybot + th_ + 1, 9 * sc))
+    fill(th["bg"], _cmd_rrect(tx0, ybot, tx0 + tw, ybot + th_, 8 * sc))
+    yy = ybot + th_ - 4 * sc - lh
+    for t, b in lines:
+        _cmd_bold(b)
+        put(tx0 + 10 * sc, yy + (lh - size) / 2.0 + size * 0.12, t, th["fg"] if b else th["dim"])
+        _cmd_bold(False)
+        yy -= lh
 
 
 CMD_SIZE_BASE = 0.9      # taille des barres au réglage 100 % (l'ancien 90 %, jugé plus juste à l'écran)
@@ -2023,16 +2230,12 @@ def register_osnap_hold_keys():
     for key in ('LEFT_SHIFT', 'RIGHT_SHIFT'):
         for value in ('PRESS', 'RELEASE'):
             kmi = km.keymap_items.new(DESSIN_OT_osnap_hold.bl_idname, key, value, any=True)
-            _OSNAP_HOLD_KEYMAPS.append((km, kmi))
+            _OSNAP_HOLD_KEYMAPS.append((km, kmi, km.name, kmi.idname))
 
 
 def unregister_osnap_hold_keys():
-    for km, kmi in _OSNAP_HOLD_KEYMAPS:
-        try:
-            km.keymap_items.remove(kmi)
-        except (RuntimeError, ReferenceError, TypeError):
-            pass
-    _OSNAP_HOLD_KEYMAPS.clear()
+    from .keymap_safe import remove_keymap_items
+    remove_keymap_items(_OSNAP_HOLD_KEYMAPS)
 
 
 class DESSIN_OT_osnap_set(bpy.types.Operator):
@@ -2336,7 +2539,7 @@ def modes_layout(context, ptr, sc, compact=None, fixed=False):
     arrow = (MODE_ICON_ARROW if icons else 24.0) * sc
     items = []
     for k, lab, _t in MODE_BUTTONS:
-        if k != "cmd_type" or pref("cmd_line"):
+        if k != "cmd_type":         # Quick Type : interrupteur au bout de la ligne de commande
             lab = tr_label(lab)             # nom du bouton dans la langue du module (Grid Snap -> Magnétisme grille...)
             if not fixed:
                 lab = mode_label(context, k, lab)
@@ -2531,10 +2734,10 @@ def quad_chip_draw(context, area, region):
         active = quad_focus(area.id_data, grid) == ptr       # la vue active (celle que montrent les barres) : titre allumé
         try:
             sysp = context.preferences.system
-            base = max(1.0, (sysp.ui_scale or 1.0) * ((sysp.dpi or 72) / 72.0))
+            base = max(1.0, (sysp.ui_scale or 1.0) / max(1.0, sysp.pixel_size or 1.0))
         except (AttributeError, ReferenceError):
             base = 1.0
-        sc = (1.0 + (base - 1.0) * 0.5) * CMD_SIZE_BASE * (pref("cmd_size") or 100) / 100.0
+        sc = _bars_pixel() * (1.0 + (base - 1.0) * 0.5) * CMD_SIZE_BASE * (pref("cmd_size") or 100) / 100.0
         size = 11 * sc
         _cmd_font(size)
         # place prise sur la vue par la barre d'outils (à gauche) et par la barre de réglages de l'outil (en haut)
@@ -2569,6 +2772,7 @@ def quad_chip_draw(context, area, region):
             shader.bind()
             shader.uniform_float("color", col)
             batch_for_shader(shader, 'TRIS', {"pos": tris}).draw(shader)
+            _aa_edge(col, tris)          # bords lissés, comme les widgets de Blender
 
         fill(th["line"], _cmd_rrect(x0 - 1, y0 - 1, x1 + 1, y1 + 1, rad + 1))
         fill(th["bg"], _cmd_rrect(x0, y0, x1, y1, rad))
@@ -2611,7 +2815,7 @@ def views_bar_cb():
 def views_bar_draw(context, area, region):
     """region : le cadre des barres (la région de dessin, ou l'ensemble des 4 vues de Blender)."""
     ptr = area.as_pointer()
-    if bars_hidden(context, ptr, False, views=True):
+    if bars_hidden(context, ptr, False, views=True, area=area):
         return
     try:
         tabs = bar_tabs(context)               # vues du modèle, mises en page, puis « + »
@@ -2621,10 +2825,10 @@ def views_bar_draw(context, area, region):
         return
     try:
         sysp = context.preferences.system
-        base = max(1.0, (sysp.ui_scale or 1.0) * ((sysp.dpi or 72) / 72.0))
+        base = max(1.0, (sysp.ui_scale or 1.0) / max(1.0, sysp.pixel_size or 1.0))
     except (AttributeError, ReferenceError):
         base = 1.0
-    sc = (1.0 + (base - 1.0) * 0.5) * CMD_SIZE_BASE * (pref("cmd_size") or 100) / 100.0
+    sc = _bars_pixel() * (1.0 + (base - 1.0) * 0.5) * CMD_SIZE_BASE * (pref("cmd_size") or 100) / 100.0
     size = 11 * sc
     _cmd_font(size)
     lh = size * 1.6
@@ -2668,6 +2872,7 @@ def views_bar_draw(context, area, region):
         shader.bind()
         shader.uniform_float("color", col)
         batch_for_shader(shader, 'TRIS', {"pos": tris}).draw(shader)
+        _aa_edge(col, tris)          # bords lissés, comme les widgets de Blender
 
     mouse = bar_mouse(ptr, region)
     hits = []
@@ -2785,14 +2990,14 @@ def register_cmd_keymap():
     km = kc.keymaps.new(name="3D View", space_type='VIEW_3D')
     if key != 'NONE':
         kmi = km.keymap_items.new(DESSIN_OT_command_line.bl_idname, key, 'PRESS')
-        _CMD_KEYMAPS.append((km, kmi))
+        _CMD_KEYMAPS.append((km, kmi, km.name, kmi.idname))
         # « Spacebar action : Play » : Blender lie Espace à la lecture dans le keymap « Frames », qui passe avant « 3D View ».
         # On ajoute la touche dans « Frames » (les entrées d'un add-on y priment sur les défauts) ; hors vue 3D le poll échoue
         # et Espace continue de lancer la lecture (timeline, etc.).
         try:
             kmf = kc.keymaps.new(name="Frames", space_type='EMPTY')
             kmi_f = kmf.keymap_items.new(DESSIN_OT_command_line.bl_idname, key, 'PRESS')
-            _CMD_KEYMAPS.append((kmf, kmi_f))
+            _CMD_KEYMAPS.append((kmf, kmi_f, kmf.name, kmi_f.idname))
         except (TypeError, ValueError, RuntimeError):
             pass
     if pref("cmd_type") or pref("cmd_type_ortho"):
@@ -2802,12 +3007,12 @@ def register_cmd_keymap():
             for ch in "ABCDEFGHIJKLMNOPQRSTUVWXYZ":
                 kmi = km.keymap_items.new(DESSIN_OT_command_line.bl_idname, ch, 'PRESS')
                 kmi.properties.char = ch.lower()
-                _CMD_KEYMAPS.append((km, kmi))
+                _CMD_KEYMAPS.append((km, kmi, km.name, kmi.idname))
                 if ch == QUICK_TYPE_KEY:
                     continue        # Maj + Q reste la bascule de Quick Type (pas le Q de Blender, Quick Favorites)
                 kmi = km.keymap_items.new(DESSIN_OT_blender_key.bl_idname, ch, 'PRESS', shift=True)   # Maj : Blender
                 kmi.properties.char = ch.lower()
-                _CMD_KEYMAPS.append((km, kmi))
+                _CMD_KEYMAPS.append((km, kmi, km.name, kmi.idname))
     try:
         wm.keyconfigs.update()
     except (AttributeError, RuntimeError):
@@ -2933,11 +3138,11 @@ def register_mouse_track():
         return
     km = kc.keymaps.new(name="3D View", space_type='VIEW_3D')
     kmi = km.keymap_items.new(DESSIN_OT_quick_type_toggle.bl_idname, QUICK_TYPE_KEY, 'PRESS', shift=True)
-    _TRACK_KEYMAPS.append((km, kmi))
+    _TRACK_KEYMAPS.append((km, kmi, km.name, kmi.idname))
     kmi = km.keymap_items.new(DESSIN_OT_mouse_track.bl_idname, 'MOUSEMOVE', 'ANY', any=True)
-    _TRACK_KEYMAPS.append((km, kmi))
+    _TRACK_KEYMAPS.append((km, kmi, km.name, kmi.idname))
     kmi = km.keymap_items.new(DESSIN_OT_esc_select.bl_idname, 'ESC', 'PRESS')
-    _TRACK_KEYMAPS.append((km, kmi))
+    _TRACK_KEYMAPS.append((km, kmi, km.name, kmi.idname))
     register_bar_click()
 
 
@@ -2975,27 +3180,19 @@ def register_bar_click(default_kc=None):
         try:
             km = kc.keymaps.new(name=name, space_type=space, region_type=region, tool=tool)
             kmi = km.keymap_items.new(DESSIN_OT_bar_click.bl_idname, 'LEFTMOUSE', 'PRESS', any=True)
-            _TRACK_KEYMAPS.append((km, kmi))
+            _TRACK_KEYMAPS.append((km, kmi, km.name, kmi.idname))
         except (TypeError, ValueError, RuntimeError):
             continue
 
 
 def unregister_mouse_track():
-    for km, kmi in _TRACK_KEYMAPS:
-        try:
-            km.keymap_items.remove(kmi)
-        except (RuntimeError, ReferenceError, TypeError):
-            pass
-    _TRACK_KEYMAPS.clear()
+    from .keymap_safe import remove_keymap_items
+    remove_keymap_items(_TRACK_KEYMAPS)
 
 
 def unregister_cmd_keymap():
-    for km, kmi in _CMD_KEYMAPS:
-        try:
-            km.keymap_items.remove(kmi)
-        except (RuntimeError, ReferenceError, TypeError):
-            pass
-    _CMD_KEYMAPS.clear()
+    from .keymap_safe import remove_keymap_items
+    remove_keymap_items(_CMD_KEYMAPS)
 
 
 def alias_changed(self=None, context=None):
@@ -3099,6 +3296,28 @@ def _late_imports():
 _PROJ_PERSP = {"views": {}}
 
 
+ORTHO_CLIP_MARGIN = 0.45       # en ortho, Blender ne montre que ce qui est à moins de Clip End / 2 de l'œil
+ORTHO_CLIP_FACTOR = 4.0
+ORTHO_CLIP_MAX = 1.0e8
+
+
+def ortho_clip_fit(sp, rv):
+    """Vue orthographique : Blender cache tout ce qui est plus loin que Clip End / 2. Dans une scène en millimètres,
+    un dézoom suffit à dépasser 500 unités et la vue se vide (objets et aperçus). On relève Clip End juste ce qu'il
+    faut, sans jamais le baisser. Retourne True si relevé."""
+    try:
+        if rv.view_perspective != 'ORTHO':
+            return False
+        dist = float(rv.view_distance)
+        end = float(sp.clip_end)
+        if dist <= end * ORTHO_CLIP_MARGIN or end >= ORTHO_CLIP_MAX:
+            return False
+        sp.clip_end = min(ORTHO_CLIP_MAX, max(end, dist * ORTHO_CLIP_FACTOR))
+        return True
+    except (AttributeError, ReferenceError, RuntimeError, TypeError, ValueError):
+        return False
+
+
 def project_persp_check():
     """Relevé des vues 3D : une vue qui passe d'ortho à perspective désactive Project. Retourne True si désactivé."""
     off = False
@@ -3115,6 +3334,7 @@ def project_persp_check():
                     if rv is None:
                         continue
                     k = rv.as_pointer()
+                    ortho_clip_fit(sp, rv)
                     persp = rv.view_perspective != 'ORTHO'          # (is_perspective ne change qu'au dessin suivant)
                     seen[k] = persp
                     if persp and _PROJ_PERSP["views"].get(k) is False and st.osnap_project:

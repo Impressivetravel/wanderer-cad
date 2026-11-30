@@ -103,6 +103,8 @@ class PolylineBase(DessinBase):
     NUMFIELDS = 1  # longueur du segment
     CAN_CLOSE = False   # C ferme sur le premier point (Polyline et courbes, comme l'option Close de Rhino / AutoCAD)
     LOCK_3D = True      # X / Y / Z : l'axe hors du plan de construction est permis (segment vertical : touche Z)
+    SNAP_3D = True      # point accroché à un objet : sa vraie position 3D (relier deux points à des hauteurs différentes, #33),
+                        # sauf avec l'accrochage Project ; les points libres suivent le plan passant par le dernier point
 
     def prompt(self):
         n = len(self.points)
@@ -190,6 +192,12 @@ class PolylineBase(DessinBase):
             if t is not None:
                 h = t if h >= 0.0 else -t
             return last + a * h
+        if self.SNAP_3D and self.snap_screen is not None and k is None:
+            vec = d                                  # accroché : on va au point lui-même, en 3D
+            t = self.typed_value(0)
+            if t is not None:
+                vec = (vec / vec.length if vec.length > 1e-9 else u) * t
+            return last + vec
         du, dv = d.dot(u), d.dot(v)
         if self.ortho and not self.snap_screen:
             if abs(du) >= abs(dv):
@@ -211,7 +219,7 @@ class PolylineBase(DessinBase):
         total = sum((b - a).length for a, b in zip(self.points, self.points[1:])) + seg
         info = f"Segment {self.fmt(seg)}   Total {self.fmt(total)}"
         if getattr(self, "closing", False):
-            info += "   [fermeture]"
+            info += "   [closing]"
         return pts, [], info, None
 
     def add_point(self, context):
@@ -297,13 +305,263 @@ class PolylineBase(DessinBase):
                 pass
 
 
+def tangent_arc(p0, t, p1, n, step_deg=5.0):
+    """Arc qui part de p0 tangent à t (vecteur unitaire du plan de normale n) et finit en p1, comme l'option Arc de PLINE
+    d'AutoCAD. Retourne (points après p0 jusqu'à p1 compris, tangente de fin, rayon, angle balayé en degrés), ou None si
+    p1 est dans l'axe de t (segment droit) ou hors du plan."""
+    d = p1 - p0
+    L = d.length
+    if L < 1e-12 or abs(d.dot(n)) > 1e-6 * max(1.0, L):
+        return None
+    side = n.cross(t)
+    s, c = d.dot(side), d.dot(t)
+    if abs(s) < 1e-9 * L:
+        return None
+    sweep = 2.0 * math.atan2(s, c)              # l'angle entre la tangente et la corde vaut la moitié de l'arc
+    r = L * L / (2.0 * s)                        # signé : du côté de `side`
+    ctr = p0 + side * r
+    k = max(2, int(math.ceil(abs(math.degrees(sweep)) / step_deg)))
+    rad = p0 - ctr
+    pts = []
+    for i in range(1, k + 1):
+        a = sweep * i / k
+        pts.append(ctr + rad * math.cos(a) + n.cross(rad) * math.sin(a))
+    pts[-1] = p1.copy()
+    a = sweep
+    t_end = (t * math.cos(a) + n.cross(t) * math.sin(a)).normalized()
+    return pts, t_end, abs(r), math.degrees(abs(sweep)), ctr, sweep
+
+
+def polyline_bezier_data(verts, arcs, closed, n):
+    """Points de Bézier (position, poignée gauche, poignée droite) d'une polyligne faite de droites et d'arcs :
+    arcs[i] = (centre, angle balayé signé) de l'arc qui finit au sommet i, ou None (droite). Fermée : arcs[0] est le
+    segment de fermeture (du dernier sommet au premier)."""
+    from .core import arc_bezier_data
+    out = [[verts[0].copy(), None, None]]
+    segs = [(verts[i - 1], verts[i], arcs[i]) for i in range(1, len(verts))]
+    if closed:
+        segs.append((verts[-1], verts[0], arcs[0]))
+    for p0, p1, arc in segs:
+        if arc is None:
+            d = (p1 - p0) / 3.0
+            out[-1][2] = p0 + d
+            out.append([p1.copy(), p1 - d, None])
+            continue
+        ctr, sweep = arc
+        r = (p0 - ctr).length
+        u = (p0 - ctr) / r
+        data = arc_bezier_data(ctr, u, n.cross(u), r, 0.0, sweep)
+        out[-1][2] = data[0][2]
+        for pos, hl, hr in data[1:]:
+            out.append([pos, hl, hr])
+        out[-1][0] = p1.copy()
+    if closed:
+        last = out.pop()                       # c'est le premier point : on lui donne la poignée d'arrivée
+        out[0][1] = last[1]
+    else:
+        out[0][1] = out[0][0] * 2.0 - out[0][2]
+        out[-1][2] = out[-1][0] * 2.0 - out[-1][1]
+    return [tuple(x) for x in out]
+
+
+def build_bezier_polyline(context, name, data, closed):
+    cu = bpy.data.curves.new(name, 'CURVE')
+    cu.dimensions = '3D'
+    sp = cu.splines.new('BEZIER')
+    sp.bezier_points.add(len(data) - 1)
+    for bp, (pos, hl, hr) in zip(sp.bezier_points, data):
+        bp.handle_left_type = 'FREE'
+        bp.handle_right_type = 'FREE'
+        bp.co = pos
+        bp.handle_left = hl
+        bp.handle_right = hr
+    sp.use_cyclic_u = closed
+    return _link_object(context, name, cu)
+
+
 class DESSIN_OT_polyligne(PolylineBase):
     bl_idname = "dessin.polyligne"
     bl_label = "Polyline"
-    bl_description = ("Draws a polyline point by point with snapping. Click the first point (or press C) to close the shape. Enter: finish, Backspace: undo last point")
+    bl_description = ("Draws a polyline point by point with snapping. A: arc segments tangent to the previous one, L: back "
+                      "to lines (like the Arc option of PLINE). Click the first point (or press C) to close the shape. "
+                      "Enter: finish, Backspace: undo the last segment")
 
     TITLE = "Polyline"
     CAN_CLOSE = True
+
+    # Arc (#47) : A (ou R) passe en arcs tangents au segment précédent, L revient aux droites, comme PLINE d'AutoCAD.
+    # self.points garde seulement les sommets (accrochage, repérage, Retour arrière) ; seg_mid[i] : points intermédiaires
+    # de l'arc qui finit au sommet i ([] pour une droite) ; seg_tans[i] : tangente en ce sommet (None au premier).
+
+    def prompt(self):
+        if not self.points or not getattr(self, "arc_mode", False):
+            txt = super().prompt()
+            if self.points:
+                txt = txt.replace("   [Backspace", "   [A: arc]   [Backspace", 1)
+            return txt
+        txt = "end of the arc   (Shift: orthogonal, or type the chord length then Enter)   [L: line]"
+        if len(self.points) >= 3:
+            txt += "   [click the first point or C: close]"
+        return txt + "   [Backspace: undo last point, Enter: finish]"
+
+    def _sync(self):
+        """seg_mid / seg_tans à la taille de self.points (un point posé autrement compte comme une droite)."""
+        mid = getattr(self, "seg_mid", None)
+        tans = getattr(self, "seg_tans", None)
+        arcs = getattr(self, "seg_arc", None)
+        if (getattr(self, "_adding", False) and mid is not None and tans is not None and arcs is not None
+                and len(mid) == len(tans) == len(arcs) == len(self.points) - 1):
+            # point en cours d'ajout (aperçu redessiné avant la mise à jour)
+            self.seg_mid, self.seg_tans, self.seg_arc = mid + [[]], tans + [None], arcs + [None]
+            return
+        if (mid is None or tans is None or arcs is None
+                or not len(mid) == len(tans) == len(arcs) == len(self.points)):
+            self.seg_mid = [[] for _ in self.points]
+            self.seg_arc = [None for _ in self.points]
+            self.seg_tans = [None] + [(b - a).normalized() if (b - a).length > 1e-12 else None
+                                      for a, b in zip(self.points, self.points[1:])]
+
+    def expanded(self):
+        """Tous les points de la polyligne, arcs compris."""
+        self._sync()
+        out = []
+        for p, mid in zip(self.points, self.seg_mid):
+            out.extend(mid)
+            out.append(p)
+        return out
+
+    def start_tangent(self):
+        """Tangente de départ de l'arc : fin du segment précédent ; sans segment, l'axe X du plan (comme AutoCAD)."""
+        self._sync()
+        t = self.seg_tans[-1] if self.seg_tans else None
+        u, _v, n = plane_axes(self.axis)
+        if t is None:
+            return u.copy(), n
+        t = t - n * t.dot(n)
+        return (t.normalized() if t.length > 1e-9 else u.copy()), n
+
+    def arc_to(self, p):
+        t, n = self.start_tangent()
+        return tangent_arc(self.points[-1], t, p, n)
+
+    def compute(self):
+        if not self.points or self.cur is None:
+            return [], [], "", None
+        base = self.expanded()
+        p = self.effective_point()
+        done = sum((b - a).length for a, b in zip(base, base[1:]))
+        res = self.arc_to(p) if getattr(self, "arc_mode", False) else None
+        if res is None:
+            seg = (p - self.points[-1]).length
+            info = f"Segment {self.fmt(seg)}   Total {self.fmt(done + seg)}"
+            if getattr(self, "closing", False):
+                info += "   [closing]"
+            return base + [p], [], info, None
+        pts, _t, r, ang = res[:4]
+        info = f"Arc   Radius {self.fmt(r)}   Angle {ang:.1f}°   Total {self.fmt(done + math.radians(ang) * r)}"
+        if getattr(self, "closing", False):
+            info += "   [closing]"
+        return base + pts, [], info, None
+
+    def add_point(self, context):
+        self._sync()
+        if not (getattr(self, "arc_mode", False) and self.points):
+            n0 = len(self.points)
+            self._adding = True
+            try:
+                super().add_point(context)
+            finally:
+                self._adding = False
+            if len(self.points) > n0:
+                a = self.points[-2] if len(self.points) > 1 else None
+                b = self.points[-1]
+                del self.seg_mid[n0:], self.seg_tans[n0:], self.seg_arc[n0:]
+                self.seg_mid.append([])
+                self.seg_arc.append(None)
+                self.seg_tans.append((b - a).normalized() if a is not None and (b - a).length > 1e-12 else None)
+                self.refresh(context)
+            return
+        p = self.effective_point()
+        if p is None or (p - self.points[-1]).length < 1e-9:
+            return
+        res = self.arc_to(p)
+        if res is None:                          # dans l'axe : un segment droit
+            mid, t_end, arc = [], (p - self.points[-1]).normalized(), None
+        else:
+            mid, t_end, arc = res[0][:-1], res[1], (res[4], res[5])
+        self.points.append(p)
+        self.seg_mid.append(mid)
+        self.seg_arc.append(arc)
+        self.seg_tans.append(t_end)
+        self.typed = ['', '']
+        self.lock = None
+        self.update_preview(context)
+
+    def pop_segment(self, context):
+        self._sync()
+        self.points.pop()
+        self.seg_mid.pop()
+        self.seg_tans.pop()
+        self.seg_arc.pop()
+        self.preview = []
+        self.refresh(context)
+
+    def build_result(self, context, closed, close_mid=None, close_arc=None):
+        if len(self.points) < 2:
+            return False
+        self._sync()
+        if context.mode != 'EDIT_MESH' and (close_arc is not None or any(a is not None for a in self.seg_arc)):
+            # avec des arcs : une courbe de Bézier (droites et vrais arcs), comme les arcs de l'outil Arc
+            arcs = list(self.seg_arc)
+            arcs[0] = close_arc
+            n = plane_axes(self.axis)[2]
+            build_bezier_polyline(context, "Polyline", polyline_bezier_data(list(self.points), arcs, closed, n), closed)
+            self.finished = True
+            return True
+        verts = self.points
+        self.points = self.expanded() + list(close_mid or [])
+        try:
+            return super().build_result(context, closed)
+        finally:
+            if not self.finished:
+                self.points = verts
+
+    def click(self, context):
+        if getattr(self, "closing", False) and getattr(self, "arc_mode", False) and len(self.points) >= 2:
+            res = self.arc_to(self.points[0].copy())       # l'arc revient au premier point, puis la forme se ferme
+            if self.build_result(context, True, res[0][:-1] if res is not None else None,
+                                 (res[4], res[5]) if res is not None else None):
+                self.reset_state()
+            return
+        super().click(context)
+
+    def reset_state(self):
+        super().reset_state()
+        self.seg_mid, self.seg_tans, self.seg_arc = [], [], []
+        self.arc_mode = False                     # chaque nouvelle polyligne repart en droites
+
+    def modal(self, context, event):
+        if (event.value == 'PRESS' and not (event.ctrl or event.alt or event.oskey or event.shift)
+                and self.area is not None and context.area is not None
+                and find_window_region(self.area, event.mouse_x, event.mouse_y) is not None
+                and not self.mouse_over_ui(event) and not any(self.typed) and not getattr(self, "coord", "")):
+            if event.type in {'A', 'R'} and not getattr(self, "arc_mode", False):
+                self.arc_mode = True              # A (comme AutoCAD) ou R : arcs tangents
+                self.refresh(context)
+                return {'RUNNING_MODAL'}
+            if event.type == 'L' and getattr(self, "arc_mode", False):
+                self.arc_mode = False             # L : retour aux droites
+                self.refresh(context)
+                return {'RUNNING_MODAL'}
+            if event.type == 'BACK_SPACE' and self.points:
+                self.pop_segment(context)         # un arc s'annule d'un coup
+                return {'RUNNING_MODAL'}
+        return super().modal(context, event)
+
+    def undo_step(self, context, event):
+        if self.points and not any(self.typed):
+            self.pop_segment(context)
+        return {'RUNNING_MODAL'}
 
 
 def bspline_samples(pts, degree, closed, per_span=16):
@@ -745,7 +1003,7 @@ def bezier_path_samples(anchors, hin, hout, closed, per=16):
 
 class DESSIN_OT_pen(PolylineBase):
     bl_idname = "dessin.pen"
-    bl_label = "Pen (Bezier)"
+    bl_label = "Pen"
     bl_description = ("Draws a Bezier curve with anchor points and handles, like a pen tool: click = corner point, click and drag = smooth point "
                       "(Alt while dragging: break the handle). Click the first point to close, Enter: finish, Backspace: undo last point")
 

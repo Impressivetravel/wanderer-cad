@@ -669,19 +669,15 @@ def register_sel_filter_keys():
         for key in ('LEFT_SHIFT', 'RIGHT_SHIFT'):
             kmi = km.keymap_items.new(DESSIN_OT_sel_filter_hold.bl_idname, key, 'PRESS' if press else 'RELEASE', any=True)
             kmi.properties.down = press
-            _SF_KEYMAPS.append((km, kmi))
+            _SF_KEYMAPS.append((km, kmi, km.name, kmi.idname))
             if not press:
                 # le relâchement doit aussi être vu depuis la barre latérale
                 pass
 
 
 def unregister_sel_filter_keys():
-    for km, kmi in _SF_KEYMAPS:
-        try:
-            km.keymap_items.remove(kmi)
-        except (RuntimeError, ReferenceError, TypeError):
-            pass
-    _SF_KEYMAPS.clear()
+    from .keymap_safe import remove_keymap_items
+    remove_keymap_items(_SF_KEYMAPS)
 
 
 class DESSIN_PT_selfilter(bpy.types.Panel):
@@ -915,9 +911,7 @@ class DESSIN_PT_groups(bpy.types.Panel):
     def draw(self, context):
         col = self.layout.column()
         col.prop(context.scene.dessin, "group_select")
-        row = col.row(align=True)
-        row.operator(DESSIN_OT_group.bl_idname, icon='GROUP')
-        row.operator(DESSIN_OT_ungroup.bl_idname, icon='UGLYPACKAGE')
+        col.operator(DESSIN_OT_group.bl_idname, icon='GROUP')     # (Ungroup / Edit Group : onglet Properties)
 
 
 def _late_imports():

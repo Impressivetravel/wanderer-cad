@@ -13,7 +13,7 @@ from mathutils import Matrix, Vector
 
 from .core import (
     AXES3, IDLE_TOOL, KIND_OSNAP, MARKER_SCALE, SNAP_BIAS_LUT, SNAP_COLORS, SNAP_RADIUS, TAU, TRACK_COLORS,
-    TRACK_RADIUS, _redraw_all_areas, osnap, pref,
+    TRACK_RADIUS, _redraw_all_areas, osnap, pref, toolbar_blender,
 )
 from .snapping import (
     SnapData, _GEOM, _LOD, _SNAP_LAST, _SNAP_LOD, _TIER, _lod_cells, _perf_caches_clear, _snap_lod_sets,
@@ -990,7 +990,8 @@ def ensure_idle_tool():
                     if mode not in ('OBJECT', 'EDIT_MESH'):
                         continue
                     tool = win.workspace.tools.from_space_view3d_mode(mode, create=False)
-                    if tool is not None and tool.idname in _NATIVE_SELECT and not pref("toolbar_blender"):
+                    if tool is not None and tool.idname in _NATIVE_SELECT and not any(
+                            toolbar_blender(a2, win.screen) for a2 in win.screen.areas if a2.type == 'VIEW_3D'):
                         bpy.ops.wm.tool_set_by_id(name=IDLE_TOOL)
     except Exception:
         pass

@@ -972,6 +972,7 @@ class DESSIN_OT_isolate(bpy.types.Operator):
                 n += 1
             except (RuntimeError, ReferenceError):
                 continue
+        context.scene["wd_iso_last"] = 'OBJECT'
         self.report({'INFO'}, f"{n} object(s) hidden: Unisolate shows them back")
         return {'FINISHED'}
 
@@ -985,9 +986,16 @@ class DESSIN_OT_unisolate(bpy.types.Operator):
 
     @classmethod
     def poll(cls, context):
-        return context.mode == 'OBJECT' and bool(isolated_objects(context))
+        return context.mode == 'OBJECT' and (bool(isolated_objects(context)) or bool(context.scene.get("wd_layiso")))
 
     def execute(self, context):
+        # un seul Unisolate : il annule le dernier isolement, par calques (Isolate Layer) ou par objets (Isolate)
+        sc = context.scene
+        if sc.get("wd_layiso") and (sc.get("wd_iso_last") == 'LAYER' or not isolated_objects(context)):
+            from .layers import layiso_restore
+            n = layiso_restore(context)
+            self.report({'INFO'}, f"{n} layer(s) back as before")
+            return {'FINISHED'}
         vl = context.view_layer
         objs = isolated_objects(context)
         for o in objs:
@@ -1196,10 +1204,16 @@ def ctx_extra_items(layout, context):
             layout.operator(DESSIN_OT_unlock_selected.bl_idname, icon='RESTRICT_SELECT_OFF')
         # Isolate (ne garder que la sélection) et Unisolate (réafficher ce qu'Isolate a masqué)
         from .core import tr_label
+        from .layers import selection_layers, frozen_layers
         if context.selected_objects:
             layout.operator(DESSIN_OT_isolate.bl_idname, text=tr_label("Isolate"), icon='HIDE_OFF')
-        if isolated_objects(context):
+            if selection_layers(context):
+                layout.operator("dessin.layer_iso", text=tr_label("Isolate Layer"), icon='RENDERLAYERS')
+                layout.operator("dessin.layer_freeze", text=tr_label("Freeze Layer"), icon='RESTRICT_VIEW_ON')
+        if isolated_objects(context) or context.scene.get("wd_layiso"):
             layout.operator(DESSIN_OT_unisolate.bl_idname, text=tr_label("Unisolate"), icon='HIDE_ON')
+        if frozen_layers(context):
+            layout.operator("dessin.layer_thaw_all", text=tr_label("Thaw All Layers"), icon='RESTRICT_VIEW_OFF')
 
 
 def menu_ctx_extra(self, context):

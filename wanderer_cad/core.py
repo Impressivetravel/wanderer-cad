@@ -26,7 +26,20 @@ GB_SNAP_FROM_ITEMS = (
     ('ORIGIN', "Origin", "The origin of the active object lands on the snapped point (furniture or blocks with their origin "
                          "on the floor or at a corner)"),
 )
-PREF_DEFAULTS = {"quad_shared_bars": True, "toolbar_blender": False, "toolbar_hidden": "", "toolbar_open": "", "light_preview": True, "curve_points": True, "rclick_enter": True, "cmd_line": True, "cmd_type": False, "cmd_type_ortho": False, "ortho_wire": True, "cmd_size": 100, "mode_icons": False, "cmd_key": 'SPACE', "copy_key": 'ALT', "esc_deselect": True, "enter_last": True, "auto_idle": True, "smart_tracks": True, "gumball_rot90": True, "gumball_step": '90', "gumball_line": 3.0, "gumball_reach": True, "gumball_snap_from": 'CLOSEST', "icon_palette": 'EARTH', "language": 'EN', "rich_tooltips": True, "remap_grs": False, "view_pan": True, "view_persp": True, "view_persp_mods": 'ALT', "mouse_orbit": 'DEFAULT', "mouse_menu": 'DEFAULT', "mouse_middle": 'DEFAULT', "mouse_menu_tol": 6, "mouse_middle_op": "", "cursor_style": 'AUTOCAD', "cursor_size": 8, "cursor_pick": 2.0, "cursor_color": (1.0, 1.0, 1.0),
+# commandes lancées depuis un outil ou la ligne de commande qui gardent le panneau Adjust Last Operation
+# (appel imbriqué avec undo=True : sinon Blender ne les enregistre pas et le panneau ne s'ouvre pas)
+REDO_PANEL_CMDS = {"smash", "squish", "squishback", "flow_srf"}
+
+
+def call_dessin_op(name, **kw):
+    """bpy.ops.dessin.<name>('INVOKE_DEFAULT'), avec son étape d'annulation et son panneau si elle en a un."""
+    f = getattr(bpy.ops.dessin, name)
+    if name in REDO_PANEL_CMDS:
+        return f('INVOKE_DEFAULT', True, **kw)
+    return f('INVOKE_DEFAULT', **kw)
+
+
+PREF_DEFAULTS = {"quad_shared_bars": True, "toolbar_blender": False, "toolbar_hidden": "", "toolbar_open": "", "light_preview": True, "curve_points": True, "rclick_enter": True, "cmd_line": True, "cmd_type": False, "cmd_type_ortho": False, "ortho_wire": True, "cmd_size": 100, "mode_icons": False, "cmd_key": 'SPACE', "copy_key": 'ALT', "esc_deselect": True, "enter_last": True, "auto_idle": True, "smart_tracks": True, "gumball_rot90": True, "gumball_mirror": False, "gumball_step": '90', "gumball_line": 3.0, "gumball_reach": True, "gumball_snap_from": 'CLOSEST', "icon_palette": 'EARTH', "language": 'EN', "rich_tooltips": True, "remap_grs": False, "view_persp": True, "view_persp_mods": 'SHIFT', "mouse_orbit": 'DEFAULT', "mouse_menu": 'DEFAULT', "mouse_middle": 'DEFAULT', "mouse_menu_tol": 6, "mouse_middle_op": "", "cursor_style": 'AUTOCAD', "cursor_size": 8, "cursor_pick": 2.0, "cursor_color": (1.0, 1.0, 1.0),
                  "nav_style": 'BLENDER', "nav_zoom_cursor": False, "nav_invert_zoom": False,
                  "nav_auto_depth": False, "nav_dblclick_all": False,
                  "show_tool_annotate": False, "show_tool_measure": False, "show_tool_cube": False, "show_tool_select": False, "show_tool_cursor": False, "show_tool_move": False,
@@ -152,7 +165,7 @@ FR_LABELS = {
     # commandes générales
     "Undo": "Annuler", "Redo": "Rétablir", "Delete": "Supprimer", "Select All": "Tout sélectionner", "Select None": "Tout désélectionner",
     "Invert Selection": "Inverser la sélection", "Hide": "Masquer", "Isolate": "Isoler", "Local View": "Vue locale", "Quit Local View": "Quitter la vue locale", "Show All": "Tout afficher", "Walk": "Marcher", "Show": "Afficher", "Unisolate": "Désisoler", "Lock": "Verrouiller", "Unlock All": "Tout déverrouiller", "Unlock Selected": "Déverrouiller la sélection",
-    "Zoom Extents": "Zoom étendu", "Zoom Selected": "Zoom sur la sélection", "Perspective / Ortho": "Perspective / orthogonale",
+    "Zoom Extents": "Zoom étendu", "Zoom Window": "Zoom fenêtre", "Zoom Target": "Zoom sur une cible", "Zoom Selected": "Zoom sur la sélection", "Perspective / Ortho": "Perspective / orthogonale",
     "Wireframe": "Filaire", "Shaded": "Ombré", "Rendered": "Rendu", "X-Ray": "Rayons X", "Grid": "Grille",
     "Cursor to Origin": "Curseur à l'origine", "Save": "Enregistrer", "Select Similar": "Sélectionner similaire",
     "Select Similar Material": "Sélectionner même matériau", "Select Similar Type": "Sélectionner même type",
@@ -194,7 +207,8 @@ FR_ALIASES = {
     "stretch_tool": "e etirer", "divide_tool": "div me diviser mesurer", "overkill_tool": "nettoyer", "clip_plane_tool": "plancoupe plandecoupe clip", "fillet_curve_tool": "raccord", "chamfer_curve_tool": "chanfrein",
     "pipe_tool": "tuyau", "intersect_tool": "intersectionobjets", "section_tool": "coupe", "contour_tool": "contours",
     "extract_srf_tool": "extrairesrf", "dup_border_tool": "dupliquerbord dupliquerbordure", "dup_edge_tool": "dupliquerarete", "dup_face_border_tool": "dupliquerbordface dupliquerbordureface", "extend_crv_tool": "prolonger prolongercourbe allonger", "boundary_tool": "contourpoint polcont", "break_crv_tool": "coupure couper briser", "match_props_tool": "corresprop copierproprietes",
-    "merge_faces_tool": "fusionnerfaces", "unroll_tool": "developper developpersrf", "rebuild_srf_tool": "reconstruiresrf",
+    "merge_faces_tool": "fusionnerfaces", "unroll_tool": "developper developpersrf", "smash_tool": "ecraser", "squish_tool": "aplatir",
+    "squishback_tool": "reporter", "flow_srf_tool": "epouser epousersrf", "rebuild_srf_tool": "reconstruiresrf",
     "orient_tool": "orienter", "orient3pt_tool": "orienter3pts orienter3points", "slice_tool": "trancher tranche",
 }
 FR_LABELS.update({
@@ -202,7 +216,8 @@ FR_LABELS.update({
     "Extend Curve": "Prolonger la courbe",
     "Alias Editor": "Éditeur d'alias",
     "Extract Surface": "Extraire une surface", "Duplicate Border": "Dupliquer la bordure", "Duplicate Edge": "Dupliquer une arête", "Duplicate Face Border": "Dupliquer la bordure d'une face",
-    "Merge All Faces": "Fusionner les faces coplanaires", "Unroll Surface": "Développer une surface",
+    "Merge All Faces": "Fusionner les faces coplanaires", "Unroll Surface": "Développer une surface", "Smash": "Écraser", "Squish": "Aplatir",
+    "SquishBack": "Reporter sur la surface", "Flow Along Surface": "Épouser une surface",
     "Rebuild Surface": "Reconstruire une surface", "Orient": "Orienter", "Orient 3 Points": "Orienter (3 points)", "Slice": "Trancher",
 })
 FR_LABELS.update({
@@ -238,7 +253,7 @@ FR_ACTION_ALIASES = {
     "Export SVG": "exportersvg", "Export DXF": "exporterdxf",
     "Block Edit": "editerbloc modifbloc", "Close Block Edit": "fermerbloc", "Explode Block": "decomposerbloc", "Hatch Base Point": "basehachure", "Explode Hatch": "decomposerhachure", "Hatch Boundary": "contourhachure", "Match Hatch": "copierhachure",
     "Undo": "annuler", "Redo": "retablir", "Delete": "ef effacer supprimer", "Select All": "toutsel", "Select None": "toutdesel",
-    "Invert Selection": "inverser", "Hide": "masquer", "Isolate": "isoler", "Show All": "toutafficher", "Walk": "marcher promenade", "Show": "afficher toutafficher", "Unisolate": "desisoler finisoler", "Lock": "verrouiller geler", "Unlock All": "deverrouiller toutdeverrouiller degeler", "Unlock Selected": "deverrouillerselection", "Zoom Extents": "z zoometendu",
+    "Invert Selection": "inverser", "Hide": "masquer", "Isolate": "isoler", "Show All": "toutafficher", "Walk": "marcher promenade", "Show": "afficher toutafficher", "Unisolate": "desisoler finisoler", "Isolate Layer": "isolercalque calqueiso", "Unisolate Layer": "desisolercalque", "Freeze Layer": "gelercalque", "Thaw All Layers": "degelercalques", "Lock": "verrouiller geler", "Unlock All": "deverrouiller toutdeverrouiller degeler", "Unlock Selected": "deverrouillerselection", "Zoom Extents": "z zoometendu", "Zoom Window": "zf zoomfenetre", "Zoom Target": "zc zoomcible",
     "Zoom Selected": "zoomsel", "Wireframe": "filaire", "Shaded": "ombre", "Rendered": "rendu", "Grid": "grille",
     "Save": "enregistrer", "Local View": "vuelocale", "Camera View": "vuecamera", "Group": "gr grouper", "Ungroup": "degrouper", "Edit Group": "editergroupe ouvrirgroupe", "Close Group": "fermergroupe",
 }
@@ -354,6 +369,8 @@ FR_PHRASES = (
     ("arrows: ←→ X count, ↑↓ Y count, PgUp/PgDn Z count", "flèches : ←→ nombre en X, ↑↓ nombre en Y, PgUp/PgDn nombre en Z"),
     ("Backspace: undo last point", "Retour arrière : annuler le dernier point"), ("Enter: finish", "Entrée : terminer"),
     ("click the first point: close", "cliquer le premier point : fermer"),
+    ("end of the arc", "fin de l'arc"), ("A: arc", "A : arc"), ("L: line", "L : ligne"),
+    ("Backspace: undo the last segment", "Retour arrière : annuler le dernier segment"),
     ("click the first point, or Enter: close and measure", "cliquer le premier point, ou Entrée : fermer et mesurer"),
     ("box to the right: inside, to the left: touching, Ctrl/Cmd: deselect, click a selected edge: remove it",
      "zone vers la droite : à l'intérieur, vers la gauche : au contact, Ctrl/Cmd : désélectionner, cliquer une arête sélectionnée : la retirer"),
@@ -378,7 +395,7 @@ FR_PHRASES = (
     ("click: add, drag: box, Shift+click: toggle, Ctrl/Cmd+click: remove, A: all",
      "clic : ajouter, glisser : zone, Maj+clic : basculer, Ctrl/Cmd+clic : retirer, A : tout"),
     ("Select the solids to split first", "Sélectionner d'abord les solides à couper"),
-    ("tracking:", "repérage :"), ("typed:", "saisi :"), ("Segment", "Segment"), ("Total", "Total"),
+    ("tracking:", "repérage :"), ("typed:", "saisi :"), ("Segment", "Segment"), ("Total", "Total"), ("Radius", "Rayon"),
     ("selected", "sélectionné(s)"), ("copie(s)", "copie(s)"),
     ("(copy)", "(copie)"), ("[C: copy]", "[C : copier]"), ("1 copy", "1 copie"), ("copies", "copies"), ("Factor", "Facteur"),
     ("Type a command", "Taper une commande"), ("repeat ", "répéter "), ("Command", "Commande"), ("cancel", "annuler"),
@@ -550,9 +567,66 @@ def language_caches_clear():
     _TR_CACHE.clear()
 
 
+TB_SCREEN_KEY = "wd_tb_blender"     # sur l'écran (Screen) : numéros des vues 3D dont la barre montre les outils de Blender
+
+
+def _area_key(area, screen):
+    try:
+        return str(list(screen.areas).index(area))
+    except (ValueError, AttributeError, ReferenceError):
+        return None
+
+
+def toolbar_blender(area=None, screen=None):
+    """La barre d'outils de cette vue 3D montre-t-elle les outils de Blender (le W) ? Chaque vue a son propre choix,
+    gardé dans le fichier avec la disposition de l'écran. Sans vue connue : le réglage par défaut des préférences."""
+    try:
+        ctx = bpy.context
+        area = area or getattr(ctx, "area", None)
+        screen = screen or getattr(ctx, "screen", None)
+        if area is not None and screen is not None and area.type == 'VIEW_3D':
+            k = _area_key(area, screen)
+            raw = screen.get(TB_SCREEN_KEY)
+            if k is not None and raw is not None:
+                return k in str(raw).split(",")
+    except (AttributeError, ReferenceError, RuntimeError):
+        pass
+    return bool(pref("toolbar_blender"))
+
+
+HOVER_AREA = {"ptr": 0}          # vue 3D sous la souris (toutes ses régions, barre d'outils comprise)
+
+
+def hovered_view3d(window):
+    """La vue 3D de cette fenêtre que la souris survole (ou a survolée en dernier), ou None."""
+    try:
+        for a in window.screen.areas:
+            if a.type == 'VIEW_3D' and a.as_pointer() == HOVER_AREA["ptr"]:
+                return a
+    except (AttributeError, ReferenceError):
+        pass
+    return None
+
+
+def toolbar_blender_set(area, screen, on):
+    k = _area_key(area, screen)
+    if k is None:
+        return
+    raw = screen.get(TB_SCREEN_KEY)
+    if raw is None:            # première bascule sur cet écran : chaque vue part du réglage par défaut
+        cur = {_area_key(a, screen) for a in screen.areas if a.type == 'VIEW_3D'} if pref("toolbar_blender") else set()
+    else:
+        cur = {x for x in str(raw).split(",") if x}
+    if on:
+        cur.add(k)
+    else:
+        cur.discard(k)
+    screen[TB_SCREEN_KEY] = ",".join(sorted(cur, key=lambda x: int(x) if x.isdigit() else 0))
+
+
 def idle_tool_id():
-    """Outil de repos : Select de Wanderer, ou la sélection de Blender quand la barre montre les outils de Blender."""
-    return IDLE_FALLBACK if pref("toolbar_blender") else IDLE_TOOL
+    """Outil de repos : Select de Wanderer, ou la sélection de Blender quand la barre de cette vue montre les outils de Blender."""
+    return IDLE_FALLBACK if toolbar_blender() else IDLE_TOOL
 
 
 def idle_tool():

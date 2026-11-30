@@ -33,7 +33,7 @@ def register_shortcuts():
             for _label, idname in tools:
                 kmi = km.keymap_items.new("wm.tool_set_by_id", 'NONE', 'PRESS')   # aucune touche par défaut
                 kmi.properties.name = idname
-                _KEYMAPS.append((km, kmi))
+                _KEYMAPS.append((km, kmi, km.name, kmi.idname))
     try:
         wm.keyconfigs.update()   # synchronise tout de suite la configuration utilisateur
     except (AttributeError, RuntimeError):
@@ -41,12 +41,8 @@ def register_shortcuts():
 
 
 def unregister_shortcuts():
-    for km, kmi in _KEYMAPS:
-        try:
-            km.keymap_items.remove(kmi)
-        except (RuntimeError, ReferenceError, TypeError):
-            pass
-    _KEYMAPS.clear()
+    from .keymap_safe import remove_keymap_items
+    remove_keymap_items(_KEYMAPS)
 
 
 def user_shortcut(km_name, tool_id):
@@ -281,7 +277,7 @@ def start_navigation(context, button=None):
             return True
         except RuntimeError:
             return False
-    if pref("view_pan") and in_side_view(context):
+    if side_pan_on(context) and in_side_view(context):
         try:
             bpy.ops.view3d.move('INVOKE_DEFAULT')
             return True
@@ -353,7 +349,7 @@ class DESSIN_OT_trackpad_pan(bpy.types.Operator):
         return context.area is not None and context.area.type == 'VIEW_3D' and context.region_data is not None
 
     def invoke(self, context, event):
-        if not (pref("view_pan") and in_side_view(context)):
+        if not (side_pan_on(context) and in_side_view(context)):
             return {'PASS_THROUGH'}
         region, rv3d = context.region, context.region_data
         dx = event.mouse_x - event.mouse_prev_x           # défilement du trackpad : delta = position - position précédente
@@ -767,7 +763,7 @@ def register_view_keymap():
     kc = wm.keyconfigs.addon if wm is not None else None
     if kc is None:
         return
-    enabled, persp = pref("view_pan"), pref("view_persp")
+    enabled, persp = True, pref("view_persp")      # vues 2D : le bouton d'orbite déplace toujours la vue (#9)
     orbit_sel, menu_sel = pref("mouse_orbit"), pref("mouse_menu")
     # les vues de côté suivent le bouton d'orbite choisi plus haut (« Orbit button ») ; sans choix, le bouton du milieu
     # (Blender convertit lui-même Alt + clic gauche en bouton du milieu quand il émule une souris à 3 boutons)
@@ -787,7 +783,7 @@ def register_view_keymap():
         if km.name in right_only and mtype != 'RIGHTMOUSE':
             return None                 # modes Sculpt / peinture... : seul le bouton droit y est réglé
         kmi = km.keymap_items.new(idname, mtype, *args, **kw)
-        _VIEW_KEYMAPS.append((km, kmi))
+        _VIEW_KEYMAPS.append((km, kmi, km.name, kmi.idname))
         return kmi
 
     keymaps = [kc.keymaps.new(name=n, space_type=t) for n, t in (MOUSE_KEYMAPS + MOUSE_KEYMAPS_RIGHT if remap else MOUSE_KEYMAPS[:1])]
@@ -846,12 +842,8 @@ def register_view_keymap():
 
 
 def unregister_view_keymap():
-    for km, kmi in _VIEW_KEYMAPS:
-        try:
-            km.keymap_items.remove(kmi)
-        except (RuntimeError, ReferenceError, TypeError):
-            pass
-    _VIEW_KEYMAPS.clear()
+    from .keymap_safe import remove_keymap_items
+    remove_keymap_items(_VIEW_KEYMAPS)
     try:
         bpy.context.window_manager.keyconfigs.update()   # retire aussi l'entrée de la configuration utilisateur
     except (AttributeError, RuntimeError):
@@ -911,7 +903,7 @@ def register_grs_keymap():
         for key, tool in GRS_SHORTCUTS:
             kmi = km.keymap_items.new("wm.tool_set_by_id", key, 'PRESS')
             kmi.properties.name = tool
-            _GRS_KEYMAPS.append((km, kmi))
+            _GRS_KEYMAPS.append((km, kmi, km.name, kmi.idname))
     try:
         wm.keyconfigs.update()
     except (AttributeError, RuntimeError):
@@ -919,12 +911,8 @@ def register_grs_keymap():
 
 
 def unregister_grs_keymap():
-    for km, kmi in _GRS_KEYMAPS:
-        try:
-            km.keymap_items.remove(kmi)
-        except (RuntimeError, ReferenceError, TypeError):
-            pass
-    _GRS_KEYMAPS.clear()
+    from .keymap_safe import remove_keymap_items
+    remove_keymap_items(_GRS_KEYMAPS)
     try:
         bpy.context.window_manager.keyconfigs.update()   # retire aussi l'entrée de la configuration utilisateur
     except (AttributeError, RuntimeError):
@@ -1008,6 +996,193 @@ def detect_axis(quat, tol=1e-3):
         if abs(abs(q.dot(quat)) - 1.0) < tol:
             return axis
     return None
+
+
+class DESSIN_OT_zoom_window(bpy.types.Operator):
+    """Zoom Window, comme dans Rhino et AutoCAD : un rectangle, et la vue zoome dessus (Ctrl : dézoom). C'est le zoom
+    par cadre de Blender (Shift+B), lancé depuis l'outil ; ensuite, retour à l'outil de sélection."""
+    bl_idname = "dessin.zoom_window"
+    bl_label = "Zoom Window"
+    bl_description = "Drag a rectangle: the view zooms on it. Ctrl: zoom out. Then back to Select"
+    bl_options = {'INTERNAL'}
+
+    wait: bpy.props.BoolProperty(default=False, options={'SKIP_SAVE', 'HIDDEN'})   # ligne de commande : deux clics
+
+    @classmethod
+    def poll(cls, context):
+        return context.area is not None and context.area.type == 'VIEW_3D'
+
+    def invoke(self, context, event):
+        try:
+            bpy.ops.view3d.zoom_border('INVOKE_DEFAULT', wait_for_input=self.wait, zoom_out=bool(event.ctrl))
+        except RuntimeError:
+            return {'CANCELLED'}
+        win = context.window
+        t0 = time.monotonic()
+
+        def back_to_select():
+            # le cadre de Blender est en cours tant que son opérateur modal tourne ; ensuite : outil de sélection
+            try:
+                busy = any(op.bl_idname in ("VIEW3D_OT_zoom_border", "view3d.zoom_border") for op in win.modal_operators)
+            except (AttributeError, ReferenceError):
+                busy = False
+            if busy and time.monotonic() - t0 < 120.0:
+                return 0.1
+            try:
+                with bpy.context.temp_override(window=win):
+                    tool = win.workspace.tools.from_space_view3d_mode(bpy.context.mode, create=False)
+                    if tool is not None and tool.idname == "dessin.zoom_window_tool":
+                        from .core import idle_tool
+                        idle_tool()
+            except (RuntimeError, AttributeError, ReferenceError, TypeError):
+                pass
+            return None
+        bpy.app.timers.register(back_to_select, first_interval=0.1)
+        return {'FINISHED'}
+
+
+class DESSIN_OT_zoom_target(bpy.types.Operator):
+    """Zoom Target, comme dans Rhino : on clique le point à viser, puis on écarte la souris pour la taille de la zone ;
+    la vue zoome sur cette zone centrée sur le point. Un simple clic centre la vue sur le point sans changer le zoom."""
+    bl_idname = "dessin.zoom_target"
+    bl_label = "Zoom Target"
+    bl_description = "Click the target point, then move out and click for the size of the area to see. A single click centers the view on the point"
+    bl_options = {'INTERNAL'}
+
+    @classmethod
+    def poll(cls, context):
+        return context.area is not None and context.area.type == 'VIEW_3D'
+
+    def _local(self, event):
+        return (event.mouse_x - self.region.x, event.mouse_y - self.region.y)
+
+    def invoke(self, context, event):
+        from .drawing import find_window_region
+        self.region = find_window_region(context.area, event.mouse_x, event.mouse_y) or context.region
+        if self.region is None or self.region.type != 'WINDOW':
+            return {'CANCELLED', 'PASS_THROUGH'}
+        self.area = context.area
+        self.center = self._local(event)
+        self.cur = self.center
+        self.moved = False
+        self._handle = bpy.types.SpaceView3D.draw_handler_add(self._draw, (), 'WINDOW', 'POST_PIXEL')
+        context.window_manager.modal_handler_add(self)
+        context.workspace.status_text_set("Zoom Target: move out for the size of the area, then click  ·  click without moving: center the view  ·  Esc: cancel")
+        return {'RUNNING_MODAL'}
+
+    def _draw(self):
+        if bpy.context.region != self.region or not self.moved:
+            return
+        import gpu
+        from gpu_extras.batch import batch_for_shader
+        cx, cy = self.center
+        hx, hy = self._half()
+        pts = [(cx - hx, cy - hy), (cx + hx, cy - hy), (cx + hx, cy + hy), (cx - hx, cy + hy), (cx - hx, cy - hy)]
+        sh = gpu.shader.from_builtin('UNIFORM_COLOR')
+        gpu.state.blend_set('ALPHA')
+        sh.bind()
+        sh.uniform_float("color", (1.0, 1.0, 1.0, 0.9))
+        batch_for_shader(sh, 'LINE_STRIP', {"pos": pts}).draw(sh)
+        cross = [(cx - 6, cy), (cx + 6, cy), (cx, cy - 6), (cx, cy + 6)]
+        batch_for_shader(sh, 'LINES', {"pos": cross}).draw(sh)
+        gpu.state.blend_set('NONE')
+
+    def _half(self):
+        """Demi-taille de la zone : la distance à la souris, aux proportions de la vue."""
+        dx, dy = abs(self.cur[0] - self.center[0]), abs(self.cur[1] - self.center[1])
+        w, h = max(1, self.region.width), max(1, self.region.height)
+        k = max(dx / w, dy / h)
+        return k * w, k * h
+
+    def _end(self, context):
+        try:
+            bpy.types.SpaceView3D.draw_handler_remove(self._handle, 'WINDOW')
+        except (ValueError, AttributeError):
+            pass
+        try:
+            context.workspace.status_text_set(None)
+        except AttributeError:
+            pass
+        self.area.tag_redraw()
+
+    def _back_to_select(self, context):
+        try:
+            tool = context.workspace.tools.from_space_view3d_mode(context.mode, create=False)
+            if tool is not None and tool.idname == "dessin.zoom_target_tool":
+                from .core import idle_tool
+                idle_tool()
+        except (RuntimeError, AttributeError, TypeError):
+            pass
+
+    def modal(self, context, event):
+        et = event.type
+        if et in {'MOUSEMOVE', 'INBETWEEN_MOUSEMOVE'}:
+            self.cur = self._local(event)
+            if abs(self.cur[0] - self.center[0]) + abs(self.cur[1] - self.center[1]) > 6.0 * px_scale_nav():
+                self.moved = True
+            self.area.tag_redraw()
+            return {'RUNNING_MODAL'}
+        if et in {'ESC', 'RIGHTMOUSE'} and event.value == 'PRESS':
+            self._end(context)
+            return {'CANCELLED'}
+        if et == 'LEFTMOUSE' and event.value == 'RELEASE' and not self.moved:
+            return {'RUNNING_MODAL'}        # (relâchement du clic sur le point visé)
+        if et in {'LEFTMOUSE', 'RET', 'NUMPAD_ENTER', 'SPACE'} and event.value in {'PRESS', 'RELEASE'}:
+            if et == 'LEFTMOUSE' and event.value == 'RELEASE' and self.moved is False:
+                return {'RUNNING_MODAL'}
+            if event.value == 'RELEASE' and et != 'LEFTMOUSE':
+                return {'RUNNING_MODAL'}
+            self._end(context)
+            cx, cy = self.center
+            region = self.region
+            try:
+                with context.temp_override(area=self.area, region=region):
+                    if self.moved:
+                        hx, hy = self._half()
+                        bpy.ops.view3d.zoom_border(xmin=int(cx - hx), xmax=int(cx + hx), ymin=int(cy - hy), ymax=int(cy + hy),
+                                                   wait_for_input=False)
+                    else:
+                        _center_view_on(region, cx, cy)
+            except (RuntimeError, TypeError):
+                pass
+            self._back_to_select(context)
+            return {'FINISHED'}
+        return {'RUNNING_MODAL'}
+
+
+def px_scale_nav():
+    try:
+        return bpy.context.preferences.system.ui_scale or 1.0
+    except AttributeError:
+        return 1.0
+
+
+def _center_view_on(region, x, y):
+    """Centre la vue sur le point de l'écran (x, y), sans changer le zoom : sur la surface visée s'il y en a une,
+    sinon à la profondeur du centre de la vue."""
+    from bpy_extras.view3d_utils import region_2d_to_location_3d, region_2d_to_vector_3d, region_2d_to_origin_3d
+    rv3d = region.data
+    ctx = bpy.context
+    org = region_2d_to_origin_3d(region, rv3d, (x, y))
+    vec = region_2d_to_vector_3d(region, rv3d, (x, y))
+    try:
+        hit, loc, *_r = ctx.scene.ray_cast(ctx.evaluated_depsgraph_get(), org, vec)
+    except (RuntimeError, TypeError):
+        hit, loc = False, None
+    if not hit:
+        loc = region_2d_to_location_3d(region, rv3d, (x, y), rv3d.view_location)
+    rv3d.view_location = loc
+
+
+def side_pan_on(context):
+    """Vue 2D (Top, Front, Right...) : le bouton d'orbite déplace la vue, comme dans Rhino et AutoCAD (#9 : ce n'est plus une
+    option). Sauf dans une vue passée aux outils de Blender (le W) : elle redevient un Blender classique, où il tourne."""
+    from .core import toolbar_blender
+    try:
+        area = context.area
+        return not (area is not None and area.type == 'VIEW_3D' and toolbar_blender(area, context.screen))
+    except (AttributeError, ReferenceError):
+        return True
 
 
 def _late_imports():

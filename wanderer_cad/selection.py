@@ -1621,10 +1621,11 @@ class DESSIN_OT_esc_select(bpy.types.Operator):
     def invoke(self, context, event):
         if _CMD["op"].get(context.area.as_pointer()) is not None or _CMD["input"] is not None:
             return {'PASS_THROUGH'}          # une commande (ou la ligne de commande) gère elle-même Échap
-        if not (pref("auto_idle") or pref("esc_deselect")):
+        armed = DessinBase.active_tool_id(context) != idle_tool_id()
+        if not (armed or pref("esc_deselect")):
             return {'PASS_THROUGH'}
-        if pref("auto_idle") and DessinBase.active_tool_id(context) != idle_tool_id():
-            back_to_idle()
+        if armed:
+            back_to_idle()                   # Échap quitte toujours l'outil (même avec « Return to Select » décoché)
         if pref("esc_deselect"):
             try:
                 deselect_current_mode(context)

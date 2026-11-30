@@ -369,10 +369,7 @@ class DESSIN_PT_blocks(bpy.types.Panel):
             box.alert = True
             box.label(text=f"Editing block {be_state['def']}", icon='EDITMODE_HLT')
             box.operator(DESSIN_OT_block_edit_close.bl_idname, icon='CHECKMARK')
-        row = lay.row(align=True)
-        row.operator(DESSIN_OT_block.bl_idname, text="Block")
-        row.operator(DESSIN_OT_block_edit.bl_idname, text="Edit")
-        row.operator(DESSIN_OT_block_explode.bl_idname, text="Explode")
+        lay.operator(DESSIN_OT_block.bl_idname, text="Block")     # (Edit / Explode du bloc sélectionné : onglet Properties)
         ds = block_defs()
         if not ds:
             lay.label(text="No block yet")
