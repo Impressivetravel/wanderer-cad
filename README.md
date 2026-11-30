@@ -6,7 +6,7 @@ Precision drawing and modeling tools for Blender, with a workflow that feels fam
 >
 > **Now on [Blender Extensions](https://extensions.blender.org/add-ons/wanderer/):** install and update it from inside Blender.
 >
-> **Follow Wanderer CAD:** video tutorials on [YouTube (@WandererCAD)](https://www.youtube.com/@WandererCAD), news on [X (@WandererCAD)](https://x.com/WandererCAD).
+> **New:** Wanderer CAD now has a [YouTube channel (@WandererCAD)](https://www.youtube.com/@WandererCAD), where the video tutorials will be published, and an [X account (@WandererCAD)](https://x.com/WandererCAD) for news.
 
 [![Support Wanderer CAD on Ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/hostylmatic)
 
@@ -56,7 +56,7 @@ Precision drawing and modeling tools for Blender, with a workflow that feels fam
 
 Twenty-two short videos (about 1.5 to 2 minutes each, with voice-over) take you through Wanderer CAD one topic at a time, from the command line to a printed sheet. Click a picture to watch it here.
 
-The same videos are on the **[Wanderer CAD YouTube channel](https://www.youtube.com/@WandererCAD)**, with subtitles in 11 languages (English, French, German, Spanish, Italian, Portuguese, Russian, Turkish, Chinese, Japanese, Korean). New ones are announced on [X](https://x.com/WandererCAD).
+The **[Wanderer CAD YouTube channel](https://www.youtube.com/@WandererCAD)** has just been created: these tutorials will be published there soon, with subtitles in 11 languages (English, French, German, Spanish, Italian, Portuguese, Russian, Turkish, Chinese, Japanese, Korean). New videos will be announced on [X](https://x.com/WandererCAD).
 
 | | | |
 |---|---|---|
