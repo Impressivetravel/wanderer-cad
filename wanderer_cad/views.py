@@ -517,10 +517,10 @@ def named_views_header(self, context):
 
 # ---- Ligne de commande (barre en bas de la vue 3D : invite de l'outil actif, saisie du nom d'une commande) ----
 _CMD = {"hit": {}, "op": {}, "mouse": {}, "prompt": {}, "cleared": set(), "log": [], "hist": [], "last": None, "input": None, "handle": None, "notice": None}
-CMD_KEY_ITEMS = (('SPACE', "Space", "Space opens the command line (Space again on an empty line repeats the last command)"),
-                 ('RET', "Enter", "Enter opens the command line (Enter again on an empty line repeats the last command)"),
-                 ('ACCENT_GRAVE', "` (backtick)", "The ` key opens the command line"),
-                 ('NONE', "None", "No key: click the command bar at the bottom of the viewport"))
+CMD_KEY_ITEMS = (('SPACE', "空格键", "空格键打开命令行（空行上再按空格键重复上一条命令）"),
+                 ('RET', "回车键", "回车键打开命令行（空行上再按回车键重复上一条命令）"),
+                 ('ACCENT_GRAVE', "`（反引号）", "` 键打开命令行"),
+                 ('NONE', "无", "不设置按键：点击视口底部的命令栏"))
 CMD_ALIASES = {
     "walk_tool": "walk walkabout",
     "layout_detail_tool": "viewport mview mv vports detail",

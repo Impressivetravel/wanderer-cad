@@ -178,10 +178,10 @@ def _alias_update(self, context):
 class DESSIN_PG_alias(bpy.types.PropertyGroup):
     alias: bpy.props.StringProperty(
         name="别名", default="", update=_alias_update,
-        description="What you type in the command line (for example ee)")
+        description="在命令行中输入的内容（例如 ee）")
     command: bpy.props.StringProperty(
         name="命令", default="", update=_alias_update,
-        description="The command it runs: its name or one of its aliases (for example Extend Curve, extend, Move, m)")
+        description="它执行的命令：命令名或任意别名（例如 Extend Curve、extend、Move、m）")
 
 
 def _wanderer_prefs(context):
@@ -525,230 +525,202 @@ class DESSIN_AP_prefs(bpy.types.AddonPreferences):
 
     snap_budget: bpy.props.FloatProperty(
         name="捕捉预算（百万点）", default=2.0, min=0.0, max=50.0, step=50, precision=1, update=_update_perf,
-        description="Very large scenes: number of snap points kept ready for the whole scene. Beyond it the heaviest objects are "
-                    "read only when the cursor passes over them, so tools start faster and use less memory. "
-                    "Curves and outlines are never reduced. 0: no limit")
+        description="超大场景：为整个场景预先保留的捕捉点数量。超过后，最重的对象只在光标经过时读取，因此工具启动更快、占用内存更少。曲线和轮廓永不简化。0：不限制")
     curve_quality: bpy.props.EnumProperty(
         name="曲线质量", default='NORMAL', update=_update_perf,
-        items=(('DRAFT', "Draft (48 sides)", "Lightest meshes. A circle gives 48 sides (0.21 % of the radius off the true circle)"),
-               ('NORMAL', "Normal (96 sides)", "A circle gives 96 sides (0.054 % of the radius off the true circle)"),
-               ('FINE', "Fine (192 sides)", "A circle gives 192 sides (0.013 % of the radius off the true circle)"),
-               ('VERY_FINE', "Very fine (384 sides)", "Heaviest meshes. A circle gives 384 sides (0.003 % of the radius off the true circle)")),
-        description="Number of sides the tools give to circles, arcs and curves when they build a mesh or cut "
-                    "(Extrude, Planar Surface, Revolve, Trim...). The curves themselves stay exact")
+        items=(('DRAFT', "草稿（48 边）", "最轻的网格。圆为 48 边（与真圆的半径误差 0.21%）"),
+               ('NORMAL', "标准（96 边）", "圆为 96 边（半径误差 0.054%）"),
+               ('FINE', "精细（192 边）", "圆为 192 边（半径误差 0.013%）"),
+               ('VERY_FINE', "极精细（384 边）", "最重的网格。圆为 384 边（半径误差 0.003%）")),
+        description="工具在构建网格或切割时为圆、圆弧和曲线使用的边数（挤出、平面曲面、旋转、修剪……）。曲线本身仍保持精确")
     far_warning: bpy.props.BoolProperty(
         name="远离原点绘图时警告", default=True,
-        description="Blender stores coordinates with about 7 significant digits. Far from the origin the smallest step grows "
-                    "(about 0.1 mm at 1 km): a message tells you once per file")
+        description="Blender 以约 7 位有效数字存储坐标。离原点越远，最小步长越大（1 km 处约 0.1 mm）：每个文件会提示一次")
 
     search: bpy.props.StringProperty(name="搜索", default="", options={'TEXTEDIT_UPDATE'})
     esc_deselect: bpy.props.BoolProperty(
         name="退出工具时取消选择", default=True,
-        description="Esc (and the end of a transform command) also deselects the objects / elements")
+        description="Esc（以及变换命令结束时）也会取消选择对象 / 元素")
     enter_last: bpy.props.BoolProperty(
         name="回车重复上次输入的值", default=True,
-        description="While a tool waits for a value (radius, size, distance, height, angle), Enter with nothing typed uses the "
-                    "value you typed last time in that tool, like the <default> of Rhino and AutoCAD. A click still takes "
-                    "the value under the mouse")
+        description="当工具等待输入数值（半径、尺寸、距离、高度、角度）时，不输入任何内容直接回车会沿用该工具上次输入的值，类似 Rhino 和 AutoCAD 的 <默认值>。点击仍会取鼠标下的值")
     light_preview: bpy.props.BoolProperty(
         name="大型选择使用轻量预览", default=True,
-        description="Move, Rotate, Scale... on a heavy selection or a very complex scene: boxes follow the mouse and the real objects move at the click, so the viewport stays smooth")
+        description="对大量选择或非常复杂的场景执行移动、旋转、缩放……时：包围框跟随鼠标，实际对象在点击时才移动，因此视口保持流畅")
     auto_idle: bpy.props.BoolProperty(
         name="返回选择", default=True,
-        description="After a command, the Select tool becomes active again. Off: the tool stays active (Esc always leaves it)")
+        description="命令结束后，选择工具会重新激活。关闭：工具保持激活（Esc 始终会退出工具）")
     smart_tracks: bpy.props.BoolProperty(
         name="智能轨迹", default=True,
-        description="Tracking lines from snapped points (axis alignment, intersections, midpoint of two tracked points)")
+        description="从捕捉点生成追踪线（轴对齐、交点、两个追踪点的中点）")
     show_tool_select: bpy.props.BoolProperty(
         name="选择（框选/圆选/套索）", default=False, update=_update_hide_native,
-        description="Shows Blender's own Select tools in the toolbar (Select replaces them)")
+        description="在工具栏中显示 Blender 自带的选择工具（选择工具会替换它们）")
     show_toolbar_tools: bpy.props.BoolProperty(
         name="在工具栏中显示 Wanderer 工具", default=True, update=lambda self, context: _update_toolbar_filter(),
-        description="Shows the Wanderer tools in the left toolbar. Off: the toolbar keeps only Select / Lasso and Blender's tools; "
-                    "the tools stay available in the Wanderer tab of the sidebar, with their shortcuts and in the command line")
+        description="在左侧工具栏中显示 Wanderer 工具。关闭：工具栏只保留选择 / 套索和 Blender 工具；这些工具仍可在侧栏的 Wanderer 标签、快捷键和命令行中使用")
     toolbar_blender: bpy.props.BoolProperty(
         name="工具栏显示 Blender 工具", default=False, update=lambda self, context: _toolbar_redraw(),
-        description="Set by the W button of the toolbar: on, the toolbar shows Blender's own tools instead of the Wanderer tools")
+        description="由工具栏的 W 按钮设置：开启时，工具栏显示 Blender 自带工具而不是 Wanderer 工具")
     toolbar_hidden: bpy.props.StringProperty(default="", options={'HIDDEN'})     # outils Wanderer décochés (Toolbar)
     toolbar_open: bpy.props.StringProperty(default="", options={'HIDDEN'})       # familles dépliées dans les préférences
     show_tool_annotate: bpy.props.BoolProperty(name="标注", default=False, update=_update_hide_native,
-                                               description="Shows Blender's own Annotate tools in the toolbar")
+                                               description="在工具栏中显示 Blender 自带的标注工具")
     show_tool_measure: bpy.props.BoolProperty(name="测量", default=False, update=_update_hide_native,
-                                              description="Shows Blender's own Measure tool in the toolbar")
+                                              description="在工具栏中显示 Blender 自带的测量工具")
     show_tool_cube: bpy.props.BoolProperty(name="添加立方体", default=False, update=_update_hide_native,
-                                           description="Shows Blender's own Add primitive tools (Add Cube...) in the toolbar")
+                                           description="在工具栏中显示 Blender 自带的添加基本体工具（添加立方体……）")
     show_tool_cursor: bpy.props.BoolProperty(name="光标", default=False, update=_update_hide_native,
-                                             description="Shows Blender's 3D Cursor tool in the toolbar")
+                                             description="在工具栏中显示 Blender 的 3D 光标工具")
     show_tool_move: bpy.props.BoolProperty(name="移动", default=False, update=_update_hide_native,
-                                           description="Shows Blender's own Move tool in the toolbar")
+                                           description="在工具栏中显示 Blender 自带的移动工具")
     show_tool_rotate: bpy.props.BoolProperty(name="旋转", default=False, update=_update_hide_native,
-                                             description="Shows Blender's own Rotate tool in the toolbar")
+                                             description="在工具栏中显示 Blender 自带的旋转工具")
     show_tool_scale: bpy.props.BoolProperty(name="缩放", default=False, update=_update_hide_native,
-                                            description="Shows Blender's own Scale tools in the toolbar")
+                                            description="在工具栏中显示 Blender 自带的比例缩放工具")
     show_tool_transform: bpy.props.BoolProperty(name="变换", default=False, update=_update_hide_native,
-                                                description="Shows Blender's own Transform (all-in-one gizmo) tool in the toolbar")
+                                                description="在工具栏中显示 Blender 自带的变换（一体化 Gizmo）工具")
     gumball_rot90: bpy.props.BoolProperty(
         name="Gizmo 分步旋转", default=True,
-        description="On: the Gizmo rotates in steps and Shift gives free rotation. Off: free rotation, Shift gives steps")
+        description="开启：Gizmo 按步进旋转，Shift 切换为自由旋转。关闭：自由旋转，Shift 切换为步进")
     gumball_mirror: bpy.props.BoolProperty(
         name="双击箭头：镜像", default=False,
-        description="Double-click a move or scale arrow of the Gizmo to mirror the selection across that axis, through "
-                    "the object's origin (with the copy key: mirror a copy)")
+        description="双击 Gizmo 的移动或缩放箭头，可沿该轴以对象原点为基准镜像所选内容（配合复制键：镜像副本）")
     copy_key: bpy.props.EnumProperty(
         name="拖动时复制",
-        items=(('ALT', "Alt + drag (Rhino)", "Hold Alt while dragging an object or a Gizmo handle to move a copy, like in Rhino. "
-                "Shift keeps the dominant axis"),
-               ('SHIFT', "Shift + drag (3ds Max)", "Like in 3ds Max: Shift + drag an object or a Gizmo handle opens Clone "
-                "Options (copy or instance, number of copies, name); on edges or faces it extrudes, and Ctrl + Shift + drag "
-                "copies them. The copy is kept even if you let go of Shift. Alt then keeps the dominant axis; Shift + click "
-                "still adds to the selection")),
+        items=(('ALT', "Alt + 拖动（Rhino）", "拖动对象或 Gizmo 手柄时按住 Alt 即移动副本，与 Rhino 相同。Shift 锁定主轴。"),
+               ('SHIFT', "Shift + 拖动（3ds Max）", "与 3ds Max 相同：Shift + 拖动对象或 Gizmo 手柄会打开克隆选项（复制或实例、数量、名称）；在边或面上则执行挤出，Ctrl + Shift + 拖动复制它们。即使松开 Shift，副本仍会保留。之后按 Alt 可锁定主轴；Shift + 点击仍会加入选择。")),
         default='ALT',
-        description="Key that turns a drag (an object or a Gizmo handle) into a copy")
+        description="把拖动（对象或 Gizmo 手柄）变为复制的按键")
     gumball_step: bpy.props.EnumProperty(
         name="旋转步长", default='90',
         items=(('5', "5°", ""), ('10', "10°", ""), ('15', "15°", ""), ('30', "30°", ""), ('45', "45°", ""), ('90', "90°", "")),
-        description="Angle of each step when the Gizmo rotates with steps enabled")
+        description="启用步进时 Gizmo 每次旋转的角度")
     gumball_reach: bpy.props.BoolProperty(
         name="缩放手柄到达对象边缘", default=True,
-        description="As in Rhino: each scale handle is a dotted line from the Gizmo to the edge of the selection, ended by a "
-                    "small square, so it shows the width and the height of the object. Off: short handles of a fixed length")
+        description="与 Rhino 相同：每个缩放手柄都是一条从 Gizmo 延伸到选择边界的虚线，末端带小方块，可直观显示对象的宽度和高度。关闭：使用固定长度的短手柄")
     gumball_snap_from: bpy.props.EnumProperty(
         name="拖拽捕捉来源", items=GB_SNAP_FROM_ITEMS, default='CLOSEST',
-        description="Snappy Dragging of the Gizmo: the point of the selection that lands on the snapped point, for the files "
-                    "where it was not chosen yet (each file keeps the choice made in its Gizmo menu)")
+        description="Gizmo 的捕捉拖动：让所选对象上落在捕捉点的那个点生效；适用于尚未选择该点的文件（每个文件保留其 Gizmo 菜单中的选择）")
     gumball_line: bpy.props.FloatProperty(
         name="圆弧厚度", default=3.0, min=1.0, max=8.0, precision=1,
-        description="Line thickness of the Gizmo rotation arcs, in pixels")
+        description="Gizmo 旋转弧线的线宽（像素）")
     rich_tooltips: bpy.props.BoolProperty(
         name="详细工具提示", default=True, update=_update_icon_palette,
-        description="Hovering a tool shows how to use it step by step, its command line alias and the useful keys. Changing it reloads the add-on")
+        description="悬停工具时会显示分步用法、命令行别名和常用按键。更改后插件会重新加载")
     language: bpy.props.EnumProperty(
         name="语言", default='EN', items=LANGUAGE_ITEMS, update=language_changed,
-        description="Language of the tool names and of the command line, with the command aliases AutoCAD and Rhino use "
-                    "in that language. Applied at once (the add-on reloads)")
+        description="工具名称和命令行的语言，以及该语言下 AutoCAD 和 Rhino 使用的命令别名。立即生效（插件会重新加载）")
     icon_palette: bpy.props.EnumProperty(
         name="工具栏图标颜色", default='EARTH', update=_update_icon_palette,
         items=[(c, n, d) for c, n, d, _k in ICON_PALETTES],
-        description="Color scheme of the toolbar icons. Changing it reloads the add-on")
+        description="工具栏图标的配色方案。更改后插件会重新加载")
     remap_grs: bpy.props.BoolProperty(
         name="G / R / S 使用工具箱工具（推荐）", default=False, update=_update_grs_keymap,
-        description="G, R and S activate the Toolkit Move, Rotate and Scale tools (Object and Edit mode) instead of Blender's own. "
-                    "Off by default: you can still assign any key to any tool below")
+        description="G、R、S 激活 Toolkit 的移动、旋转和缩放工具（物体模式和编辑模式），而不是 Blender 自带工具。默认关闭：你仍可在下方为任意工具指定快捷键")
     quad_shared_bars: bpy.props.BoolProperty(
-        name="四视图：视图上方共用一条标题栏", default=True,
-        description="As in Rhino: in the 4 views, Blender's header (modes, menus, snapping) and the tool settings are in a single "
-                    "strip above all the views, and N shows one sidebar for the four views, laid over their right edge. "
-                    "Off: the header stays in the top-left view and N acts per view")
+        name="四视图：所有视图上方共用一条标题栏", default=True,
+        description="与 Rhino 相同：在四视图中，Blender 的标题栏（模式、菜单、捕捉）和工具设置合并为所有视图上方的一条；N 为四个视图显示一个侧栏，覆盖在它们右边缘。关闭：标题栏留在左上视图，N 按每个视图分别作用")
     view_persp: bpy.props.BoolProperty(
-        name="转出视图使用", default=True, update=_update_view_keymap,
-        description="In orthographic side views, holding these keys with the orbit button orbits. The view switches to perspective "
-                    "only if Auto Perspective is on in Preferences > Navigation; otherwise it stays orthographic (User Orthographic)")
+        name="环绕退出视图的按键", default=True, update=_update_view_keymap,
+        description="在正交侧视图中，按住这些键并配合环绕键即可环绕。仅当 偏好设置 > 导航 中开启自动透视时，"
+                    "视图才会切换到透视；否则保持正交（用户正交）")
     view_persp_mods: bpy.props.EnumProperty(
         name="按键", default='SHIFT', update=_update_view_keymap,
-        items=(('ALT', "Alt + orbit button", "Alt + middle button (Alt + right button with the Rhino style): like leaving "
-                                             "the 2D view"),
-               ('SHIFT', "Shift + orbit button", "Shift + middle button: quick way back to perspective (in side views the "
-                                                 "middle button already pans)"),
-               ('CTRL_SHIFT', "Ctrl + Shift + orbit button", "As in Rhino"),
-               ('CTRL_ALT', "Ctrl + Alt + orbit button", "")),
-        description="Keys held with the orbit button to orbit out of an orthographic side view (with Alt + left button as "
-                    "orbit button, Ctrl + Shift is used)")
+        items=(('ALT', "Alt + 环绕键", "Alt + 中键（Rhino 风格下为 Alt + 右键）：相当于离开 2D 视图"),
+               ('SHIFT', "Shift + 环绕键", "Shift + 中键：快速回到透视（侧视图中中键已用于平移）"),
+               ('CTRL_SHIFT', "Ctrl + Shift + 环绕键", "与 Rhino 相同"),
+               ('CTRL_ALT', "Ctrl + Alt + 环绕键", "")),
+        description="在正交侧视图中，与环绕键一起按住以环绕退出视图的按键"
+                    "（环绕键为 Alt + 左键时，使用 Ctrl + Shift）")
     cursor_style: bpy.props.EnumProperty(
         name="十字光标样式", default='AUTOCAD', update=_update_cursor,
-        items=(('RHINO', "Rhino", "Selection box with four detached bars"),
-               ('AUTOCAD', "AutoCAD", "Two lines crossing the view, with a selection box at the center")),
-        description="Cursor shown by the drawing tools")
+        items=(('RHINO', "Rhino", "带四条分离边框的选择框"),
+               ('AUTOCAD', "AutoCAD", "两条交叉线贯穿视图，中心带选择框")),
+        description="绘图工具显示的光标")
     cursor_size: bpy.props.IntProperty(
         name="十字光标大小", default=8, min=1, max=100, subtype='PERCENTAGE', update=_update_cursor,
-        description="Length of the crosshair lines as a percentage of the view (100: full screen, like AutoCAD)")
+        description="十字光标线的长度，占视图的百分比（100：全屏，与 AutoCAD 相同）")
     cursor_pick: bpy.props.FloatProperty(
         name="拾取框大小", default=2.0, min=1.0, max=20.0, precision=1, subtype='PIXEL', update=_update_cursor,
-        description="Half-size of the square at the center of the crosshair, in pixels")
+        description="十字光标中心方框的半边长（像素）")
     cursor_color: bpy.props.FloatVectorProperty(
         name="十字光标颜色", default=(1.0, 1.0, 1.0), min=0.0, max=1.0, subtype='COLOR', size=3, update=_update_cursor,
-        description="Color of the crosshair")
+        description="十字光标的颜色")
     nav_style: bpy.props.EnumProperty(
         name="导航方式", default='BLENDER', update=_update_nav_style,
-        items=NAV_STYLES, description="Mouse navigation of the 3D viewport, like in other CAD / 3D programs")
+        items=NAV_STYLES, description="3D 视口的鼠标导航方式，类似其他 CAD / 3D 程序")
     nav_zoom_cursor: bpy.props.BoolProperty(
         name="缩放至光标", default=False, update=_update_zoom_cursor,
-        description="The wheel zooms towards the mouse pointer instead of the center of the view")
+        description="滚轮朝鼠标指针方向缩放，而不是朝视图中心缩放")
     nav_invert_zoom: bpy.props.BoolProperty(
         name="反转缩放方向", default=False, update=_update_invert_zoom,
-        description="Reverses the wheel and the drag zoom direction")
+        description="反转滚轮和拖动缩放的方向")
     nav_auto_depth: bpy.props.BoolProperty(
         name="绕光标下的点环绕", default=False, update=_update_auto_depth,
-        description="Orbit and zoom use the surface under the mouse pointer as pivot (Auto Depth)")
+        description="环绕和缩放以鼠标指针下的表面为轴心（自动深度）")
     nav_dblclick_all: bpy.props.BoolProperty(
         name="双击中键：缩放至范围", default=False, update=_update_nav_inputs,
-        description="Double-clicking the middle button frames all the objects")
+        description="双击中键可框选所有对象")
 
     mouse_orbit: bpy.props.EnumProperty(
         name="环绕按键", default='DEFAULT', update=_update_mouse_orbit,
-        items=(('DEFAULT', "Keep current keymap", "Do not change how the view is orbited"),
-               ('MIDDLE', "Middle mouse button", "Orbit with the middle mouse button"),
-               ('RIGHT', "Right mouse button", "Orbit with the right mouse button (Shift + right: pan, Ctrl + right: zoom)")),
-        description="Mouse button that orbits the view (and pans in all the other editors)")
+        items=(('DEFAULT', "保持当前键位映射", "不改变视图的环绕方式"),
+               ('MIDDLE', "鼠标中键", "用鼠标中键环绕"),
+               ('RIGHT', "鼠标右键", "用鼠标右键环绕（Shift + 右键：平移，Ctrl + 右键：缩放）")),
+        description="环绕视图的鼠标按键（在其他编辑器中则执行平移）")
     mouse_menu: bpy.props.EnumProperty(
         name="上下文菜单按键", default='DEFAULT', update=_update_view_keymap, items=MENU_BUTTON_ITEMS,
-        description="Mouse button that opens the context menu")
+        description="打开上下文菜单的鼠标按键")
     mouse_middle: bpy.props.EnumProperty(
         name="中键操作", default='DEFAULT', update=_update_view_keymap,
-        items=(('DEFAULT', "Keep current keymap", "Do not change the middle mouse button (it follows the two settings above)"),
-               ('NONE', "Nothing", "A middle click does nothing (it no longer orbits)"),
-               ('PAN', "Pan", "Pan the view"),
-               ('ZOOM', "Zoom", "Zoom the view"),
-               ('VIEW_ALL', "Frame All", "Show all objects"),
-               ('VIEW_SELECTED', "Frame Selected", "Frame the selected objects"),
-               ('PERSP', "Perspective / Orthographic", "Toggle between perspective and orthographic"),
-               ('CONTEXT_MENU', "Context menu", "Open the context menu"),
-               ('CUSTOM', "Custom command / macro", "Run the command(s) typed below")),
-        description="What the middle mouse button does. The orbit / context menu settings above take priority when they use the middle button")
+        items=(('DEFAULT', "保持当前键位映射", "不改变鼠标中键（它遵循上方两项设置）"),
+               ('NONE', "无操作", "中键点击不执行任何操作（不再环绕）"),
+               ('PAN', "平移", "平移视图"),
+               ('ZOOM', "缩放", "缩放视图"),
+               ('VIEW_ALL', "全部适配", "显示所有对象"),
+               ('VIEW_SELECTED', "适配所选", "将所选对象置于视图中央"),
+               ('PERSP', "透视 / 正交", "在透视与正交之间切换"),
+               ('CONTEXT_MENU', "上下文菜单", "打开上下文菜单"),
+               ('CUSTOM', "自定义命令 / 宏", "运行下方输入的命令")),
+        description="鼠标中键的功能。当上方环绕 / 上下文菜单设置占用中键时，它们优先")
     mouse_middle_op: bpy.props.StringProperty(
         name="命令", default="", update=_update_view_keymap,
-        description="One or several Blender commands separated by ';', e.g. view3d.view_selected ; "
-                    "wm.call_menu(name='VIEW3D_MT_add'). Tip: right-click a button in Blender > Copy Python Command")
+        description="一条或多条 Blender 命令，用 ';' 分隔，例如 view3d.view_selected ; wm.call_menu(name='VIEW3D_MT_add')。提示：在 Blender 中右键点击按钮 > 复制 Python 命令")
     cmd_line: bpy.props.BoolProperty(
         name="命令行", default=True, update=_update_cmd_line,
-        description="Shows a command bar at the bottom of the 3D viewport: prompt and options of the active tool, "
-                    "and a field to type the name of a command")
+        description="在 3D 视口底部显示命令栏：当前工具的提示和选项，以及用于输入命令名的输入框")
     cmd_type: bpy.props.BoolProperty(
-        name="快速输入：输入即可启动命令", default=False, update=_update_cmd_line,
-        description="Quick Type: typing a letter in the 3D viewport starts the command line with that letter (Enter or Space to run), "
-                    "like Rhino / AutoCAD. While it is on, the letters no longer trigger Blender's own shortcuts there; "
-                    "turn it off to get them back (Space still opens the command line)")
+        name="快速输入：输入字母即可启动命令", default=False, update=_update_cmd_line,
+        description="快速输入：在 3D 视口中输入字母即以该字母启动命令行（回车或空格执行），类似 Rhino / AutoCAD。"
+                    "开启期间，字母不再触发 Blender 自带的快捷键；关闭即可恢复（空格仍会打开命令行）")
     cmd_type_ortho: bpy.props.BoolProperty(
         name="2D 视图中的快速输入", default=False, update=_update_cmd_line,
-        description="Quick Type turns on by itself in the orthographic views (Top, Front, Right...), like AutoCAD, and off "
-                    "again in perspective, where the letters keep Blender's shortcuts. The Quick Type button stays the "
-                    "manual switch for all views")
+        description="快速输入在正交视图（顶、前、右……）中自动开启，类似 AutoCAD；回到透视视图时自动关闭，"
+                    "此时字母保留 Blender 快捷键。快速输入按钮始终是所有视图的手动开关")
     ortho_wire: bpy.props.BoolProperty(
         name="2D 视图默认线框", default=True,
-        description="Going to an orthographic view (Top, Front, Right...) switches the viewport to Wireframe, like a 2D "
-                    "drawing. It is only the starting shading: you can still change it in the 2D view. Going back to "
-                    "perspective restores the shading you had")
+        description="切换到正交视图（顶、前、右……）时，视口会切换为线框，像 2D 图纸一样。这只是初始着色："
+                    "你仍可在 2D 视图中更改。回到透视视图时会恢复原来的着色")
     cmd_size: bpy.props.IntProperty(
         name="命令栏大小", default=100, min=40, max=250, subtype='PERCENTAGE', update=_update_cmd_line,
-        description="Size of the command bar text and pill (lower it if it looks too big on your screen)")
+        description="命令栏文字和胶囊背景的大小（如果在屏幕上显得太大，可调低）")
     mode_icons: bpy.props.BoolProperty(
-        name="模式栏：仅图标", default=False, update=_update_cmd_line,
-        description="Always show the mode buttons at the bottom right of the 3D viewport (Grid Snap, Ortho, Polar, OSnap, "
-                    "SmartTrack, Gizmo, Auto CPlane, Quick Type) as icons, even when the viewport is wide. "
-                    "Off: they show their names and only turn into icons when the viewport gets narrow")
+        name="模式栏：仅显示图标", default=False, update=_update_cmd_line,
+        description="始终以图标显示 3D 视口右下角的模式按钮（网格捕捉、正交、极轴、对象捕捉、智能追踪、Gizmo、自动工作平面、快速输入），即使视口很宽。关闭：显示名称，仅在视口变窄时变为图标")
     cmd_key: bpy.props.EnumProperty(
-        name="打开方式", items=CMD_KEY_ITEMS, default='SPACE', update=_update_cmd_line,
-        description="Key that opens the command line in the 3D viewport")
+        name="打开按键", items=CMD_KEY_ITEMS, default='SPACE', update=_update_cmd_line,
+        description="在 3D 视口中打开命令行的按键")
     curve_points: bpy.props.BoolProperty(
         name="显示所选曲线的控制点", default=True,
-        description="Shows the anchor / control points of the selected curves in the 3D viewport, like « Points On » in Rhino "
-                    "(Tab: edit them)")
+        description="在 3D 视口中显示所选曲线的锚点 / 控制点，类似 Rhino 的「显示点」（Tab：编辑）")
     rclick_enter: bpy.props.BoolProperty(
-        name="启用快速次键点击作为回车键", default=True,
-        description="By default secondary click (right click) displays the context menu. "
-                    "Enabled: a quick right click acts as the return key while a command runs; dragging still orbits")
+        name="启用快速次要键点击作为回车键", default=True,
+        description="默认情况下，次要键点击（右键）显示上下文菜单。"
+                    "启用：命令运行期间快速右键相当于回车键；拖动仍会环绕")
     mouse_menu_tol: bpy.props.IntProperty(
         name="移动容差", default=6, min=1, max=50, subtype='PIXEL', update=_update_nav_inputs,
-        description="Pixels the mouse can move during a right click before it counts as a drag (orbit)")
+        description="右键期间鼠标可移动的像素数，超过后才视为拖动（环绕）")
 
     # ---- Préférences : une section par sujet, dans l'ordre où l'on s'en sert ----
     # Chaque section est un panneau repliable : ouvertes, celles que l'on règle en arrivant (préréglages, apparence,
@@ -829,7 +801,7 @@ class DESSIN_AP_prefs(bpy.types.AddonPreferences):
             col.label(text="Rhino 风格：中键无操作（环绕和平移使用右键）", icon='INFO')
         if self.mouse_middle == 'CUSTOM':
             col.prop(self, "mouse_middle_op")
-        layout.label(text="默认情况下，次键点击（右键）显示上下文菜单。")
+        layout.label(text="默认情况下，次要键点击（右键）显示上下文菜单。")
         layout.prop(self, "rclick_enter")         # hors de la colonne « property split » : case alignée à gauche
         if mouse_conflict():
             layout.label(text="环绕和上下文菜单使用同一按键：上下文菜单优先。", icon='ERROR')
@@ -837,13 +809,13 @@ class DESSIN_AP_prefs(bpy.types.AddonPreferences):
             layout.label(text="中键已被上方的环绕/上下文菜单设置占用。", icon='ERROR')
         layout.separator()
         layout.prop(self, "quad_shared_bars")
-        layout.label(text="正交侧视图（前、顶、右…）：环绕键执行平移，与 Rhino 和 AutoCAD 相同")
+        layout.label(text="正交侧视图（前、顶、右……）中，环绕键用于平移，与 Rhino 和 AutoCAD 相同")
         row = layout.row()
         row.prop(self, "view_persp")
         sub = row.row()
         sub.enabled = self.view_persp
         sub.prop(self, "view_persp_mods", text="")
-        layout.label(text="侧视图使用上方选定的环绕按键（保持原样则为中键）。透视视图照常环绕。")
+        layout.label(text="侧视图中，按住上方选定的按键加环绕键即可环绕（未修改时即中键）。透视视图仍照常环绕。")
 
     def _draw_command_line(self, layout):
         layout.label(text="输入命令名或别名，然后回车或空格，与 AutoCAD 和 Rhino 类似。", icon='INFO')
@@ -856,8 +828,8 @@ class DESSIN_AP_prefs(bpy.types.AddonPreferences):
         col.prop(self, "cmd_key")
         col.prop(self, "cmd_size")
         layout.prop(self, "mode_icons")           # (la barre de modes reste affichée sans la ligne de commande)
-        layout.label(text="示例：rec、c、pl、m、trim、zoom · Tab 补全 · 空行上按回车/空格 "
-                          "repeats the last command.")
+        layout.label(text="示例：rec、c、pl、m、trim、zoom · Tab 补全 · 空行上按回车/空格"
+                          "重复上一条命令。")
         layout.separator()
         layout.label(text="自定义别名，类似 AutoCAD 和 Rhino 的 AliasEdit（命令行：aliasedit）。它们优先于内置别名。", icon='INFO')
         draw_aliases(layout, self)
