@@ -328,7 +328,7 @@ class DessinSolid(DessinBase):
 class _BoiteBody(DessinSolid):
     bl_idname = "dessin.boite"
     bl_label = "Box"
-    bl_description = ("Box: first corner, opposite corner, then height (C: from center, or type width / Tab / depth / Tab / height)")
+    bl_description = ("长方体：第一角、对角，再高度（C：从中心，或输入宽 / Tab / 深 / Tab / 高）")
 
     TITLE = "Box"
     CORNER_STAGES = (1,)
@@ -458,7 +458,7 @@ class DessinFrustum(DessinSolid):
 class _CylindreBody(DessinFrustum):
     bl_idname = "dessin.cylindre"
     bl_label = "Cylinder"
-    bl_description = "Cylinder: base center, radius then height (or type radius / Tab / height)"
+    bl_description = "圆柱：底面中心、半径，再高度（或输入半径 / Tab / 高度）"
     TITLE = "Cylinder"
     SOLID_NAME = "Cylinder"
     KIND = 'cyl'
@@ -474,7 +474,7 @@ class DESSIN_OT_cylindre(_CylindreBody):
 class _ConeBody(DessinFrustum):
     bl_idname = "dessin.cone"
     bl_label = "Cone"
-    bl_description = "Cone: base center, radius then apex height (or type radius / Tab / height)"
+    bl_description = "圆锥：底面中心、半径，再顶点高度（或输入半径 / Tab / 高度）"
     TITLE = "Cone"
     SOLID_NAME = "Cone"
     KIND = 'cone'
@@ -490,7 +490,7 @@ class DESSIN_OT_cone(_ConeBody):
 class DESSIN_OT_cone_tronque(DessinFrustum):
     bl_idname = "dessin.cone_tronque"
     bl_label = "Truncated Cone"
-    bl_description = "Truncated cone: base center, radius, height then top radius (type radius / Tab / height / Tab / top radius)"
+    bl_description = "圆台：底面中心、半径、高度，再顶面半径（输入半径 / Tab / 高度 / Tab / 顶面半径）"
     TITLE = "Truncated Cone"
     SOLID_NAME = "Truncated Cone"
     KIND = 'tcone'
@@ -501,7 +501,7 @@ class DESSIN_OT_cone_tronque(DessinFrustum):
 class DESSIN_OT_pyramide(DessinFrustum):
     bl_idname = "dessin.pyramide"
     bl_label = "Pyramid"
-    bl_description = "Pyramid: base center, radius (circumscribed circle), height; arrows ↑ / ↓: number of sides"
+    bl_description = "棱锥：底面中心、半径（外接圆）、高度；↑ / ↓ 箭头：边数"
     TITLE = "Pyramid"
     SOLID_NAME = "Pyramid"
     KIND = 'pyr'
@@ -512,7 +512,7 @@ class DESSIN_OT_pyramide(DessinFrustum):
 class DESSIN_OT_pyramide_tronquee(DessinFrustum):
     bl_idname = "dessin.pyramide_tronquee"
     bl_label = "Truncated Pyramid"
-    bl_description = "Truncated pyramid: base center, radius, height then top radius; arrows ↑ / ↓: number of sides"
+    bl_description = "棱台：底面中心、半径、高度，再顶面半径；↑ / ↓ 箭头：边数"
     TITLE = "Truncated Pyramid"
     SOLID_NAME = "Truncated Pyramid"
     KIND = 'tpyr'
@@ -533,7 +533,7 @@ def _sphere_wire(c, U, V, N):
 class _SphereBody(DessinSolid):
     bl_idname = "dessin.sphere"
     bl_label = "Sphere"
-    bl_description = "Sphere: center then radius (or type the radius)"
+    bl_description = "球体：中心后半径（或输入半径）"
     TITLE = "Sphere"
     SOLID_NAME = "Sphere"
     NEEDED = 2
@@ -564,7 +564,7 @@ class DESSIN_OT_sphere(_SphereBody):
 class DESSIN_OT_sphere_tronquee(DessinSolid):
     bl_idname = "dessin.sphere_tronquee"
     bl_label = "Truncated Sphere"
-    bl_description = ("Sphere cut by a plane: center, radius then cut height (measured from the center; type radius / Tab / height)")
+    bl_description = ("平面切割球体：中心、半径，再切割高度（从中心量起；输入半径 / Tab / 高度）")
     TITLE = "Truncated Sphere"
     SOLID_NAME = "Truncated Sphere"
     NEEDED = 3
@@ -603,7 +603,7 @@ class DESSIN_OT_sphere_tronquee(DessinSolid):
 class DESSIN_OT_ellipsoide(DessinSolid):
     bl_idname = "dessin.ellipsoide"
     bl_label = "Ellipsoid"
-    bl_description = ("Ellipsoid: center, end of the first axis, of the second axis then of the third (height); type a / Tab / b / Tab / c")
+    bl_description = ("椭球：中心、第一轴端点、第二轴端点，再第三轴（高度）；输入 a / Tab / b / Tab / c")
     TITLE = "Ellipsoid"
     SOLID_NAME = "Ellipsoid"
     NEEDED = 4
@@ -661,7 +661,7 @@ class DESSIN_OT_ellipsoide(DessinSolid):
 class _ToreBody(DessinSolid):
     bl_idname = "dessin.tore"
     bl_label = "Torus"
-    bl_description = "Torus: center, major radius then tube radius (type R / Tab / r)"
+    bl_description = "圆环：中心、主半径，再管半径（输入 R / Tab / r）"
     TITLE = "Torus"
     SOLID_NAME = "Torus"
     NEEDED = 3
@@ -711,7 +711,7 @@ class DESSIN_OT_tore(_ToreBody):
 class DESSIN_OT_tube(DessinSolid):
     bl_idname = "dessin.tube"
     bl_label = "Tube"
-    bl_description = ("Tube (hollow cylinder): center, outer radius, inner radius then height (type Ro / Tab / Ri / Tab / height)")
+    bl_description = ("圆管（空心圆柱）：中心、外半径、内半径，再高度（输入外径 / Tab / 内径 / Tab / 高度）")
     TITLE = "Tube"
     SOLID_NAME = "Tube"
     NEEDED = 4

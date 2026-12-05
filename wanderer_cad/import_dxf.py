@@ -1066,21 +1066,20 @@ def dxf_escape_text(t):
 class DESSIN_OT_export_cad(bpy.types.Operator):
     bl_idname = "dessin.export_cad"
     bl_label = "Export DXF"
-    bl_description = ("Exports the model as a DXF (R12) drawing: lines, polylines, arcs and circles, 3D faces of the solids "
-                      "and text, with the layers and their colors")
+    bl_description = ("将模型导出为 DXF（R12）图纸：直线、多段线、圆弧和圆、实体的 3D 面与文字，附带图层及其颜色")
     bl_options = {'REGISTER'}
 
     filepath: bpy.props.StringProperty(subtype='FILE_PATH', options={'SKIP_SAVE'})
     filter_glob: bpy.props.StringProperty(default="*.dxf", options={'HIDDEN'})
     check_existing: bpy.props.BoolProperty(default=True, options={'HIDDEN'})
-    selected: bpy.props.BoolProperty(name="Selection only", default=False, description="Exports only the selected objects")
+    selected: bpy.props.BoolProperty(name="仅所选", default=False, description="Exports only the selected objects")
     units: bpy.props.EnumProperty(
         name="Units", default='SCENE',
-        items=(('SCENE', "Scene units", "The unit shown by the scene (millimeters, meters, inches...)"),
-               ('MM', "Millimeters", ""), ('CM', "Centimeters", ""), ('M', "Meters", ""), ('IN', "Inches", ""), ('FT', "Feet", "")))
-    faces: bpy.props.BoolProperty(name="Solids as 3D faces", default=True,
+        items=(('SCENE', "场景单位", "The unit shown by the scene (millimeters, meters, inches...)"),
+               ('MM', "毫米", ""), ('CM', "厘米", ""), ('M', "米", ""), ('IN', "英寸", ""), ('FT', "英尺", "")))
+    faces: bpy.props.BoolProperty(name="实体作为 3D 面", default=True,
                                   description="Exports the faces of the meshes as 3DFACE entities (off: only curves and text)")
-    arcs: bpy.props.BoolProperty(name="Arcs and circles", default=True,
+    arcs: bpy.props.BoolProperty(name="圆弧和圆", default=True,
                                  description="Writes round curves as true ARC and CIRCLE entities (off: polylines)")
 
     def invoke(self, context, event):
@@ -1121,33 +1120,32 @@ class DESSIN_OT_export_cad(bpy.types.Operator):
 
 
 def menu_export_cad(self, context):
-    self.layout.operator(DESSIN_OT_export_cad.bl_idname, text="DXF drawing (Wanderer)")
+    self.layout.operator(DESSIN_OT_export_cad.bl_idname, text="DXF 图纸（Wanderer）")
 
 
 class DESSIN_OT_import_cad(bpy.types.Operator):
     bl_idname = "dessin.import_cad"
     bl_label = "Import DXF"
-    bl_description = ("Imports a DXF drawing: lines, polylines, arcs, circles, ellipses, splines, 3D faces, text and blocks, "
-                      "with layers as layers (collections) and their colors")
+    bl_description = ("导入 DXF 图纸：直线、多段线、圆弧、圆、椭圆、样条、3D 面、文字和图块，图层作为图层（集合）及其颜色")
     bl_options = {'REGISTER', 'UNDO'}
 
     filepath: bpy.props.StringProperty(subtype='FILE_PATH')
     filter_glob: bpy.props.StringProperty(default="*.dxf", options={'HIDDEN'})
     units: bpy.props.EnumProperty(
         name="Units", default='AUTO',
-        items=(('AUTO', "From the file", "Uses the drawing units written in the file (unitless: numbers are kept)"),
-               ('NONE', "Keep numbers", "No conversion"), ('MM', "Millimeters", ""), ('CM', "Centimeters", ""),
-               ('M', "Meters", ""), ('IN', "Inches", ""), ('FT', "Feet", "")))
+        items=(('AUTO', "从文件", "Uses the drawing units written in the file (unitless: numbers are kept)"),
+               ('NONE', "保留数值", "No conversion"), ('MM', "毫米", ""), ('CM', "厘米", ""),
+               ('M', "米", ""), ('IN', "英寸", ""), ('FT', "英尺", "")))
     mode: bpy.props.EnumProperty(
         name="Objects", default='AUTO',
-        items=(('AUTO', "Automatic", "One object per entity, or one per layer when the drawing is large (over 3000 entities)"),
-               ('ENTITY', "One per entity", "Every line, polyline, circle... is its own object"),
-               ('LAYER', "One per layer", "All the geometry of a layer in one object: lightest for large drawings")))
+        items=(('AUTO', "自动", "One object per entity, or one per layer when the drawing is large (over 3000 entities)"),
+               ('ENTITY', "每个实体一个", "Every line, polyline, circle... is its own object"),
+               ('LAYER', "每个图层一个", "All the geometry of a layer in one object: lightest for large drawings")))
     layers: bpy.props.BoolProperty(name="Layers", default=True, description="Creates a layer (collection) for each drawing layer, with its color")
-    entity_colors: bpy.props.BoolProperty(name="Entity colors", default=True, description="Keeps the colors set on individual entities")
+    entity_colors: bpy.props.BoolProperty(name="实体颜色", default=True, description="Keeps the colors set on individual entities")
     text: bpy.props.BoolProperty(name="Text", default=True, description="Imports TEXT and MTEXT as text objects")
-    blocks: bpy.props.BoolProperty(name="Blocks and dimensions", default=True, description="Expands block references and dimension drawings")
-    segments: bpy.props.IntProperty(name="Circle segments", default=64, min=12, max=720, description="Segments of a full circle")
+    blocks: bpy.props.BoolProperty(name="图块和标注", default=True, description="Expands block references and dimension drawings")
+    segments: bpy.props.IntProperty(name="圆分段数", default=64, min=12, max=720, description="Segments of a full circle")
 
     def invoke(self, context, event):
         context.window_manager.fileselect_add(self)
@@ -1196,7 +1194,7 @@ class DESSIN_OT_import_cad(bpy.types.Operator):
 
 
 def menu_import_cad(self, context):
-    self.layout.operator(DESSIN_OT_import_cad.bl_idname, text="DXF drawing (Wanderer)")
+    self.layout.operator(DESSIN_OT_import_cad.bl_idname, text="DXF 图纸（Wanderer）")
 
 
 def _late_imports():

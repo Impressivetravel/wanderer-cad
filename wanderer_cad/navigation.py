@@ -64,7 +64,7 @@ def user_shortcut(km_name, tool_id):
 class DESSIN_OT_shortcuts_clear(bpy.types.Operator):
     bl_idname = "dessin.shortcuts_clear"
     bl_label = "Clear all shortcuts"
-    bl_description = "Removes every shortcut assigned to the Wanderer tools"
+    bl_description = "移除分配给 Wanderer 工具的所有快捷键"
     bl_options = {'INTERNAL'}
 
     def execute(self, context):
@@ -129,7 +129,7 @@ STENCIL_MODES = frozenset({'SCULPT', 'PAINT_VERTEX', 'PAINT_WEIGHT', 'PAINT_TEXT
 class DESSIN_OT_orbit_pan(bpy.types.Operator):
     bl_idname = "dessin.orbit_pan"
     bl_label = "Orbit / Pan (pan in orthographic side views)"
-    bl_description = "In Front / Top / Right... orthographic views the orbit button pans the view; otherwise it orbits as usual"
+    bl_description = "在前 / 顶 / 右… 正交视图中，环绕键执行平移；其他视图照常环绕"
     bl_options = {'INTERNAL'}
 
     @classmethod
@@ -168,7 +168,7 @@ def is_pan_area(area):
 class DESSIN_OT_pan2d(bpy.types.Operator):
     bl_idname = "dessin.pan2d"
     bl_label = "Pan (Shader / UV editors)"
-    bl_description = "The orbit button pans in the Shader and UV editors"
+    bl_description = "环绕键在着色器和 UV 编辑器中执行平移"
     bl_options = {'INTERNAL'}
 
     @classmethod
@@ -295,7 +295,7 @@ def start_navigation(context, button=None):
 class DESSIN_OT_orbit_hold(bpy.types.Operator):
     bl_idname = "dessin.orbit_hold"
     bl_label = "Orbit / Pan, hold for Context Menu"
-    bl_description = "Drag with the orbit button to orbit (pan in side views, Shader and UV editors). Click and release without moving to open the context menu"
+    bl_description = "用环绕键拖动环绕（侧视图、着色器和 UV 编辑器中为平移）。不移动地点击并松开可打开上下文菜单"
     bl_options = {'INTERNAL'}
 
     @classmethod
@@ -341,7 +341,7 @@ class DESSIN_OT_orbit_hold(bpy.types.Operator):
 class DESSIN_OT_trackpad_pan(bpy.types.Operator):
     bl_idname = "dessin.trackpad_pan"
     bl_label = "Trackpad orbit -> pan (orthographic side views)"
-    bl_description = "Two-finger trackpad gesture pans in Front / Top / Right... orthographic views instead of orbiting"
+    bl_description = "双指触控板手势在 前 / 顶 / 右… 正交视图中执行平移而非环绕"
     bl_options = {'INTERNAL'}
 
     @classmethod
@@ -372,8 +372,7 @@ class DESSIN_OT_trackpad_pan(bpy.types.Operator):
 class DESSIN_OT_trackpad_persp(bpy.types.Operator):
     bl_idname = "dessin.trackpad_persp"
     bl_label = "Trackpad orbit out of a side view (Alt or Ctrl + Shift + two fingers, see Preferences)"
-    bl_description = ("In Front / Top / Right... orthographic views, the keys chosen in Preferences (Alt by default) + two-finger gesture orbits. The view switches to "
-                      "perspective only if Auto Perspective is on in Preferences > Navigation")
+    bl_description = ("在前 / 顶 / 右… 正交视图中，偏好设置里选定的按键（默认 Alt）+ 双指手势执行环绕。仅在偏好设置 > 导航中开启自动透视时，视图才切换为透视")
     bl_options = {'INTERNAL'}
 
     @classmethod
@@ -400,8 +399,7 @@ class DESSIN_OT_trackpad_persp(bpy.types.Operator):
 class DESSIN_OT_orbit_persp(bpy.types.Operator):
     bl_idname = "dessin.orbit_persp"
     bl_label = "Orbit out of a side view (from orthographic side views)"
-    bl_description = ("In Front / Top / Right... orthographic views, the keys chosen in Preferences (Alt by default) + the orbit button orbits. The view switches to "
-                      "perspective only if Auto Perspective is on in Preferences > Navigation")
+    bl_description = ("在前 / 顶 / 右… 正交视图中，偏好设置里选定的按键（默认 Alt）+ 环绕键执行环绕。仅在偏好设置 > 导航中开启自动透视时，视图才切换为透视")
     bl_options = {'INTERNAL'}
 
     @classmethod
@@ -446,7 +444,7 @@ CONTEXT_PANELS = {
 class DESSIN_OT_context_menu(bpy.types.Operator):
     bl_idname = "dessin.context_menu"
     bl_label = "Context Menu (mouse button chosen in the preferences)"
-    bl_description = "Opens the context menu of the current mode"
+    bl_description = "打开当前模式的上下文菜单"
     bl_options = {'INTERNAL'}
 
     @classmethod
@@ -569,7 +567,7 @@ class DESSIN_OT_mouse_track(bpy.types.Operator):
 class DESSIN_OT_mouse_block(bpy.types.Operator):
     bl_idname = "dessin.mouse_block"
     bl_label = "Unused mouse button"
-    bl_description = "Swallows the click of a mouse button whose action was moved elsewhere in the preferences"
+    bl_description = "吞掉某个鼠标按键的点击（其操作已在偏好设置中移到别处）"
     bl_options = {'INTERNAL'}
 
     @classmethod
@@ -630,7 +628,7 @@ def effective_middle():
 class DESSIN_OT_middle_action(bpy.types.Operator):
     bl_idname = "dessin.middle_action"
     bl_label = "Middle Mouse Button Action"
-    bl_description = "Runs the action chosen for the middle mouse button in the add-on preferences"
+    bl_description = "执行插件偏好设置中为中键选择的操作"
     bl_options = {'INTERNAL'}
 
     @classmethod
@@ -1003,7 +1001,7 @@ class DESSIN_OT_zoom_window(bpy.types.Operator):
     par cadre de Blender (Shift+B), lancé depuis l'outil ; ensuite, retour à l'outil de sélection."""
     bl_idname = "dessin.zoom_window"
     bl_label = "Zoom Window"
-    bl_description = "Drag a rectangle: the view zooms on it. Ctrl: zoom out. Then back to Select"
+    bl_description = "拖动矩形：视图缩放至该区域。Ctrl：缩小。随后返回选择工具"
     bl_options = {'INTERNAL'}
 
     wait: bpy.props.BoolProperty(default=False, options={'SKIP_SAVE', 'HIDDEN'})   # ligne de commande : deux clics
@@ -1046,7 +1044,7 @@ class DESSIN_OT_zoom_target(bpy.types.Operator):
     la vue zoome sur cette zone centrée sur le point. Un simple clic centre la vue sur le point sans changer le zoom."""
     bl_idname = "dessin.zoom_target"
     bl_label = "Zoom Target"
-    bl_description = "Click the target point, then move out and click for the size of the area to see. A single click centers the view on the point"
+    bl_description = "点击目标点，向外移动并点击确定要查看区域的大小。单击可将视图居中到该点"
     bl_options = {'INTERNAL'}
 
     @classmethod

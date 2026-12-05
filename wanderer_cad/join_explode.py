@@ -150,13 +150,12 @@ def showedges_cb():
 class DESSIN_OT_show_edges(bpy.types.Operator):
     bl_idname = "dessin.show_edges"
     bl_label = "Show Edges"
-    bl_description = ("Like ShowEdges: highlights the naked edges (open borders, magenta) and the non-manifold edges (orange) "
-                      "of the selected surfaces and solids (nothing selected: all of them). Run it again to hide them")
+    bl_description = ("类似 ShowEdges：高亮所选曲面和实体的裸边（开放边界，品红）和非流形边（橙色）（未选：全部）。再次运行可隐藏")
     bl_options = {'REGISTER'}
 
-    mode: bpy.props.EnumProperty(name="Edges", items=(('NAKED', "Naked edges", "Open borders: edges used by a single face"),
-                                                     ('NONMANIFOLD', "Non-manifold edges", "Edges shared by more than two faces"),
-                                                     ('ALL', "All edges", "Every edge, naked ones in magenta")),
+    mode: bpy.props.EnumProperty(name="Edges", items=(('NAKED', "裸边", "Open borders: edges used by a single face"),
+                                                     ('NONMANIFOLD', "非流形边", "Edges shared by more than two faces"),
+                                                     ('ALL', "所有边", "Every edge, naked ones in magenta")),
                                  default='NAKED', options={'SKIP_SAVE'})
     off: bpy.props.BoolProperty(default=False, options={'SKIP_SAVE', 'HIDDEN'})
 
@@ -196,9 +195,7 @@ class DESSIN_OT_show_edges(bpy.types.Operator):
 class DESSIN_OT_trim(bpy.types.Operator):
     bl_idname = "dessin.trim"
     bl_label = "Trim"
-    bl_description = ("Trims curves, outlines and surfaces like Trim: the selected objects are the cutters - curves, outlines or solid / surface meshes (nothing selected: all curves); "
-                      "click the part to remove: of a curve (between two intersections) or of a surface (the outline is projected along the view; in a perspective view, "
-                      "planar curves are projected square to their plane); drag a fence line or a box to remove every part of curve or of surface it touches")
+    bl_description = ("类似 Trim 的修剪曲线、轮廓和曲面：所选对象为切割器——曲线、轮廓或实体 / 曲面网格（未选：所有曲线）；点要移除的部分：曲线的两交点之间，或曲面的（轮廓沿视图投影；透视视图中平面曲线按其平面正投影）；拖围栏线或框可移除它接触的所有曲线或曲面部分")
     bl_options = {'REGISTER', 'UNDO'}
 
     @classmethod
@@ -542,10 +539,10 @@ class DESSIN_OT_trim(bpy.types.Operator):
 class DESSIN_OT_trim_mode(bpy.types.Operator):
     bl_idname = "dessin.trim_mode"
     bl_label = "Trim: Fence / Crossing"
-    bl_description = "Chooses how Trim cuts when you drag: with a fence line or with a crossing box"
+    bl_description = "选择拖动修剪时的切割方式：围栏线或交叉框"
     bl_options = {'INTERNAL'}
 
-    mode: bpy.props.EnumProperty(items=(('FENCE', "Fence", ""), ('CROSSING', "Crossing", "")), default='FENCE', options={'SKIP_SAVE'})
+    mode: bpy.props.EnumProperty(items=(('FENCE', "围栏", ""), ('CROSSING', "交叉", "")), default='FENCE', options={'SKIP_SAVE'})
 
     @classmethod
     def poll(cls, context):
@@ -840,8 +837,7 @@ def _join_poly_splines(cu, tol):
 class DESSIN_OT_join(bpy.types.Operator):
     bl_idname = "dessin.join"
     bl_label = "Join"
-    bl_description = ("Joins the selected curves end to end, or the selected surfaces / outlines into one object "
-                      "(points closer than the tolerance are merged)")
+    bl_description = ("将所选曲线首尾相接，或将所选曲面 / 轮廓合并为一个对象（距离小于容差的点会合并）")
     bl_options = {'REGISTER', 'UNDO'}
 
     @classmethod
@@ -900,8 +896,7 @@ def _new_object_like(src, data, name):
 class DESSIN_OT_explode(bpy.types.Operator):
     bl_idname = "dessin.explode"
     bl_label = "Explode"
-    bl_description = ("Explodes the selected objects: polylines into segments, curves with several parts into separate curves, "
-                      "meshes into one object per face (or per edge for outlines)")
+    bl_description = ("炸开所选对象：多段线炸成线段，含多段的曲线炸成独立曲线，网格炸成每个面一个对象（轮廓则按边）")
     bl_options = {'REGISTER', 'UNDO'}
 
     @classmethod
@@ -1109,7 +1104,7 @@ class DESSIN_OT_explode(bpy.types.Operator):
 class DESSIN_OT_pick_object(bpy.types.Operator):
     bl_idname = "dessin.pick_object"
     bl_label = "Pick object"
-    bl_description = "Adds the object under the cursor to the selection (click it again to remove it)"
+    bl_description = "将光标下的对象加入选择（再次点击可移除）"
     bl_options = {'REGISTER', 'UNDO'}
 
     @classmethod

@@ -319,26 +319,26 @@ class DESSIN_PG_settings(bpy.types.PropertyGroup):
     layer_state_name: bpy.props.StringProperty(name="Name", default="", description="Name of the layer state to save")
     layer_col_exclude: bpy.props.BoolProperty(name="Exclude", default=True, description="Column: exclude the layer from the view layer")
     layer_col_select: bpy.props.BoolProperty(name="Selectable", default=True, description="Column: layer objects can be selected (off: locked)")
-    layer_col_hide: bpy.props.BoolProperty(name="Hide in viewport", default=True, description="Column: hide the layer in the 3D views (eye)")
-    layer_col_viewport: bpy.props.BoolProperty(name="Disable in viewports", default=True, description="Column: disable the layer in all viewports (monitor)")
-    layer_col_render: bpy.props.BoolProperty(name="Disable in renders", default=True, description="Column: disable the layer in renders (camera)")
+    layer_col_hide: bpy.props.BoolProperty(name="在视口中隐藏", default=True, description="Column: hide the layer in the 3D views (eye)")
+    layer_col_viewport: bpy.props.BoolProperty(name="在视口中禁用", default=True, description="Column: disable the layer in all viewports (monitor)")
+    layer_col_render: bpy.props.BoolProperty(name="在渲染中禁用", default=True, description="Column: disable the layer in renders (camera)")
     layer_col_holdout: bpy.props.BoolProperty(name="Holdout", default=False, description="Column: holdout")
     layer_col_indirect: bpy.props.BoolProperty(name="Indirect only", default=False, description="Column: indirect only")
-    layer_sort_alpha: bpy.props.BoolProperty(name="Sort Alphabetically", default=False, update=_update_layer_sort_alpha,
+    layer_sort_alpha: bpy.props.BoolProperty(name="按字母排序", default=False, update=_update_layer_sort_alpha,
                                              description="Sorts the layers by name instead of keeping your own order")
-    layer_sort_color: bpy.props.BoolProperty(name="Sort by Color", default=False, update=_update_layer_sort_color,
+    layer_sort_color: bpy.props.BoolProperty(name="按颜色排序", default=False, update=_update_layer_sort_color,
                                              description="Sorts the layers by color, around the color wheel (red, orange, yellow, "
                                                          "green, blue, purple), then grays from light to dark, then the layers "
                                                          "without a color. Layers of the same color keep your own order")
     match_layer: bpy.props.BoolProperty(name="Layer", default=True, description="Match Properties: copies the layer")
     match_color: bpy.props.BoolProperty(name="Color", default=True, description="Match Properties: copies the color (or «color of the layer»)")
-    match_linetype: bpy.props.BoolProperty(name="Linetype", default=True, description="Match Properties: copies the linetype of a curve")
-    match_print: bpy.props.BoolProperty(name="Print width", default=True, description="Match Properties: copies the print width")
+    match_linetype: bpy.props.BoolProperty(name="线型", default=True, description="Match Properties: copies the linetype of a curve")
+    match_print: bpy.props.BoolProperty(name="打印线宽", default=True, description="Match Properties: copies the print width")
     match_material: bpy.props.BoolProperty(name="Material", default=True, description="Match Properties: copies the materials")
     match_text: bpy.props.BoolProperty(name="Text", default=True, description="Match Properties: text to text, copies the size, font and alignment")
-    match_hatch: bpy.props.BoolProperty(name="Hatch", default=True, description="Match Properties: hatch to hatch, copies the pattern, scale and rotation")
+    match_hatch: bpy.props.BoolProperty(name="图案填充", default=True, description="Match Properties: hatch to hatch, copies the pattern, scale and rotation")
     linetype_scale: bpy.props.FloatProperty(
-        name="Linetype Scale", default=50.0, min=1.0, max=100000.0, soft_max=1000.0, precision=0,
+        name="线型比例", default=50.0, min=1.0, max=100000.0, soft_max=1000.0, precision=0,
         update=_update_linetype_scale,
         description="Size of the dashes in the 3D views: drawn as printed at 1:N (at 50, a 6 mm dash is 30 cm long). "
                     "The layouts print them at their real size in millimetres, whatever the scale of the viewport")
@@ -346,10 +346,10 @@ class DESSIN_PG_settings(bpy.types.PropertyGroup):
     layer_widths: bpy.props.StringProperty(default="{}", options={'HIDDEN'},
                                            description="Widths of the columns of the layer list (JSON, in UI units)")
     layer_list_rows: bpy.props.IntProperty(
-        name="Rows", default=25, min=5, max=400,
+        name="行数", default=25, min=5, max=400,
         description="Height of the layer list, in rows: beyond it, the list scrolls (drag the grip under the list to change it)")
     layer_list_scroll: bpy.props.FloatProperty(
-        name="Scroll", default=0.0, min=0.0, max=1.0, subtype='FACTOR',
+        name="滚动", default=0.0, min=0.0, max=1.0, subtype='FACTOR',
         description="Position in the layer list (drag, or use the arrows)")
     layer_show_objects: bpy.props.BoolProperty(name="Objects", default=False, description="Lists the objects under each layer (limited to 300 rows)")
     layer_search: bpy.props.StringProperty(name="Name", default="", options={'TEXTEDIT_UPDATE'}, description="Shows only the layers whose name contains this text")
@@ -361,38 +361,38 @@ class DESSIN_PG_settings(bpy.types.PropertyGroup):
         update=_cotation_color_update,
         description="Color of lines and text (also updates existing dimensions)")
     epaisseur_trait: bpy.props.FloatProperty(
-        name="Line thickness", default=0.0, min=0.0, soft_max=5.0, update=_cotation_thickness_update,
+        name="线宽", default=0.0, min=0.0, soft_max=5.0, update=_cotation_thickness_update,
         description="Line thickness multiplier (0 = single wire, no thickness: this is what keeps dimensions out of renders)")
     subd_faces: bpy.props.IntProperty(
-        name="SubD faces", default=2, min=1, max=8,
+        name="SubD 面数", default=2, min=1, max=8,
         description="SubD primitives: number of faces along each side of the control cage (like the face counts of SubDBox)")
     subd_radius: bpy.props.FloatProperty(
-        name="Pipe radius", default=0.0, min=0.0, unit='LENGTH',
+        name="圆管半径", default=0.0, min=0.0, unit='LENGTH',
         description="MultiPipe: radius of the pipes (0: automatic, 4 % of the size of the curves)")
     sortie_formes: bpy.props.EnumProperty(
-        name="Shapes as", default='CURVE',
-        items=(('MESH', "Mesh (edges)", "Rectangles, circles, ellipses, polygons, arcs and polylines are created as mesh edges"),
-               ('FACE', "Mesh (face)", "Closed shapes are created as a mesh with a filled face"),
-               ('CURVE', "Curve", "Shapes are created as curve objects")),
+        name="形状输出为", default='CURVE',
+        items=(('MESH', "网格（边）", "Rectangles, circles, ellipses, polygons, arcs and polylines are created as mesh edges"),
+               ('FACE', "网格（面）", "Closed shapes are created as a mesh with a filled face"),
+               ('CURVE', "曲线", "Shapes are created as curve objects")),
         description="Type of object created by the 2D drawing tools")
     trim_mode: bpy.props.EnumProperty(
-        name="Trim cut", default='FENCE',
-        items=(('FENCE', "Fence", "Drag a straight line: every part it crosses is trimmed (F)"),
-               ('CROSSING', "Crossing", "Drag a box: every part it touches is trimmed (C)")),
+        name="修剪方式", default='FENCE',
+        items=(('FENCE', "围栏", "Drag a straight line: every part it crosses is trimmed (F)"),
+               ('CROSSING', "交叉", "Drag a box: every part it touches is trimmed (C)")),
         description="How the Trim tool cuts when you drag: with a fence line or with a crossing box. Clicking a single part always works")
     auto_cplane: bpy.props.BoolProperty(
-        name="Auto CPlane", default=False,
+        name="自动构造平面", default=False,
         description="The construction plane follows the planar object (Object mode) or the planar faces (Edit mode) you select, so you can draw on them")
     show_bars: bpy.props.BoolProperty(
-        name="Wanderer bars", default=True, update=lambda self, ctx: _redraw_bars(),
+        name="Wanderer 栏", default=True, update=lambda self, ctx: _redraw_bars(),
         description="Show or hide the three Wanderer bars at the bottom of the 3D view: view tabs, command line and modes "
                     "(Grid Snap, Ortho, OSnap...). Hidden, the command line comes back while you type a command")
     auto_cplane_hover: bpy.props.BoolProperty(
-        name="Face under the cursor", default=True,
+        name="光标下的面", default=True,
         description="Auto CPlane: while a drawing tool waits for its first point, the construction plane sits on the flat face "
                     "under the cursor, so you draw on the object instead of behind it")
     auto_cplane_sticky: bpy.props.BoolProperty(
-        name="Sticky", default=False,
+        name="粘性", default=False,
         description="Auto CPlane: the plane stays on the last planar selection when you select something that is not planar (otherwise it goes back to the ground plane)")
     gumball: bpy.props.BoolProperty(
         name="Show Gizmo", default=True,
@@ -403,37 +403,37 @@ class DESSIN_PG_settings(bpy.types.PropertyGroup):
     offset_surf_solid: bpy.props.BoolProperty(
         name="Solid", default=False, description="Offset Surface: close the offset into a solid (walls on the free edges)")
     offset_surf_both: bpy.props.BoolProperty(
-        name="Both sides", default=False,
+        name="两侧", default=False,
         description="Offset Surface: offset on both sides of the surface (two surfaces, or one solid centered on the surface when Solid is on)")
     offset_surf_delete: bpy.props.BoolProperty(
-        name="Delete input", default=False, description="Offset Surface: delete the original surface after the offset")
+        name="删除输入", default=False, description="Offset Surface: delete the original surface after the offset")
     gumball_drag: bpy.props.EnumProperty(
-        name="Gizmo dragging", default='SMOOTH',
-        items=(('SNAPPY', "Snappy Dragging", "Moving with an arrow snaps to the object snaps (End, Mid, Cen...) under the cursor"),
-               ('SMOOTH', "Smooth Dragging", "Moving with an arrow follows the mouse freely")),
+        name="Gizmo 拖动", default='SMOOTH',
+        items=(('SNAPPY', "捕捉拖动", "Moving with an arrow snaps to the object snaps (End, Mid, Cen...) under the cursor"),
+               ('SMOOTH', "平滑拖动", "Moving with an arrow follows the mouse freely")),
         description="How the Gizmo arrows move the selection")
     gumball_snap_from: bpy.props.EnumProperty(
-        name="Snap from", default='CLOSEST', items=GB_SNAP_FROM_ITEMS,
+        name="捕捉来源", default='CLOSEST', items=GB_SNAP_FROM_ITEMS,
         description="Snappy Dragging: the point of the selection that lands on the snapped point")
     gumball_snap_from_set: bpy.props.BoolProperty(default=False)   # choisi dans ce fichier ; sinon la préférence
     gumball_autoreset: bpy.props.BoolProperty(
-        name="AutoReset Gizmo", default=False,
+        name="自动重置 Gizmo", default=False,
         description="The Gizmo goes back to the center of the selection each time the selection changes")
     gumball_pivot_on: bpy.props.BoolProperty(default=False)
     gumball_pivot: bpy.props.FloatVectorProperty(size=3, subtype='XYZ', default=(0.0, 0.0, 0.0))
     gumball_size: bpy.props.FloatProperty(
-        name="Gizmo size", default=100.0, min=20.0, max=300.0, subtype='PERCENTAGE',
+        name="Gizmo 大小", default=100.0, min=20.0, max=300.0, subtype='PERCENTAGE',
         description="Size of the Gizmo handles (100% = default; lower it on high-resolution screens if the handles look too big)")
     osnap_end: bpy.props.BoolProperty(name="End", default=True, description="End points of curves, polylines and open edges")
     osnap_near: bpy.props.BoolProperty(name="Near", default=True, description="Nearest point on an edge or curve")
     osnap_point: bpy.props.BoolProperty(name="Point", default=True, description="Empties, loose vertices and the world origin")
-    osnap_mid: bpy.props.BoolProperty(name="Mid", default=True, description="Middle of edges and curve segments")
-    osnap_cen: bpy.props.BoolProperty(name="Cen", default=True, description="Centers of circles, arcs, ellipses and polygons")
+    osnap_mid: bpy.props.BoolProperty(name="中点", default=True, description="Middle of edges and curve segments")
+    osnap_cen: bpy.props.BoolProperty(name="圆心", default=True, description="Centers of circles, arcs, ellipses and polygons")
     osnap_int: bpy.props.BoolProperty(name="Int", default=True, description="Intersection of two edges or curves")
-    osnap_perp: bpy.props.BoolProperty(name="Perp", default=False, description="Perpendicular to an edge from the last point picked")
-    osnap_tan: bpy.props.BoolProperty(name="Tan", default=False, description="Tangent to a circle or arc from the last point picked. Line / Polyline: Tan on a first circle, then Tan on a second one, gives the exact common tangent")
+    osnap_perp: bpy.props.BoolProperty(name="垂足", default=False, description="Perpendicular to an edge from the last point picked")
+    osnap_tan: bpy.props.BoolProperty(name="切点", default=False, description="Tangent to a circle or arc from the last point picked. Line / Polyline: Tan on a first circle, then Tan on a second one, gives the exact common tangent")
     osnap_quad: bpy.props.BoolProperty(name="Quad", default=True, description="Quadrant points (0, 90, 180, 270 degrees) of circles and arcs")
-    osnap_knot: bpy.props.BoolProperty(name="Knot", default=False, description="Control points and handles of curves")
+    osnap_knot: bpy.props.BoolProperty(name="节点", default=False, description="Control points and handles of curves")
     osnap_vertex: bpy.props.BoolProperty(name="Vertex", default=True, description="Vertices of meshes that have faces")
     osnap_project: bpy.props.BoolProperty(
         name="Project", default=False,
@@ -441,71 +441,71 @@ class DESSIN_PG_settings(bpy.types.PropertyGroup):
     osnap_disable: bpy.props.BoolProperty(name="Disable", default=False, description="Turns every object snap off (F3 while drawing)",
                                           update=lambda self, context: _update_cursor(self, context))
     grid_snap: bpy.props.BoolProperty(
-        name="Grid Snap", default=False,
+        name="网格捕捉", default=False,
         description="The cursor snaps to the grid of the construction plane, every snap spacing (F9 while drawing). "
                     "Object snaps and typed coordinates still win")
     grid_snap_step: bpy.props.FloatProperty(
-        name="Snap Spacing", default=0.1, min=1e-9, precision=6,
+        name="捕捉间距", default=0.1, min=1e-9, precision=6,
         description="Spacing of the Grid Snap points, as a real length in metres (0.1 = 10 cm). "
                     "The Grid Snap menu shows and sets it in the unit of the scene")
     ortho: bpy.props.BoolProperty(
-        name="Ortho", default=False, update=_update_ortho,
+        name="正交", default=False, update=_update_ortho,
         description="Constrains the cursor to the horizontal and vertical directions of the construction plane (F8). Object snaps still win")
     polar: bpy.props.BoolProperty(
-        name="Polar", default=False, update=_update_polar,
+        name="极轴", default=False, update=_update_polar,
         description="The cursor snaps to angles that are multiples of the polar increment, with a guide line (F10). Object snaps still win")
     polar_angle: bpy.props.EnumProperty(
-        name="Polar increment", default='45',
+        name="极轴增量", default='45',
         items=(('5', "5°", ""), ('10', "10°", ""), ('15', "15°", ""), ('22.5', "22.5°", ""),
                ('30', "30°", ""), ('45', "45°", ""), ('90', "90°", "")),
         description="Angle between two polar guide lines")
     group_select: bpy.props.BoolProperty(
-        name="Select whole group on click", default=True,
+        name="点击时选择整个组", default=True,
         description="Clicking an object that belongs to a group selects the entire group")
     visible_rendu: bpy.props.BoolProperty(
-        name="Visible in render", default=False, update=_cotation_render_update,
+        name="渲染中可见", default=False, update=_cotation_render_update,
         description="Dimensions (lines and text) appear in renders")
     # --- texte
     taille_texte: bpy.props.FloatProperty(
-        name="Text height", default=0.0, min=0.0, subtype='DISTANCE', unit='LENGTH',
+        name="文字高度", default=0.0, min=0.0, subtype='DISTANCE', unit='LENGTH',
         description="Text height (0 = automatic: about 18 pixels on screen at drawing time)", update=_cotation_restyle_update)
     ecart_texte: bpy.props.FloatProperty(
-        name="Text gap", default=0.3, min=0.0, soft_max=2.0,
+        name="文字间距", default=0.3, min=0.0, soft_max=2.0,
         description="Distance between the text and the dimension line (in text heights)", update=_cotation_restyle_update)
     position_texte: bpy.props.EnumProperty(
-        name="Text position", default='AU_DESSUS',
-        items=(('AU_DESSUS', "Above the line", ""), ('CENTRE', "In the line", "")), update=_cotation_restyle_update)
+        name="文字位置", default='AU_DESSUS',
+        items=(('AU_DESSUS', "线上", ""), ('CENTRE', "线内", "")), update=_cotation_restyle_update)
     # --- lignes et flèches
     prolongement: bpy.props.FloatProperty(
-        name="Extension line overshoot", default=0.5, min=0.0, soft_max=3.0,
+        name="尺寸界线超出量", default=0.5, min=0.0, soft_max=3.0,
         description="Extension lines past the dimension line (in text heights)", update=_cotation_restyle_update)
     decalage: bpy.props.FloatProperty(
-        name="Extension line offset", default=0.25, min=0.0, soft_max=3.0,
+        name="尺寸界线偏移", default=0.25, min=0.0, soft_max=3.0,
         description="Gap between the measured point and the start of the extension line (in text heights)", update=_cotation_restyle_update)
     fleche_style: bpy.props.EnumProperty(
-        name="Arrowheads", default='FLECHE',
-        items=(('FLECHE', "Open arrow", ""), ('TRAIT', "Oblique tick", ""), ('FERME', "Closed arrow", ""),
-               ('POINT', "Dot", ""), ('AUCUN', "None", "")), update=_cotation_restyle_update)
+        name="箭头样式", default='FLECHE',
+        items=(('FLECHE', "开放箭头", ""), ('TRAIT', "斜线标记", ""), ('FERME', "实心箭头", ""),
+               ('POINT', "圆点", ""), ('AUCUN', "无", "")), update=_cotation_restyle_update)
     fleche_taille: bpy.props.FloatProperty(
-        name="Arrowhead size", default=0.8, min=0.0, soft_max=4.0,
+        name="箭头大小", default=0.8, min=0.0, soft_max=4.0,
         description="Size of arrows / ticks (in text heights)", update=_cotation_restyle_update)
     # --- unités et format
     unite_cote: bpy.props.EnumProperty(
         name="Unit", default='CENTIMETERS',
-        items=(('SCENE', "Scene default", "Unit of the scene (Imperial scenes: feet and inches, 10' - 6 1/2\")"),
-               ('MILLIMETERS', "Millimeters", ""), ('CENTIMETERS', "Centimeters", ""), ('METERS', "Meters", ""),
-               ('FEET', "Feet and inches", "Architectural: 10' - 6 1/2\" (fractions of an inch)"),
-               ('INCHES', "Inches", "Inches with fractions: 126 1/2\"")), update=_cotation_restyle_update)
-    decimales: bpy.props.IntProperty(name="Resolution (decimals)", default=2, min=0, max=6, update=_cotation_restyle_update,
+        items=(('SCENE', "场景默认", "Unit of the scene (Imperial scenes: feet and inches, 10' - 6 1/2\")"),
+               ('MILLIMETERS', "毫米", ""), ('CENTIMETERS', "厘米", ""), ('METERS', "米", ""),
+               ('FEET', "英尺和英寸", "Architectural: 10' - 6 1/2\" (fractions of an inch)"),
+               ('INCHES', "英寸", "Inches with fractions: 126 1/2\"")), update=_cotation_restyle_update)
+    decimales: bpy.props.IntProperty(name="精度（小数位）", default=2, min=0, max=6, update=_cotation_restyle_update,
                                      description="Decimals; feet and inches: 0 = 1\", 1 = 1/2\", 2 = 1/4\", 3 = 1/8\", "
                                                  "4 = 1/16\", 5 = 1/32\", 6 = 1/64\"")
-    supprimer_zeros: bpy.props.BoolProperty(name="Remove trailing zeros", default=False, update=_cotation_restyle_update)
-    unite: bpy.props.BoolProperty(name="Show unit", default=False, update=_cotation_restyle_update)
+    supprimer_zeros: bpy.props.BoolProperty(name="去除末尾零", default=False, update=_cotation_restyle_update)
+    unite: bpy.props.BoolProperty(name="显示单位", default=False, update=_cotation_restyle_update)
     prefixe: bpy.props.StringProperty(name="Prefix", default="", update=_cotation_restyle_update)
     suffixe: bpy.props.StringProperty(name="Suffix", default="", update=_cotation_restyle_update)
     dim_styles: bpy.props.CollectionProperty(type=DESSIN_PG_dimstyle)
     # --- blocs
-    block_insert: bpy.props.EnumProperty(name="Block", items=lambda self, context: _block_items(self, context),
+    block_insert: bpy.props.EnumProperty(name="图块", items=lambda self, context: _block_items(self, context),
                                          description="Block placed by Insert")
     block_scale: bpy.props.FloatProperty(name="Scale", default=1.0, min=1e-4, description="Scale of the inserted blocks")
     block_rotation: bpy.props.FloatProperty(name="Rotation", default=0.0, subtype='ANGLE', description="Rotation of the inserted blocks")

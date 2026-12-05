@@ -67,10 +67,10 @@ TITLE_TEMPLATES = {
     ]),
 }
 TITLE_TEMPLATE_ITEMS = (
-    ('CLASSIC', "Classic block", "A block of three rows in the bottom right corner: project, title, scale, date, sheet number"),
-    ('STRIP', "Bottom strip", "A band across the bottom of the sheet: logo, project, title, drawn by, date, scale, sheet number"),
-    ('SIDE', "Side strip", "A band along the right side of the sheet, as on architectural drawings: logo on top, room for notes, fields at the bottom"),
-    ('COMPACT', "Compact", "One small row in the bottom right corner: title, scale, sheet number"),
+    ('CLASSIC', "经典标题栏", "A block of three rows in the bottom right corner: project, title, scale, date, sheet number"),
+    ('STRIP', "底部条带", "A band across the bottom of the sheet: logo, project, title, drawn by, date, scale, sheet number"),
+    ('SIDE', "侧边条", "A band along the right side of the sheet, as on architectural drawings: logo on top, room for notes, fields at the bottom"),
+    ('COMPACT', "紧凑", "One small row in the bottom right corner: title, scale, sheet number"),
 )
 
 
@@ -843,10 +843,9 @@ def _title_changed(scene):
 class DESSIN_OT_title_preset(_LayoutOp, bpy.types.Operator):
     bl_idname = "dessin.title_preset"
     bl_label = "Title Block Template"
-    bl_description = ("Replaces the title block of this layout with a template; its cells can then be edited one by one. "
-                      "A free title block (drawn by hand) is removed")
+    bl_description = ("用模板替换此布局的标题栏，之后可逐格编辑。手绘的自由标题栏会被移除")
 
-    preset: bpy.props.EnumProperty(name="Template", items=TITLE_TEMPLATE_ITEMS, default='CLASSIC')
+    preset: bpy.props.EnumProperty(name="模板", items=TITLE_TEMPLATE_ITEMS, default='CLASSIC')
 
     def execute(self, context):
         sc = context.scene
@@ -862,10 +861,7 @@ class DESSIN_OT_title_preset(_LayoutOp, bpy.types.Operator):
 class DESSIN_OT_title_explode(_LayoutOp, bpy.types.Operator):
     bl_idname = "dessin.title_explode"
     bl_label = "Convert to Free Drawing"
-    bl_description = ("Turns the title block into ordinary objects, as it is drawn in AutoCAD: a rectangle, one line per "
-                      "separation, texts (those with fields like <Scale> stay automatic) and the logo, on the layer "
-                      "'Title block'. Edit them with the usual tools: Stretch, Move, Line, Rectangle, Text, Field... "
-                      "Copy to All Layouts and new layouts take this drawing")
+    bl_description = ("把标题栏变成 AutoCAD 那样的普通对象：一个矩形、每条分隔线、文字（含 <Scale> 等字段的保持自动）和标志，放在「Title block」图层。可用常用工具编辑：拉伸、移动、直线、矩形、文字、字段…“复制到所有布局”和新建布局会采用此图形")
 
     def execute(self, context):
         sc = context.scene
@@ -889,7 +885,7 @@ class DESSIN_OT_title_explode(_LayoutOp, bpy.types.Operator):
 class DESSIN_OT_title_free_select(_LayoutOp, bpy.types.Operator):
     bl_idname = "dessin.title_free_select"
     bl_label = "Select the Title Block"
-    bl_description = "Selects every object of the free title block (to move it, copy it or delete it in one go)"
+    bl_description = "选择自由标题栏的所有对象（可一次移动、复制或删除）"
 
     def execute(self, context):
         objs = title_free_objects(context.scene)
@@ -910,14 +906,13 @@ class DESSIN_OT_title_free_select(_LayoutOp, bpy.types.Operator):
 class DESSIN_OT_title_cell_add(_LayoutOp, bpy.types.Operator):
     bl_idname = "dessin.title_cell_add"
     bl_label = "Add Cell"
-    bl_description = ("Adds a cell to the title block. Column: the selected cell is split in two, the new one on its right. "
-                      "Row: a new row under the row of the selected cell (Row Above: over it)")
+    bl_description = ("在标题栏中添加单元格。列：所选单元格一分为二，新单元格在右侧。行：在所选单元格所在行下方新增一行（上方：在其上方）")
 
-    where: bpy.props.EnumProperty(name="Where", default='AFTER', options={'SKIP_SAVE'},
-                                  items=(('AFTER', "After", "A cell of width 1 after the selected one, in the same row"),
-                                         ('COLUMN', "Column", "Splits the selected cell in two: the new cell is on its right"),
-                                         ('ROW', "Row", "A new row of one cell under the row of the selected cell"),
-                                         ('ROW_ABOVE', "Row Above", "A new row of one cell over the row of the selected cell")))
+    where: bpy.props.EnumProperty(name="位置", default='AFTER', options={'SKIP_SAVE'},
+                                  items=(('AFTER', "之后", "A cell of width 1 after the selected one, in the same row"),
+                                         ('COLUMN', "列", "Splits the selected cell in two: the new cell is on its right"),
+                                         ('ROW', "行", "A new row of one cell under the row of the selected cell"),
+                                         ('ROW_ABOVE', "上一行", "A new row of one cell over the row of the selected cell")))
 
     def execute(self, context):
         sc = context.scene
@@ -930,7 +925,7 @@ class DESSIN_OT_title_cell_add(_LayoutOp, bpy.types.Operator):
 class DESSIN_OT_title_cell_remove(_LayoutOp, bpy.types.Operator):
     bl_idname = "dessin.title_cell_remove"
     bl_label = "Remove Cell"
-    bl_description = "Removes the selected cell of the title block (its row goes with it when it was alone in it)"
+    bl_description = "删除标题栏所选单元格（若该行只有它，则整行一并删除）"
 
     def execute(self, context):
         sc = context.scene
@@ -971,10 +966,7 @@ def title_editing():
 class DESSIN_OT_title_edit(bpy.types.Operator):
     bl_idname = "dessin.title_edit"
     bl_label = "Edit Title Block"
-    bl_description = ("Layout: edits the title block directly on the sheet, like a table. Drag its free edge to stretch it, "
-                      "drag a line between two cells or two rows to resize them, drag the block to another corner of the "
-                      "frame. Click a cell to select it (double-click: its text); C adds a column, R a row, X deletes the "
-                      "cell. Enter, Esc or a click elsewhere: done. A double-click on the title block starts it too")
+    bl_description = ("布局：像表格一样直接在图纸上编辑标题栏。拖动自由边可拉伸，拖动单元格或行之间的线可调整大小，拖动标题栏到图框另一角。点击单元格选择（双击：编辑文字）；C 添加列，R 添加行，X 删除单元格。回车、Esc 或点击别处完成。双击标题栏也可进入")
     bl_options = {'REGISTER', 'UNDO'}
 
     pick: bpy.props.BoolProperty(default=False, options={'SKIP_SAVE', 'HIDDEN'})     # lancé par un double-clic sur le cartouche
@@ -1167,17 +1159,17 @@ class DESSIN_OT_title_edit(bpy.types.Operator):
 class DESSIN_OT_title_cell_edit(_LayoutOp, bpy.types.Operator):
     bl_idname = "dessin.title_cell_edit"
     bl_label = "Title Block Cell"
-    bl_description = "Caption, text and text height of the selected cell of the title block (double-click on a cell while editing the title block)"
+    bl_description = "标题栏所选单元格的标题、文字和文字高度（编辑标题栏时双击单元格）"
 
     index: bpy.props.IntProperty(default=-1, options={'SKIP_SAVE', 'HIDDEN'})
     kind: bpy.props.EnumProperty(name="Content", default='TEXT',
-                                 items=(('TEXT', "Text", "A caption and a text"), ('LOGO', "Logo", "The logo image, fitted in the cell")))
-    label: bpy.props.StringProperty(name="Caption", default="", description="Small caption written in the top left corner of the cell")
+                                 items=(('TEXT', "文本", "A caption and a text"), ('LOGO', "标志", "The logo image, fitted in the cell")))
+    label: bpy.props.StringProperty(name="标题文字", default="", description="Small caption written in the top left corner of the cell")
     text: bpy.props.StringProperty(name="Text", default="",
                                    description="Text of the cell. Fields are replaced automatically: <Project> <Title> <DrawnBy> <Date> "
                                                "<Sheet> <Sheets> <Rev> <Scale> <Format> <Layout> <File> <Today>")
-    size: bpy.props.FloatProperty(name="Text height", default=3.5, min=1.0, max=40.0, precision=1)
-    align: bpy.props.EnumProperty(name="Align", default='LEFT', items=(('LEFT', "Left", ""), ('CENTER', "Center", ""), ('RIGHT', "Right", "")))
+    size: bpy.props.FloatProperty(name="文字高度", default=3.5, min=1.0, max=40.0, precision=1)
+    align: bpy.props.EnumProperty(name="Align", default='LEFT', items=(('LEFT', "左", ""), ('CENTER', "居中", ""), ('RIGHT', "右", "")))
 
     def cell(self, context):
         L = context.scene.dessin_layout
@@ -1203,7 +1195,7 @@ class DESSIN_OT_title_cell_edit(_LayoutOp, bpy.types.Operator):
             col.prop(self, "text")
             col.prop(self, "size")
             col.prop(self, "align")
-            self.layout.label(text="Automatic fields: <Project> <Title> <DrawnBy> <Date> <Sheet> <Sheets>")
+            self.layout.label(text="自动字段：<Project> <Title> <DrawnBy> <Date> <Sheet> <Sheets>")
             self.layout.label(text="<Rev> <Scale> <Format> <Layout> <File> <Today>")
 
     def execute(self, context):
@@ -1221,7 +1213,7 @@ class DESSIN_OT_title_cell_edit(_LayoutOp, bpy.types.Operator):
 class DESSIN_OT_title_cell_move(_LayoutOp, bpy.types.Operator):
     bl_idname = "dessin.title_cell_move"
     bl_label = "Move Cell"
-    bl_description = "Moves the selected cell before or after its neighbor (cells are read from left to right, row after row)"
+    bl_description = "将所选单元格移到相邻单元格之前或之后（单元格从左到右、逐行读取）"
 
     up: bpy.props.BoolProperty(default=True)
 
@@ -1244,7 +1236,7 @@ class DESSIN_OT_title_cell_move(_LayoutOp, bpy.types.Operator):
 class DESSIN_OT_title_cell_field(_LayoutOp, bpy.types.Operator):
     bl_idname = "dessin.title_cell_field"
     bl_label = "Insert Field"
-    bl_description = "Adds an automatic field to the text of the selected cell: it is filled in and kept up to date by itself"
+    bl_description = "在所选单元格文字中插入自动字段：自动填充并保持更新"
 
     field: bpy.props.StringProperty(default="Scale")
 
@@ -1272,8 +1264,7 @@ class DESSIN_MT_title_fields(bpy.types.Menu):
 class DESSIN_OT_title_copy_all(_LayoutOp, bpy.types.Operator):
     bl_idname = "dessin.title_copy_all"
     bl_label = "Copy to All Layouts"
-    bl_description = ("Gives every layout of the file the title block of this one: template, cells, logo, project and author, "
-                      "or the free title block drawn by hand. Each sheet keeps its own title, number and revision")
+    bl_description = ("把本文件的标题栏应用到所有布局：模板、单元格、标志、项目和作者，或手绘的自由标题栏。每张图纸保留自己的标题、编号和版本")
 
     def execute(self, context):
         src = context.scene
@@ -1298,7 +1289,7 @@ class DESSIN_UL_title_cells(bpy.types.UIList):
         row = layout.row(align=True)
         row.label(text="", icon='TRIA_RIGHT' if (item.new_row or index == 0) else 'BLANK1')
         if item.kind == 'LOGO':
-            row.label(text="Logo", icon='IMAGE_DATA')
+            row.label(text="标志", icon='IMAGE_DATA')
         else:
             row.prop(item, "label", text="", emboss=False)
             row.prop(item, "text", text="", emboss=False)
@@ -1337,12 +1328,11 @@ def sheet_place(context, o, collection='annot'):
 class DESSIN_OT_sheet_image(_LayoutOp, bpy.types.Operator):
     bl_idname = "dessin.sheet_image"
     bl_label = "Insert Image"
-    bl_description = ("Layout: places an image on the sheet (a logo, a photo, a render). Move and resize it like any object; "
-                      "it is exported in the PDF and the SVG")
+    bl_description = ("布局：在图纸上放置图像（标志、照片、渲染图）。像普通对象一样移动和缩放；会导出到 PDF 和 SVG")
 
     filepath: bpy.props.StringProperty(subtype='FILE_PATH', options={'SKIP_SAVE'})
     filter_glob: bpy.props.StringProperty(default=IMAGE_GLOB, options={'HIDDEN'})
-    width: bpy.props.FloatProperty(name="Width (mm)", default=60.0, min=1.0, soft_max=1000.0,
+    width: bpy.props.FloatProperty(name="宽度（mm）", default=60.0, min=1.0, soft_max=1000.0,
                                    description="Width of the image on the sheet, in millimeters")
     x: bpy.props.FloatProperty(options={'HIDDEN', 'SKIP_SAVE'}, default=-1.0)
     y: bpy.props.FloatProperty(options={'HIDDEN', 'SKIP_SAVE'}, default=-1.0)
@@ -1375,8 +1365,7 @@ SHEET_FIELD_ITEMS = tuple((k, f"<{k}>", tip) for k, tip in SHEET_FIELDS) + (
 class DESSIN_OT_sheet_field(_LayoutOp, bpy.types.Operator):
     bl_idname = "dessin.sheet_field"
     bl_label = "Insert Field"
-    bl_description = ("Layout: places a text that fills itself in and stays up to date (scale, sheet number, date, project...), "
-                      "to build your own title block. Any text you type with <Scale>, <Sheet>... in it does the same")
+    bl_description = ("布局：放置自动填充并保持更新的文字（比例、图号、日期、项目…），用于自制标题栏。输入含 <Scale>、<Sheet>… 的文字也有同样效果")
 
     field: bpy.props.EnumProperty(name="Field", items=SHEET_FIELD_ITEMS, default='Scale')
 
@@ -1413,9 +1402,9 @@ def north_arrow_paths(r):
 class DESSIN_OT_sheet_north(_LayoutOp, bpy.types.Operator):
     bl_idname = "dessin.sheet_north"
     bl_label = "North Arrow"
-    bl_description = "Layout: places a north arrow on the sheet. Turn it with the Gizmo so that it points to the north of your plan"
+    bl_description = "布局：在图纸上放置指北针。用 Gizmo 旋转，使其指向平面图的北方"
 
-    size: bpy.props.FloatProperty(name="Diameter (mm)", default=14.0, min=4.0, soft_max=60.0)
+    size: bpy.props.FloatProperty(name="直径（mm）", default=14.0, min=4.0, soft_max=60.0)
 
     def execute(self, context):
         cu = _new_curve("North arrow", north_arrow_paths(self.size / 2.0))
@@ -1480,9 +1469,7 @@ def callout_create(scene, parent, mx, my, w, h, px, py):
 class DESSIN_OT_detail_callout(DessinBase):
     bl_idname = "dessin.detail_callout"
     bl_label = "Detail View"
-    bl_description = ("Layout: an enlarged view of a part of a viewport, like VIEWDETAIL in AutoCAD. Draw a rectangle around the "
-                      "part (two corners, inside a viewport), then click where the detail view goes. The part is marked with a "
-                      "letter on the original viewport, and the mark follows the detail view")
+    bl_description = ("布局：视口局部的放大视图，类似 AutoCAD 的 VIEWDETAIL。在视口内围绕该区域画矩形（两个角），再点详图视图的位置。原视口上会用字母标记该区域，标记会随详图视图移动")
 
     TITLE = "Detail View"
     PROP = ()
@@ -1606,7 +1593,7 @@ class DESSIN_PT_layout_title(bpy.types.Panel):
             box = lay.box()
             col = box.column(align=True)
             col.label(text=f"Free title block: {len(free)} objects", icon='GREASEPENCIL')
-            col.label(text="Layer 'Title block': edit it with the usual tools")
+            col.label(text="图层 「Title block」：使用常规工具进行编辑")
             col = box.column(align=True)
             col.operator(DESSIN_OT_title_free_select.bl_idname, icon='RESTRICT_SELECT_OFF')
             col.operator(DESSIN_OT_title_copy_all.bl_idname, icon='DUPLICATE')
@@ -1614,7 +1601,7 @@ class DESSIN_PT_layout_title(bpy.types.Panel):
             col = lay.column(align=True)
             col.use_property_split = True
             col.use_property_decorate = False
-            col.label(text="Values of the fields")
+            col.label(text="字段值")
             for key in ("t_project", "t_title", "t_author", "t_date", "t_number", "t_revision", "t_scale"):
                 col.prop(L, key)
             return
@@ -1642,9 +1629,9 @@ class DESSIN_PT_layout_title(bpy.types.Panel):
         col.prop(L, "t_revision")
         col.prop(L, "t_scale")
         col.prop(L, "t_logo")
-        body.label(text="Cells (left to right, row after row)")
+        body.label(text="单元格（从左到右，逐行）")
         if not len(L.title_cells):
-            body.operator(DESSIN_OT_title_preset.bl_idname, text="Edit the Cells", icon='GREASEPENCIL').preset = 'CLASSIC'
+            body.operator(DESSIN_OT_title_preset.bl_idname, text="编辑单元格", icon='GREASEPENCIL').preset = 'CLASSIC'
         else:
             row = body.row()
             row.template_list(DESSIN_UL_title_cells.bl_idname, "", L, "title_cells", L, "title_cell_index", rows=5)
@@ -1654,8 +1641,8 @@ class DESSIN_PT_layout_title(bpy.types.Panel):
             col.operator(DESSIN_OT_title_cell_move.bl_idname, text="", icon='TRIA_UP').up = True
             col.operator(DESSIN_OT_title_cell_move.bl_idname, text="", icon='TRIA_DOWN').up = False
             row = body.row(align=True)
-            row.operator(DESSIN_OT_title_cell_add.bl_idname, text="Column", icon='ADD').where = 'COLUMN'
-            row.operator(DESSIN_OT_title_cell_add.bl_idname, text="Row", icon='ADD').where = 'ROW'
+            row.operator(DESSIN_OT_title_cell_add.bl_idname, text="列", icon='ADD').where = 'COLUMN'
+            row.operator(DESSIN_OT_title_cell_add.bl_idname, text="行", icon='ADD').where = 'ROW'
             if 0 <= L.title_cell_index < len(L.title_cells):
                 c = L.title_cells[L.title_cell_index]
                 box = body.box()
@@ -1707,19 +1694,19 @@ class DESSIN_PT_layout_annotate(bpy.types.Panel):
         sc = context.scene
         if not is_layout(sc):
             return
-        lay.label(text="Drawn on the sheet, in millimeters:")
+        lay.label(text="绘制在图纸上，单位为毫米：")
         grid = lay.grid_flow(row_major=True, columns=2, even_columns=True, even_rows=True, align=True)
         for text, op in SHEET_ANNOTATE_OPS:
             grid.operator(op, text=text)
         col = lay.column(align=True)
-        col.operator(DESSIN_OT_sheet_image.bl_idname, text="Image...", icon='IMAGE_DATA')
+        col.operator(DESSIN_OT_sheet_image.bl_idname, text="图像…", icon='IMAGE_DATA')
         col.operator_menu_enum(DESSIN_OT_sheet_field.bl_idname, "field", text="Field (automatic text)", icon='SORTALPHA')
         col.operator(DESSIN_OT_sheet_north.bl_idname, icon='ORIENTATION_GIMBAL')
         try:
             col = lay.column(align=True)
             col.use_property_split = True
             col.use_property_decorate = False
-            col.prop(sc.dessin, "taille_texte", text="Text height (mm)")
+            col.prop(sc.dessin, "taille_texte", text="文字高度（mm）")
         except (AttributeError, TypeError):
             pass
 

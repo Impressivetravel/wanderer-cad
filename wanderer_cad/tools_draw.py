@@ -22,7 +22,7 @@ from .base import DessinBase
 class DESSIN_OT_rectangle(DessinBase):
     bl_idname = "dessin.rectangle"
     bl_label = "Rectangle"
-    bl_description = "Draws a rectangle with the mouse, with snapping (C: from center)"
+    bl_description = "用鼠标绘制矩形，带捕捉（C：从中心）"
 
     TITLE = "Rectangle"
     CORNER_STAGES = (1,)
@@ -57,7 +57,7 @@ class DESSIN_OT_rectangle(DessinBase):
 class _PlanBody(DessinBase):
     bl_idname = "dessin.plan"
     bl_label = "Plane"
-    bl_description = ("Draws a plane (one face): first corner then opposite corner, with snapping (C: from center, or type width / Tab / height)")
+    bl_description = ("绘制平面（单面）：第一角后对角，带捕捉（C：从中心，或输入宽 / Tab / 高）")
 
     TITLE = "Plane"
     CORNER_STAGES = (1,)
@@ -382,9 +382,7 @@ def build_bezier_polyline(context, name, data, closed):
 class DESSIN_OT_polyligne(PolylineBase):
     bl_idname = "dessin.polyligne"
     bl_label = "Polyline"
-    bl_description = ("Draws a polyline point by point with snapping. A: arc segments tangent to the previous one, L: back "
-                      "to lines (like the Arc option of PLINE). Click the first point (or press C) to close the shape. "
-                      "Enter: finish, Backspace: undo the last segment")
+    bl_description = ("逐点绘制多段线，带捕捉。A：与上一段相切的圆弧段，L：回到直线（类似 PLINE 的圆弧选项）。点第一点（或按 C）闭合图形。回车：结束，退格：撤销上一段")
 
     TITLE = "Polyline"
     CAN_CLOSE = True
@@ -596,8 +594,7 @@ def bspline_samples(pts, degree, closed, per_span=16):
 class CurveCpLogic(PolylineBase):
     bl_idname = "dessin.curve_cp"
     bl_label = "Control Point Curve"
-    bl_description = ("Draws a curve from its control points (the curve follows them without crossing them), with snapping. "
-                      "D: degree 3 / 2 / 5, click the first point (or press C) to close, Enter: finish, Backspace: undo last point")
+    bl_description = ("由控制点绘制曲线（曲线跟随但不穿过控制点），带捕捉。D：阶数 3 / 2 / 5，点第一点（或按 C）闭合，回车：结束，退格：撤销上一点")
 
     TITLE = "Control Point Curve"
     CAN_CLOSE = True
@@ -668,8 +665,7 @@ class DESSIN_OT_curve_cp(CurveCpLogic):
     """Classe enregistrée (les sous-classes héritent de CurveCpLogic, non enregistrée : Blender perd le poll d'un parent enregistré)."""
     bl_idname = "dessin.curve_cp"
     bl_label = "Control Point Curve"
-    bl_description = ("Draws a curve from its control points (the curve follows them without crossing them), with snapping. "
-                      "D: degree 3 / 2 / 5, click the first point to close, Enter: finish, Backspace: undo last point")
+    bl_description = ("由控制点绘制曲线（曲线跟随但不穿过控制点），带捕捉。D：阶数 3 / 2 / 5，点第一点闭合，回车：结束，退格：撤销上一点")
 
 
 def catmull_samples(pts, closed, per=14):
@@ -726,8 +722,7 @@ def bezier_auto_curve(name, pts, closed):
 class DESSIN_OT_curve_interp(CurveCpLogic):
     bl_idname = "dessin.curve_interp"
     bl_label = "Interpolate Curve"
-    bl_description = ("Draws a smooth curve that passes through every point you click, with snapping. "
-                      "Click the first point to close, Enter: finish, Backspace: undo last point")
+    bl_description = ("绘制经过每个点击点的光滑曲线，带捕捉。点第一点闭合，回车：结束，退格：撤销上一点")
 
     TITLE = "Interpolate Curve"
     HAS_MODE = False
@@ -796,8 +791,7 @@ def simplify_polyline(pts, tol):
 class DESSIN_OT_srf_corners(PolylineBase):
     bl_idname = "dessin.srf_corners"
     bl_label = "Surface from Corner Points"
-    bl_description = ("Creates a surface from 3 or 4 corner points, with snapping: click the corners, the 4th click finishes "
-                      "(Enter after the 3rd corner: triangle). Backspace: undo last point")
+    bl_description = ("由 3 或 4 个角点生成曲面，带捕捉：点角点，第 4 次点击完成（第 3 点后回车：三角形）。退格：撤销上一点")
 
     TITLE = "Surface from Corner Points"
     NUMFIELDS = 0
@@ -842,8 +836,7 @@ class DESSIN_OT_srf_corners(PolylineBase):
 class DESSIN_OT_sketch(PolylineBase):
     bl_idname = "dessin.sketch"
     bl_label = "Sketch"
-    bl_description = ("Freehand drawing: press, drag the mouse and release, the stroke becomes a smooth curve. "
-                      "Drag back onto the start to close it. Esc / Enter: finish")
+    bl_description = ("手绘：按下、拖动鼠标、松开，笔画变成光滑曲线。拖回起点可闭合。Esc / 回车：结束")
 
     TITLE = "Sketch"
     NUMFIELDS = 0
@@ -1004,8 +997,7 @@ def bezier_path_samples(anchors, hin, hout, closed, per=16):
 class DESSIN_OT_pen(PolylineBase):
     bl_idname = "dessin.pen"
     bl_label = "Pen"
-    bl_description = ("Draws a Bezier curve with anchor points and handles, like a pen tool: click = corner point, click and drag = smooth point "
-                      "(Alt while dragging: break the handle). Click the first point to close, Enter: finish, Backspace: undo last point")
+    bl_description = ("绘制带锚点和控制柄的贝塞尔曲线，类似钢笔工具：点击=角点，点击拖动=光滑点（拖动时 Alt：断开控制柄）。点第一点闭合，回车：结束，退格：撤销上一点")
 
     TITLE = "Pen"
     NUMFIELDS = 0
@@ -1127,7 +1119,7 @@ class DESSIN_OT_pen(PolylineBase):
 class DESSIN_OT_point(DessinBase):
     bl_idname = "dessin.point"
     bl_label = "Point"
-    bl_description = "Places points (empties): click where each point goes, with snapping. Enter / Esc: finish"
+    bl_description = "放置点（空物体）：点击每个点的位置，带捕捉。回车 / Esc：结束"
 
     TITLE = "Point"
     NEEDED = 1
@@ -1173,7 +1165,7 @@ class DESSIN_OT_point(DessinBase):
 class DESSIN_OT_cercle(DessinBase):
     bl_idname = "dessin.cercle"
     bl_label = "Circle"
-    bl_description = "Draws a circle with the mouse: center then radius, with snapping"
+    bl_description = "用鼠标绘制圆：中心后半径，带捕捉"
 
     TITLE = "Circle"
     NEEDED = 2
@@ -1210,7 +1202,7 @@ class DESSIN_OT_cercle(DessinBase):
 class DESSIN_OT_cercle_diametre(DessinBase):
     bl_idname = "dessin.cercle_diametre"
     bl_label = "Circle: Diameter"
-    bl_description = "Draws a circle with the mouse: two ends of the diameter, with snapping"
+    bl_description = "用鼠标绘制圆：直径两端，带捕捉"
 
     TITLE = "Circle: Diameter"
     NEEDED = 2
@@ -1334,7 +1326,7 @@ class DessinEllipse(StagedTypeMixin, DessinBase):
 class DESSIN_OT_ellipse_centre(DessinEllipse):
     bl_idname = "dessin.ellipse_centre"
     bl_label = "Ellipse: From Center"
-    bl_description = "Ellipse: center, end of the first axis, then end of the second axis"
+    bl_description = "椭圆：中心、第一轴端点，再第二轴端点"
 
     TITLE = "Ellipse: From Center"
 
@@ -1359,7 +1351,7 @@ class DESSIN_OT_ellipse_centre(DessinEllipse):
 class DESSIN_OT_ellipse_diametre(DessinEllipse):
     bl_idname = "dessin.ellipse_diametre"
     bl_label = "Ellipse: Diameter"
-    bl_description = "Ellipse: two ends of the first axis, then end of the second axis"
+    bl_description = "椭圆：第一轴两端，再第二轴端点"
 
     TITLE = "Ellipse: Diameter"
     SIDE_MULT = 0.5
@@ -1386,7 +1378,7 @@ class DESSIN_OT_ellipse_diametre(DessinEllipse):
 class DESSIN_OT_ellipse_foyers(DessinEllipse):
     bl_idname = "dessin.ellipse_foyers"
     bl_label = "Ellipse: From Foci"
-    bl_description = "Ellipse: first focus, second focus, then a point on the ellipse"
+    bl_description = "椭圆：第一焦点、第二焦点，再椭圆上一点"
 
     TITLE = "Ellipse: From Foci"
 
@@ -1421,7 +1413,7 @@ class DESSIN_OT_ellipse_foyers(DessinEllipse):
 class DESSIN_OT_ellipse_coin(DessinEllipse):
     bl_idname = "dessin.ellipse_coin"
     bl_label = "Ellipse: By Corners"
-    bl_description = ("Ellipse inscribed in a rectangle: two opposite corners (or type width, Tab, height, Enter)")
+    bl_description = ("矩形内接椭圆：两个对角点（或输入宽，Tab，高，回车）")
 
     TITLE = "Ellipse: By Corners"
     PROP = (1,)
@@ -1447,7 +1439,7 @@ class DESSIN_OT_ellipse_coin(DessinEllipse):
 class DESSIN_OT_arc_cse(StagedTypeMixin, DessinBase):
     bl_idname = "dessin.arc_cse"
     bl_label = "Arc: Center, Start, End"
-    bl_description = "Draws an arc: center, start point, end point (F: flip direction)"
+    bl_description = "绘制圆弧：中心、起点、终点（F：翻转方向）"
 
     TITLE = "Arc"
     NEEDED = 3
@@ -1507,7 +1499,7 @@ class DESSIN_OT_arc_cse(StagedTypeMixin, DessinBase):
 class DESSIN_OT_arc_3pts(StagedTypeMixin, DessinBase):
     bl_idname = "dessin.arc_3pts"
     bl_label = "Arc: 3 Points"
-    bl_description = "Draws an arc: start point, end point, point on the arc"
+    bl_description = "绘制圆弧：起点、终点、圆弧上一点"
 
     TITLE = "Arc 3 points"
     NEEDED = 3
@@ -1655,7 +1647,7 @@ class DessinPolygon(DessinBase):
 class DESSIN_OT_poly_center(DessinPolygon):
     bl_idname = "dessin.poly_center"
     bl_label = "Polygon: Center, Radius"
-    bl_description = "Regular polygon inscribed in a circle: center then a vertex (↑ / ↓: number of sides, or type the radius)"
+    bl_description = "圆内接正多边形：中心后顶点（↑ / ↓：边数，或输入半径）"
     TITLE = "Polygon (inscribed)"
 
     def prompt(self):
@@ -1685,7 +1677,7 @@ class DESSIN_OT_poly_center(DessinPolygon):
 class DESSIN_OT_poly_circ(DessinPolygon):
     bl_idname = "dessin.poly_circ"
     bl_label = "Polygon: Circumscribed"
-    bl_description = "Regular polygon circumscribed about a circle: center then the middle of an edge (↑ / ↓: number of sides, or type the radius)"
+    bl_description = "圆外切正多边形：中心后边中点（↑ / ↓：边数，或输入半径）"
     TITLE = "Polygon (circumscribed)"
 
     def prompt(self):
@@ -1719,7 +1711,7 @@ class DESSIN_OT_poly_circ(DessinPolygon):
 class DESSIN_OT_poly_area(DessinPolygon):
     bl_idname = "dessin.poly_area"
     bl_label = "Polygon: Area"
-    bl_description = "Regular polygon with a given area: center then a vertex, or type the area (↑ / ↓: number of sides)"
+    bl_description = "按面积绘制正多边形：中心后顶点，或输入面积（↑ / ↓：边数）"
     TITLE = "Polygon (area)"
 
     def prompt(self):
@@ -1752,7 +1744,7 @@ class DESSIN_OT_poly_area(DessinPolygon):
 class DESSIN_OT_poly_edge(DessinPolygon):
     bl_idname = "dessin.poly_edge"
     bl_label = "Polygon: Edge"
-    bl_description = "Regular polygon from one edge: two points (F: other side, ↑ / ↓: number of sides, or type the edge length)"
+    bl_description = "由一条边绘制正多边形：两个点（F：另一侧，↑ / ↓：边数，或输入边长）"
     TITLE = "Polygon (edge)"
     HAS_FLIP = True
 
@@ -1798,7 +1790,7 @@ class DESSIN_OT_poly_edge(DessinPolygon):
 class DESSIN_OT_poly_star(DessinPolygon):
     bl_idname = "dessin.poly_star"
     bl_label = "Polygon: Star"
-    bl_description = "Star: center, outer radius then inner radius (↑ / ↓: number of points, or type outer / Tab / inner)"
+    bl_description = "星形：中心、外半径、内半径（↑ / ↓：角数，或输入外径 / Tab / 内径）"
     TITLE = "Star"
     STATE_KEY = "star"
     NEEDED = 3

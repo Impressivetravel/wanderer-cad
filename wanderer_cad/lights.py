@@ -44,7 +44,7 @@ class LightBase(DessinBase):
 class DESSIN_OT_light_point(LightBase):
     bl_idname = "dessin.light_point"
     bl_label = "Point Light"
-    bl_description = "Places a point light: click its position, then drag / click to set its radius (or type the radius)"
+    bl_description = "放置点光源：点其位置，然后拖动 / 点击设置半径（或输入半径）"
 
     TITLE = "Point Light"
     NEEDED = 2
@@ -78,8 +78,7 @@ class DESSIN_OT_light_point(LightBase):
 class DESSIN_OT_light_spot(LightBase):
     bl_idname = "dessin.light_spot"
     bl_label = "Spot Light"
-    bl_description = ("Places a spot light: its position, the point it aims at, then the radius of the cone at that point "
-                      "(drag, or type the radius)")
+    bl_description = ("放置聚光灯：位置、瞄准点，然后该点处光锥半径（拖动或输入半径）")
 
     TITLE = "Spot Light"
     NEEDED = 3
@@ -132,7 +131,7 @@ class DESSIN_OT_light_spot(LightBase):
 class DESSIN_OT_light_sun(LightBase):
     bl_idname = "dessin.light_sun"
     bl_label = "Sun Light"
-    bl_description = "Places a sun light: click its position, then the point it aims at (the direction of the light)"
+    bl_description = "放置太阳光：点其位置，然后点瞄准点（光照方向）"
 
     TITLE = "Sun Light"
     NEEDED = 2
@@ -165,8 +164,7 @@ class DESSIN_OT_light_sun(LightBase):
 class DESSIN_OT_light_area(LightBase):
     bl_idname = "dessin.light_area"
     bl_label = "Area Light"
-    bl_description = ("Places a rectangular area light like a rectangle: two opposite corners (or type width, Tab, height); "
-                      "it lights away from the construction plane (F: flip, C: from center)")
+    bl_description = ("放置矩形区域光：两个对角点（或输入宽，Tab，高）；它朝背离构造平面的方向照射（F：翻转，C：从中心）")
 
     TITLE = "Area Light"
     CORNER_STAGES = (1,)
@@ -233,8 +231,7 @@ def camera_frustum(p0, p1, lens, aim=None):
 class DESSIN_OT_camera(LightBase):
     bl_idname = "dessin.camera_add"
     bl_label = "Camera"
-    bl_description = ("Places a camera (50 mm, like Blender's own): a first click for its position, a second click to aim it "
-                      "in steps of 90° (Shift: free aim)")
+    bl_description = ("放置相机（50 mm，与 Blender 自带一致）：第一次点击定位，第二次点击按 90° 步进瞄准（Shift：自由瞄准）")
 
     TITLE = "Camera"
     NEEDED = 2
@@ -288,8 +285,7 @@ class DESSIN_OT_camera(LightBase):
 class DESSIN_OT_camera_target(LightBase):
     bl_idname = "dessin.camera_target"
     bl_label = "Camera with Target"
-    bl_description = ("Places a camera (50 mm) with a first click and an Empty with a second click: the camera follows the Empty "
-                      "(Track To), so moving the Empty re-aims the camera")
+    bl_description = ("放置相机（50 mm）：第一次点击放置相机，第二次点击放置空物体；相机跟随空物体（Track To），移动空物体即可重新瞄准")
 
     TITLE = "Camera with Target"
     NEEDED = 2

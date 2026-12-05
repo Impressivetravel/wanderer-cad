@@ -22,8 +22,7 @@ from .curve_tools import (
 class DESSIN_OT_block(DessinBase):
     bl_idname = "dessin.block"
     bl_label = "Block"
-    bl_description = ("Like Block: select objects, then click the base point. The objects become one block definition "
-                      "and are replaced by an instance; every copy of the block updates when the block is edited")
+    bl_description = ("类似 Block：选择对象后指定基点。对象会成为图块定义，并由图块实例替换；编辑图块时所有副本一起更新")
 
     TITLE = "Block"
     NEEDED = 1
@@ -94,8 +93,7 @@ def make_block(context, objs, base, name=None):
 class DESSIN_OT_block_insert(DessinBase):
     bl_idname = "dessin.block_insert"
     bl_label = "Insert Block"
-    bl_description = ("Like Insert: click the insertion points of the block chosen in the tool settings "
-                      "(D: next block). Stays active to place several copies")
+    bl_description = ("类似 Insert：点击工具设置中所选图块的插入点（D：下一个图块）。保持激活可放置多个副本")
 
     TITLE = "Insert Block"
     NEEDED = 1
@@ -181,7 +179,7 @@ def explode_block(context, inst):
 class DESSIN_OT_block_explode(bpy.types.Operator):
     bl_idname = "dessin.block_explode"
     bl_label = "Explode Block"
-    bl_description = "Like ExplodeBlock: turns the selected block instances back into ordinary objects"
+    bl_description = "类似 ExplodeBlock：将所选图块实例还原为普通对象"
     bl_options = {'REGISTER', 'UNDO'}
 
     @classmethod
@@ -204,9 +202,7 @@ class DESSIN_OT_block_explode(bpy.types.Operator):
 class DESSIN_OT_block_edit(bpy.types.Operator):
     bl_idname = "dessin.block_edit"
     bl_label = "Block Edit"
-    bl_description = ("Like BlockEdit: edits the selected block in place. Its objects become editable where the instance is "
-                      "(the other copies follow the changes); new objects drawn meanwhile are added to the block. "
-                      "Close Block Edit to finish")
+    bl_description = ("类似 BlockEdit：在原位置编辑所选图块。其对象在实例处变为可编辑（其他副本跟随更改）；期间绘制的新对象会加入图块中。关闭图块编辑即可完成")
     bl_options = {'REGISTER', 'UNDO'}
 
     @classmethod
@@ -255,7 +251,7 @@ class DESSIN_OT_block_edit(bpy.types.Operator):
 class DESSIN_OT_block_edit_close(bpy.types.Operator):
     bl_idname = "dessin.block_edit_close"
     bl_label = "Close Block Edit"
-    bl_description = "Ends Block Edit: the changes are saved into the block definition and every copy is updated"
+    bl_description = "结束图块编辑：更改会保存到图块定义，所有副本随之更新"
     bl_options = {'REGISTER', 'UNDO'}
 
     def execute(self, context):
@@ -318,7 +314,7 @@ class DESSIN_OT_block_edit_close(bpy.types.Operator):
 class DESSIN_OT_block_delete(bpy.types.Operator):
     bl_idname = "dessin.block_delete"
     bl_label = "Delete Block"
-    bl_description = "Deletes a block definition and all its copies"
+    bl_description = "删除图块定义及其所有副本"
     bl_options = {'REGISTER', 'UNDO'}
 
     name: bpy.props.StringProperty()
@@ -339,7 +335,7 @@ class DESSIN_OT_block_delete(bpy.types.Operator):
 class DESSIN_OT_block_select(bpy.types.Operator):
     bl_idname = "dessin.block_select"
     bl_label = "Select Block Copies"
-    bl_description = "Selects every copy of this block"
+    bl_description = "选择此图块的所有副本"
     bl_options = {'REGISTER', 'UNDO'}
 
     name: bpy.props.StringProperty()
@@ -369,16 +365,16 @@ class DESSIN_PT_blocks(bpy.types.Panel):
             box.alert = True
             box.label(text=f"Editing block {be_state['def']}", icon='EDITMODE_HLT')
             box.operator(DESSIN_OT_block_edit_close.bl_idname, icon='CHECKMARK')
-        lay.operator(DESSIN_OT_block.bl_idname, text="Block")     # (Edit / Explode du bloc sélectionné : onglet Properties)
+        lay.operator(DESSIN_OT_block.bl_idname, text="图块")     # (Edit / Explode du bloc sélectionné : onglet Properties)
         ds = block_defs()
         if not ds:
-            lay.label(text="No block yet")
+            lay.label(text="尚无图块")
             return
         col = lay.column(align=True)
         col.prop(st, "block_insert", text="")
         col.prop(st, "block_scale")
         col.prop(st, "block_rotation")
-        lay.operator(DESSIN_OT_block_insert.bl_idname, text="Insert", icon='ADD')
+        lay.operator(DESSIN_OT_block_insert.bl_idname, text="插入", icon='ADD')
         box = lay.box()
         for d in ds:
             r = box.row(align=True)

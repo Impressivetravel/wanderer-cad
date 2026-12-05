@@ -20,10 +20,10 @@ IDLE_FALLBACK = "builtin.select_box"
 # Réglages des préférences de l'add-on (valeurs utilisées aussi quand les préférences sont inaccessibles)
 # Snappy Dragging du Gizmo : quel point de la sélection vient se poser sur l'accrochage (inspiré du Snap Base de Blender)
 GB_SNAP_FROM_ITEMS = (
-    ('CLOSEST', "Closest Point", "The point of the selection nearest to the snapped point lands on it: two boxes touch"),
+    ('CLOSEST', "最近点", "The point of the selection nearest to the snapped point lands on it: two boxes touch"),
     ('GUMBALL', "Gizmo", "The centre of the Gizmo lands on the snapped point (after Relocate Gizmo, the point you "
                            "clicked)"),
-    ('ORIGIN', "Origin", "The origin of the active object lands on the snapped point (furniture or blocks with their origin "
+    ('ORIGIN', "原点", "The origin of the active object lands on the snapped point (furniture or blocks with their origin "
                          "on the floor or at a corner)"),
 )
 # commandes lancées depuis un outil ou la ligne de commande qui gardent le panneau Adjust Last Operation

@@ -77,7 +77,7 @@ def group_click(context, hit, mode):
 class DESSIN_OT_group(bpy.types.Operator):
     bl_idname = "dessin.group"
     bl_label = "Group"
-    bl_description = "Groups the selected objects: they are selected and moved together (Ungroup to release them)"
+    bl_description = "将所选对象编组：它们一起被选择和移动（取消编组可释放）"
     bl_options = {'REGISTER', 'UNDO'}
 
     @classmethod
@@ -122,7 +122,7 @@ class DESSIN_OT_group(bpy.types.Operator):
 class DESSIN_OT_ungroup(bpy.types.Operator):
     bl_idname = "dessin.ungroup"
     bl_label = "Ungroup"
-    bl_description = "Releases the selected group(s): the objects keep their position and become independent"
+    bl_description = "释放所选组：对象保持位置并变为独立对象"
     bl_options = {'REGISTER', 'UNDO'}
 
     @classmethod
@@ -336,9 +336,7 @@ def _redraw(context):
 class DESSIN_OT_group_edit(bpy.types.Operator):
     bl_idname = "dessin.group_edit"
     bl_label = "Edit Group"
-    bl_description = ("Opens the group to work inside it, in this view only: the rest of the model is hidden in this view, "
-                      "the objects of the group are selected and moved one by one (a group inside it stays whole) and what "
-                      "you draw joins the group. Right-click > Close Group to finish")
+    bl_description = ("打开组以在其中工作（仅在此视图）：模型其余部分在此视图中隐藏，组内对象逐个被选择和移动（组内的组保持整体），你绘制的内容会加入组。右键 > 关闭组完成")
     bl_options = {'REGISTER', 'UNDO'}
 
     @classmethod
@@ -460,7 +458,7 @@ def _exit_local_view(context, space):
 class DESSIN_OT_group_close(bpy.types.Operator):
     bl_idname = "dessin.group_close"
     bl_label = "Close Group"
-    bl_description = "Closes the group open in this view: the rest of the model comes back and the group is selected again"
+    bl_description = "关闭在此视图中打开的组：模型其余部分恢复显示，并重新选中该组"
     bl_options = {'REGISTER', 'UNDO'}
 
     @classmethod
@@ -603,7 +601,7 @@ def menu_group_edit(layout, context):
 class DESSIN_OT_material_remove_all(bpy.types.Operator):
     bl_idname = "dessin.material_remove_all"
     bl_label = "Remove All Materials"
-    bl_description = "Removes every material slot from the selected objects"
+    bl_description = "移除所选对象的所有材质槽"
     bl_options = {'REGISTER', 'UNDO'}
 
     @classmethod
@@ -630,24 +628,24 @@ class DESSIN_MT_ctx_material(bpy.types.Menu):
 
     def draw(self, context):
         layout = self.layout
-        layout.operator("object.material_slot_copy", text="Copy Material to Selected", icon='COPYDOWN')
+        layout.operator("object.material_slot_copy", text="复制材质到所选", icon='COPYDOWN')
         layout.separator()
-        layout.operator("material.copy", text="Copy Material", icon='COPYDOWN')
-        layout.operator("material.paste", text="Paste Material", icon='PASTEDOWN')
+        layout.operator("material.copy", text="复制材质", icon='COPYDOWN')
+        layout.operator("material.paste", text="粘贴材质", icon='PASTEDOWN')
         layout.separator()
-        layout.operator("object.material_slot_remove_unused", text="Remove Unused Slots", icon='X')
-        layout.operator(DESSIN_OT_material_remove_all.bl_idname, text="Remove All Materials", icon='TRASH')
+        layout.operator("object.material_slot_remove_unused", text="删除未使用的材质槽", icon='X')
+        layout.operator(DESSIN_OT_material_remove_all.bl_idname, text="删除所有材质", icon='TRASH')
 
 
-DISPLAY_AS_ITEMS = (('BOUNDS', "Bounds", "Show only the bounding box"), ('WIRE', "Wire", "Show the object as a wireframe"),
+DISPLAY_AS_ITEMS = (('BOUNDS', "包围盒", "Show only the bounding box"), ('WIRE', "线框", "Show the object as a wireframe"),
                     ('SOLID', "Solid", "Show the object as a solid, without its textures"),
-                    ('TEXTURED', "Textured", "Show the object with its textures (Blender default)"))
+                    ('TEXTURED', "纹理", "Show the object with its textures (Blender default)"))
 
 
 class DESSIN_OT_display_as(bpy.types.Operator):
     bl_idname = "dessin.display_as"
     bl_label = "Display As"
-    bl_description = "How the selected objects are shown in the viewport (Object properties > Viewport Display > Display As)"
+    bl_description = "所选对象在视口中的显示方式（对象属性 > 视图显示 > 显示为）"
     bl_options = {'REGISTER', 'UNDO'}
 
     type: bpy.props.EnumProperty(name="Display As", items=DISPLAY_AS_ITEMS, default='TEXTURED')
@@ -685,33 +683,32 @@ class DESSIN_MT_ctx_select(bpy.types.Menu):
     def draw(self, context):
         layout = self.layout
         if context.mode == 'EDIT_MESH':
-            layout.operator("mesh.select_linked", text="Linked", icon='LINKED')
-            layout.operator("mesh.select_linked_pick", text="Linked Under Cursor").deselect = False
+            layout.operator("mesh.select_linked", text="关联", icon='LINKED')
+            layout.operator("mesh.select_linked_pick", text="选择光标下的相连元素").deselect = False
             layout.separator()
-            layout.operator("object.material_slot_select", text="Select Material Slot")
-            layout.operator("object.material_slot_deselect", text="Deselect Material Slot")
+            layout.operator("object.material_slot_select", text="选择材质槽")
+            layout.operator("object.material_slot_deselect", text="取消选择材质槽")
             layout.separator()
-            layout.operator("mesh.select_similar", text="Similar...")
-            layout.operator("mesh.select_all", text="Invert Selection").action = 'INVERT'
+            layout.operator("mesh.select_similar", text="相似…")
+            layout.operator("mesh.select_all", text="反转选择").action = 'INVERT'
             return
-        layout.operator("object.select_linked", text="Same Material").type = 'MATERIAL'
-        layout.operator("object.select_linked", text="Same Object Data (instances)").type = 'OBDATA'
-        layout.operator("object.select_linked", text="Same Collection Instance").type = 'DUPGROUP'
+        layout.operator("object.select_linked", text="相同材质").type = 'MATERIAL'
+        layout.operator("object.select_linked", text="相同对象数据（实例）").type = 'OBDATA'
+        layout.operator("object.select_linked", text="相同集合实例").type = 'DUPGROUP'
         layout.separator()
-        layout.operator("object.select_grouped", text="Same Type").type = 'TYPE'
-        layout.operator("object.select_grouped", text="Same Collection").type = 'COLLECTION'
-        layout.operator("object.select_grouped", text="Same Parent").type = 'SIBLINGS'
-        layout.operator("object.select_grouped", text="Children").type = 'CHILDREN_RECURSIVE'
-        layout.operator("object.select_grouped", text="Parent").type = 'PARENT'
+        layout.operator("object.select_grouped", text="相同类型").type = 'TYPE'
+        layout.operator("object.select_grouped", text="相同集合").type = 'COLLECTION'
+        layout.operator("object.select_grouped", text="相同父对象").type = 'SIBLINGS'
+        layout.operator("object.select_grouped", text="子对象").type = 'CHILDREN_RECURSIVE'
+        layout.operator("object.select_grouped", text="父对象").type = 'PARENT'
         layout.separator()
-        layout.operator("object.select_all", text="Invert Selection").action = 'INVERT'
+        layout.operator("object.select_all", text="反转选择").action = 'INVERT'
 
 
 class DESSIN_OT_track_to(bpy.types.Operator):
     bl_idname = "dessin.track_to"
     bl_label = "Track To"
-    bl_description = ("Makes the selected cameras and lights aim at the active object (Track To constraint: -Z towards the target, Y up). "
-                      "Select the camera(s) first, then the target last (it stays active)")
+    bl_description = ("让所选相机和灯光对准活动对象（Track To 约束：-Z 朝向目标，Y 向上）。先选择相机，最后点目标（目标保持活动）")
     bl_options = {'REGISTER', 'UNDO'}
 
     clear: bpy.props.BoolProperty(name="Clear", default=False, options={'HIDDEN'})
@@ -871,21 +868,21 @@ class DESSIN_MT_ctx_polyline(bpy.types.Menu):
 
     def draw(self, context):
         layout = self.layout
-        layout.operator("object.editmode_toggle", text="Edit Polyline", icon='EDITMODE_HLT')
+        layout.operator("object.editmode_toggle", text="编辑多段线", icon='EDITMODE_HLT')
         layout.separator()
-        layout.operator(DESSIN_OT_poly_edit.bl_idname, text="Close").action = 'CLOSE'
-        layout.operator(DESSIN_OT_poly_edit.bl_idname, text="Open").action = 'OPEN'
+        layout.operator(DESSIN_OT_poly_edit.bl_idname, text="关闭").action = 'CLOSE'
+        layout.operator(DESSIN_OT_poly_edit.bl_idname, text="打开").action = 'OPEN'
         layout.separator()
-        layout.operator(DESSIN_OT_join.bl_idname, text="Join")
-        layout.operator(DESSIN_OT_poly_edit.bl_idname, text="Reverse").action = 'REVERSE'
-        layout.operator(DESSIN_OT_poly_edit.bl_idname, text="Width").action = 'WIDTH'
+        layout.operator(DESSIN_OT_join.bl_idname, text="合并")
+        layout.operator(DESSIN_OT_poly_edit.bl_idname, text="反向").action = 'REVERSE'
+        layout.operator(DESSIN_OT_poly_edit.bl_idname, text="宽度").action = 'WIDTH'
         layout.separator()
-        layout.operator(DESSIN_OT_poly_edit.bl_idname, text="Curve Fit").action = 'CURVE_FIT'
-        layout.operator(DESSIN_OT_poly_edit.bl_idname, text="Spline Fit").action = 'SPLINE_FIT'
-        layout.operator(DESSIN_OT_poly_edit.bl_idname, text="Decurve").action = 'DECURVE'
+        layout.operator(DESSIN_OT_poly_edit.bl_idname, text="曲线拟合").action = 'CURVE_FIT'
+        layout.operator(DESSIN_OT_poly_edit.bl_idname, text="样条拟合").action = 'SPLINE_FIT'
+        layout.operator(DESSIN_OT_poly_edit.bl_idname, text="转为多段线").action = 'DECURVE'
         layout.separator()
-        layout.operator("dessin.simplify_crv", text="Simplify Curve")          # issue #43
-        layout.operator(DESSIN_OT_poly_edit.bl_idname, text="Toggle Spline Type").action = 'TOGGLE_TYPE'
+        layout.operator("dessin.simplify_crv", text="简化曲线")          # issue #43
+        layout.operator(DESSIN_OT_poly_edit.bl_idname, text="切换样条类型").action = 'TOGGLE_TYPE'
 
 
 # ---- Lock / Unlock All / Unlock Selected (Rhino ; Freeze / Unfreeze dans 3ds Max) ----
@@ -949,8 +946,7 @@ def _unmark(o):
 class DESSIN_OT_isolate(bpy.types.Operator):
     bl_idname = "dessin.isolate"
     bl_label = "Isolate"
-    bl_description = ("Like Isolate in Rhino: hides everything except the selected objects. Unisolate shows back only "
-                      "what Isolate hid (objects hidden before with Hide stay hidden); Show shows everything")
+    bl_description = ("类似 Rhino 的 Isolate：隐藏除所选对象外的所有内容。取消隔离只恢复 Isolate 隐藏的对象（之前用 Hide 隐藏的仍保持隐藏）；Show 显示全部")
     bl_options = {'REGISTER', 'UNDO'}
 
     @classmethod
@@ -980,8 +976,7 @@ class DESSIN_OT_isolate(bpy.types.Operator):
 class DESSIN_OT_unisolate(bpy.types.Operator):
     bl_idname = "dessin.unisolate"
     bl_label = "Unisolate"
-    bl_description = ("Like Unisolate in Rhino: shows the objects hidden by Isolate. Objects hidden with Hide before "
-                      "stay hidden (Show shows everything)")
+    bl_description = ("类似 Rhino 的 Unisolate：显示由隔离隐藏的对象。之前用 Hide 隐藏的对象仍保持隐藏（Show 显示全部）")
     bl_options = {'REGISTER', 'UNDO'}
 
     @classmethod
@@ -1011,8 +1006,7 @@ class DESSIN_OT_unisolate(bpy.types.Operator):
 class DESSIN_OT_show(bpy.types.Operator):
     bl_idname = "dessin.show"
     bl_label = "Show"
-    bl_description = ("Like Show in Rhino: shows every hidden object, whether it was hidden with Hide or by Isolate "
-                      "(Unisolate shows only what Isolate hid)")
+    bl_description = ("类似 Rhino 的 Show：显示所有隐藏对象，无论通过 Hide 还是隔离隐藏（取消隔离只显示隔离隐藏的对象）")
     bl_options = {'REGISTER', 'UNDO'}
 
     @classmethod
@@ -1037,7 +1031,7 @@ class DESSIN_OT_show(bpy.types.Operator):
 class DESSIN_OT_hide(bpy.types.Operator):
     bl_idname = "dessin.hide"
     bl_label = "Hide"
-    bl_description = "Like Hide in Rhino: hides the selected objects (Show shows them back; Unisolate does not)"
+    bl_description = "类似 Rhino 的 Hide：隐藏所选对象（Show 可重新显示；取消隔离不会）"
     bl_options = {'REGISTER', 'UNDO'}
 
     @classmethod
@@ -1060,8 +1054,7 @@ class DESSIN_OT_hide(bpy.types.Operator):
 class DESSIN_OT_lock(bpy.types.Operator):
     bl_idname = "dessin.lock"
     bl_label = "Lock"
-    bl_description = ("Lock the selected objects, like Rhino (Freeze in 3ds Max): they stay visible and you can still snap to "
-                      "them, but they can no longer be selected or changed. Unlock All or Unlock Selected to free them")
+    bl_description = ("锁定所选对象，类似 Rhino（3ds Max 中的冻结）：保持可见且仍可捕捉，但不能再被选择或修改。解锁全部或解锁所选可释放")
     bl_options = {'REGISTER', 'UNDO'}
 
     @classmethod
@@ -1079,7 +1072,7 @@ class DESSIN_OT_lock(bpy.types.Operator):
 class DESSIN_OT_unlock_all(bpy.types.Operator):
     bl_idname = "dessin.unlock_all"
     bl_label = "Unlock All"
-    bl_description = "Unlock every locked object (Unfreeze All in 3ds Max); they become selected"
+    bl_description = "解锁所有锁定对象（3ds Max 的 Unfreeze All）；解锁后它们会被选中"
     bl_options = {'REGISTER', 'UNDO'}
 
     @classmethod
@@ -1104,7 +1097,7 @@ class DESSIN_OT_unlock_selected(bpy.types.Operator):
     """Les objets verrouillés redeviennent cliquables le temps de la commande : on choisit ceux à libérer, Entrée valide."""
     bl_idname = "dessin.unlock_selected"
     bl_label = "Unlock Selected"
-    bl_description = "Click the locked objects you want to unlock, then Enter (Esc: cancel). The others stay locked"
+    bl_description = "点击要解锁的锁定对象，然后回车（Esc：取消）。其他对象保持锁定"
     bl_options = {'REGISTER', 'UNDO'}
 
     PROMPT = "Select locked objects to unlock   |   Enter: unlock them   Esc: cancel"
@@ -1188,8 +1181,8 @@ def ctx_extra_items(layout, context):
     # ordre : Select, Display As, Material, puis Lock / Unlock
     layout.menu(DESSIN_MT_ctx_select.bl_idname, icon='RESTRICT_SELECT_OFF')
     if context.mode == 'OBJECT' and any(o.type in {'CAMERA', 'LIGHT'} for o in context.selected_objects):
-        layout.operator(DESSIN_OT_track_to.bl_idname, text="Track To (aim at active object)", icon='TRACKER')
-        layout.operator(DESSIN_OT_track_to.bl_idname, text="Clear Track To", icon='X').clear = True
+        layout.operator(DESSIN_OT_track_to.bl_idname, text="跟踪至（对准活动对象）", icon='TRACKER')
+        layout.operator(DESSIN_OT_track_to.bl_idname, text="清除跟踪约束", icon='X').clear = True
     if context.mode == 'OBJECT':
         if context.selected_objects and not any(o.get("cad_clip") for o in context.selected_objects):
             # Display As : Bounds / Wire / Solid / Textured (pas sur un plan de coupe : son affichage est fixé)
@@ -1288,7 +1281,7 @@ class DESSIN_MT_ctx_viewport_shading(bpy.types.Menu):
                             ('MATERIAL', 'SHADING_TEXTURE'), ('RENDERED', 'SHADING_RENDERED')):
             layout.prop_enum(sh, "type", ident, icon=icon)
         layout.separator()
-        layout.prop(sh, "show_xray_wireframe" if sh.type == 'WIREFRAME' else "show_xray", text="X-Ray")
+        layout.prop(sh, "show_xray_wireframe" if sh.type == 'WIREFRAME' else "show_xray", text="X 光")
         try:
             layout.separator()
             layout.popover("VIEW3D_PT_shading", text="Shading Options")

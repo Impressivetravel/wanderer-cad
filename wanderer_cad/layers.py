@@ -100,8 +100,8 @@ def _layer_linetype_update(self, context):
 
 
 class DESSIN_PG_layer(bpy.types.PropertyGroup):
-    folded: bpy.props.BoolProperty(name="Folded", default=False, description="Hides the sublayers in the list")
-    use_color: bpy.props.BoolProperty(name="Layer color", default=False, update=_layer_use_color_update,
+    folded: bpy.props.BoolProperty(name="折叠", default=False, description="Hides the sublayers in the list")
+    use_color: bpy.props.BoolProperty(name="图层颜色", default=False, update=_layer_use_color_update,
                                       description="Objects of this layer take the layer color")
     color: bpy.props.FloatVectorProperty(name="Color", subtype='COLOR', size=3, min=0.0, max=1.0, default=(0.8, 0.8, 0.8),
                                          update=_layer_color_update, description="Color of the layer")
@@ -109,16 +109,16 @@ class DESSIN_PG_layer(bpy.types.PropertyGroup):
                                  description="The objects of this layer are printed (PDF, SVG, DXF of the layouts). Off: the layer "
                                              "stays visible on screen, in light gray on the sheets, but is not printed, like "
                                              "Plot / No Plot in AutoCAD. Its sublayers follow")
-    linetype: bpy.props.EnumProperty(name="Linetype", items=LINETYPE_ITEMS, default='CONTINUOUS', update=_layer_linetype_update,
+    linetype: bpy.props.EnumProperty(name="线型", items=LINETYPE_ITEMS, default='CONTINUOUS', update=_layer_linetype_update,
                                      description="Linetype of the curves and lines of this layer (dashes in the 3D views and "
                                                  "on the printed layouts), like the linetype of a layer in AutoCAD")
-    print_width: bpy.props.EnumProperty(name="Print width", items=PRINT_WIDTH_ITEMS, default='DEFAULT', update=_layer_print_update,
+    print_width: bpy.props.EnumProperty(name="打印线宽", items=PRINT_WIDTH_ITEMS, default='DEFAULT', update=_layer_print_update,
                                         description="Printed line width of the objects of this layer. Default: the line widths of "
                                                     "the layout. A sublayer left on Default follows its parent layer")
-    use_print_color: bpy.props.BoolProperty(name="Own print color", default=False, update=_layer_print_update,
+    use_print_color: bpy.props.BoolProperty(name="自定义打印颜色", default=False, update=_layer_print_update,
                                             description="The objects of this layer are printed in their own print color, whatever "
                                                         "the color mode of the layout (click to go back to the color mode)")
-    print_color: bpy.props.FloatVectorProperty(name="Print color", subtype='COLOR', size=3, min=0.0, max=1.0, default=(0.0, 0.0, 0.0),
+    print_color: bpy.props.FloatVectorProperty(name="打印颜色", subtype='COLOR', size=3, min=0.0, max=1.0, default=(0.0, 0.0, 0.0),
                                                update=_layer_print_color_update,
                                                description="Color the objects of this layer are printed in (choosing one turns it on). "
                                                            "Without it, the layout decides: black, layer colors or grayscale")
@@ -374,8 +374,7 @@ def layer_select_objects(context, col, extend=False):
 class DESSIN_OT_layer_current(bpy.types.Operator):
     bl_idname = "dessin.layer_current"
     bl_label = "Set Current Layer"
-    bl_description = ("Click: makes this layer the current one (new objects are created in it) and selects its objects.  "
-                      "Shift+click adds them to the selection.  Ctrl/Cmd+click renames the layer")
+    bl_description = ("点击：将此图层设为当前图层（新对象创建于此）并选择其对象。Shift+点击：加入选择。Ctrl/Cmd+点击：重命名图层")
     bl_options = {'INTERNAL', 'UNDO'}     # sélection, calque courant, déplacement de calque : annulables
 
     name: bpy.props.StringProperty()
@@ -403,9 +402,7 @@ class DESSIN_OT_layer_current(bpy.types.Operator):
 class DESSIN_OT_layer_click(bpy.types.Operator):
     bl_idname = "dessin.layer_click"
     bl_label = "Layer"
-    bl_description = ("Double-click: makes it the current layer (✓): what you draw or add goes into it.  "
-                      "Click: selects the layer and its objects.  Shift+click: adds or removes a layer from the selection.  "
-                      "Ctrl/Cmd+click: selects the range from the last clicked layer.  Right-click: rename and more actions")
+    bl_description = ("双击：设为当前图层（✓），绘制或添加的内容进入该层。点击：选择图层及其对象。Shift+点击：加入或移出选择。Ctrl/Cmd+点击：选择从上次点击图层开始的连续范围。右键：重命名及更多操作")
     bl_options = {'INTERNAL', 'UNDO'}     # sélection, calque courant, déplacement de calque : annulables
 
     layer: bpy.props.StringProperty()
@@ -466,13 +463,13 @@ class DESSIN_OT_layer_click(bpy.types.Operator):
 class DESSIN_OT_layer_set(bpy.types.Operator):
     bl_idname = "dessin.layer_set"
     bl_label = "Set Layer State"
-    bl_description = "Changes a layer setting (on every selected layer)"
+    bl_description = "修改图层设置（对所有所选图层生效）"
     bl_options = {'REGISTER', 'UNDO'}
 
     layer: bpy.props.StringProperty(options={'SKIP_SAVE', 'HIDDEN'})
-    what: bpy.props.EnumProperty(items=(('EXCLUDE', "Exclude", ""), ('HIDE', "Hide", ""), ('SELECTABLE', "Selectable", ""),
-                                        ('VIEWPORT', "Viewport", ""), ('RENDER', "Render", ""),
-                                        ('HOLDOUT', "Holdout", ""), ('INDIRECT', "Indirect only", "")))
+    what: bpy.props.EnumProperty(items=(('EXCLUDE', "排除", ""), ('HIDE', "隐藏", ""), ('SELECTABLE', "可选择", ""),
+                                        ('VIEWPORT', "视口", ""), ('RENDER', "渲染", ""),
+                                        ('HOLDOUT', "遮罩", ""), ('INDIRECT', "仅间接光", "")))
     value: bpy.props.BoolProperty(default=True)
 
     def execute(self, context):
@@ -508,7 +505,7 @@ def layer_copy_tree(src, parent, context):
 class DESSIN_OT_layer_duplicate(bpy.types.Operator):
     bl_idname = "dessin.layer_duplicate"
     bl_label = "Duplicate Layer"
-    bl_description = "Duplicates the layer with its sublayers and objects (independent copies)"
+    bl_description = "复制图层及其子图层和对象（独立副本）"
     bl_options = {'REGISTER', 'UNDO'}
 
     layer: bpy.props.StringProperty(options={'SKIP_SAVE', 'HIDDEN'})
@@ -533,7 +530,7 @@ class DESSIN_OT_layer_duplicate(bpy.types.Operator):
 class DESSIN_OT_layer_delete_all(bpy.types.Operator):
     bl_idname = "dessin.layer_delete_all"
     bl_label = "Delete Layer and Contents"
-    bl_description = "Deletes the layer(s) together with their sublayers and objects (can be undone)"
+    bl_description = "删除图层及其子图层和对象（可撤销）"
     bl_options = {'REGISTER', 'UNDO'}
 
     layer: bpy.props.StringProperty(options={'SKIP_SAVE', 'HIDDEN'})
@@ -563,11 +560,11 @@ class DESSIN_OT_layer_delete_all(bpy.types.Operator):
 class DESSIN_OT_layer_object(bpy.types.Operator):
     bl_idname = "dessin.layer_object"
     bl_label = "Object"
-    bl_description = "Click: selects the object.  Shift+click: adds it to the selection"
+    bl_description = "点击：选择对象。Shift+点击：加入选择"
     bl_options = {'INTERNAL', 'UNDO'}     # sélection, calque courant, déplacement de calque : annulables
 
     name: bpy.props.StringProperty()
-    action: bpy.props.EnumProperty(items=(('SELECT', "Select", ""), ('HIDE', "Hide", "")), default='SELECT')
+    action: bpy.props.EnumProperty(items=(('SELECT', "选择", ""), ('HIDE', "隐藏", "")), default='SELECT')
 
     def invoke(self, context, event):
         o = bpy.data.objects.get(self.name)
@@ -628,8 +625,7 @@ def layer_drop(context, name, target, where):
 class DESSIN_OT_layer_carry(bpy.types.Operator):
     bl_idname = "dessin.layer_carry"
     bl_label = "Pick Up Layer"
-    bl_description = ("Picks the layer up to move it: then choose Above, Below or Inside and click the layer where it should go "
-                      "(a drag and drop in two clicks). Alt+click on a layer name does the same")
+    bl_description = ("拾取图层以移动它：然后选择上方、下方或内部，并点击目标图层（两次点击完成拖放）。Alt+点击图层名效果相同")
     bl_options = {'INTERNAL'}
 
     layer: bpy.props.StringProperty(options={'SKIP_SAVE', 'HIDDEN'})
@@ -646,12 +642,12 @@ class DESSIN_OT_layer_carry(bpy.types.Operator):
 class DESSIN_OT_layer_fold(bpy.types.Operator):
     bl_idname = "dessin.layer_fold"
     bl_label = "Fold Sublayers"
-    bl_description = "Folds or unfolds the sublayers in the list"
+    bl_description = "在列表中折叠或展开子图层"
     bl_options = {'INTERNAL'}
 
     layer: bpy.props.StringProperty(options={'SKIP_SAVE', 'HIDDEN'})
-    action: bpy.props.EnumProperty(items=(('TOGGLE', "Toggle", ""), ('EXPAND_ALL', "Unfold all", ""), ('COLLAPSE_ALL', "Fold all", ""),
-                                          ('EXPAND_CHILDREN', "Unfold layer and sublayers", "")), default='TOGGLE')
+    action: bpy.props.EnumProperty(items=(('TOGGLE', "切换", ""), ('EXPAND_ALL', "全部展开", ""), ('COLLAPSE_ALL', "全部折叠", ""),
+                                          ('EXPAND_CHILDREN', "展开图层及其子图层", "")), default='TOGGLE')
 
     def execute(self, context):
         rows = layer_rows(context)[1:]
@@ -675,7 +671,7 @@ class DESSIN_OT_layer_fold(bpy.types.Operator):
 class DESSIN_OT_layer_reparent(bpy.types.Operator):
     bl_idname = "dessin.layer_reparent"
     bl_label = "Move Layer To"
-    bl_description = "Moves the layer (with its sublayers) into another layer, or to the top level"
+    bl_description = "将图层（连同其子图层）移入另一图层，或移到顶层"
     bl_options = {'REGISTER', 'UNDO'}
 
     layer: bpy.props.StringProperty(options={'SKIP_SAVE', 'HIDDEN'})
@@ -713,7 +709,7 @@ class DESSIN_MT_layer_move_to(bpy.types.Menu):
         if src is None:
             return
         banned = {src.name} | {c.name for c in src.children_recursive}
-        o = lay.operator(DESSIN_OT_layer_reparent.bl_idname, text="Scene (top level)", icon='SCENE_DATA')
+        o = lay.operator(DESSIN_OT_layer_reparent.bl_idname, text="场景（顶层）", icon='SCENE_DATA')
         o.layer = src.name
         o.target = ""
         for depth, lc in layer_rows(context)[1:]:
@@ -735,10 +731,10 @@ def layer_state_dump(context):
 class DESSIN_OT_layer_state(bpy.types.Operator):
     bl_idname = "dessin.layer_state"
     bl_label = "Layer State"
-    bl_description = "Saves the visibility and lock settings of all layers under a name, restores them, or deletes the state"
+    bl_description = "以名称保存所有图层的可见性和锁定设置，可恢复或删除该状态"
     bl_options = {'REGISTER', 'UNDO'}
 
-    action: bpy.props.EnumProperty(items=(('SAVE', "Save", ""), ('APPLY', "Restore", ""), ('DELETE', "Delete", ""), ('UPDATE', "Update", "")))
+    action: bpy.props.EnumProperty(items=(('SAVE', "保存", ""), ('APPLY', "恢复", ""), ('DELETE', "删除", ""), ('UPDATE', "更新", "")))
     index: bpy.props.IntProperty(default=-1, options={'SKIP_SAVE'})
 
     def execute(self, context):
@@ -774,7 +770,7 @@ class DESSIN_OT_layer_state(bpy.types.Operator):
 class DESSIN_OT_layer_rename(bpy.types.Operator):
     bl_idname = "dessin.layer_rename"
     bl_label = "Rename Layer"
-    bl_description = "Renames the current layer"
+    bl_description = "重命名当前图层"
     bl_options = {'REGISTER', 'UNDO'}
 
     new_name: bpy.props.StringProperty(name="Name")
@@ -828,12 +824,12 @@ def layer_restore(context, snap, active_name):
 class DESSIN_OT_layer_move(bpy.types.Operator):
     bl_idname = "dessin.layer_move"
     bl_label = "Move Layer"
-    bl_description = "Moves the current layer: up or down in the list, into the sublayers of the layer above (In), or out to its parent's level (Out)"
+    bl_description = "移动当前图层：在列表中上移或下移，进入上一图层的子图层（内），或移到父级层级（外）"
     bl_options = {'REGISTER', 'UNDO'}
 
     layer: bpy.props.StringProperty(options={'SKIP_SAVE', 'HIDDEN'})
 
-    direction: bpy.props.EnumProperty(items=(('UP', "Up", ""), ('DOWN', "Down", ""), ('IN', "In", ""), ('OUT', "Out", "")))
+    direction: bpy.props.EnumProperty(items=(('UP', "上移", ""), ('DOWN', "下移", ""), ('IN', "向内", ""), ('OUT', "向外", "")))
 
     @classmethod
     def poll(cls, context):
@@ -885,7 +881,7 @@ class DESSIN_OT_layer_move(bpy.types.Operator):
 class DESSIN_OT_layer_purge(bpy.types.Operator):
     bl_idname = "dessin.layer_purge"
     bl_label = "Delete Empty Layers"
-    bl_description = "Deletes the layers that contain no object and no sublayer"
+    bl_description = "删除不含对象和子图层的图层"
     bl_options = {'REGISTER', 'UNDO'}
 
     def execute(self, context):
@@ -906,12 +902,12 @@ class DESSIN_OT_layer_purge(bpy.types.Operator):
 class DESSIN_OT_layer_new(bpy.types.Operator):
     bl_idname = "dessin.layer_new"
     bl_label = "New Layer"
-    bl_description = "Creates a layer (a sublayer of the current one when Sublayer is on)"
+    bl_description = "创建图层（开启“子图层”时为当前图层的子图层）"
     bl_options = {'REGISTER', 'UNDO'}
 
     layer: bpy.props.StringProperty(options={'SKIP_SAVE', 'HIDDEN'})
 
-    sub: bpy.props.BoolProperty(name="Sublayer", default=False)
+    sub: bpy.props.BoolProperty(name="子图层", default=False)
     name: bpy.props.StringProperty(name="Name", default="")
 
     def execute(self, context):
@@ -936,7 +932,7 @@ class DESSIN_OT_layer_new(bpy.types.Operator):
 class DESSIN_OT_layer_delete(bpy.types.Operator):
     bl_idname = "dessin.layer_delete"
     bl_label = "Delete Layer"
-    bl_description = "Deletes the layer(s). Their objects and sublayers move to the parent layer (nothing is erased)"
+    bl_description = "删除图层，其对象和子图层移至父图层（不会删除内容）"
     bl_options = {'REGISTER', 'UNDO'}
 
     layer: bpy.props.StringProperty(options={'SKIP_SAVE', 'HIDDEN'})
@@ -972,7 +968,7 @@ class DESSIN_OT_layer_delete(bpy.types.Operator):
 class DESSIN_OT_layer_move_selection(bpy.types.Operator):
     bl_idname = "dessin.layer_move_selection"
     bl_label = "Change Object Layer"
-    bl_description = "Moves the selected objects into this layer (the current layer does not change)"
+    bl_description = "将所选对象移入此图层（当前图层不变）"
     bl_options = {'REGISTER', 'UNDO'}
 
     layer: bpy.props.StringProperty(options={'SKIP_SAVE', 'HIDDEN'})
@@ -1011,11 +1007,11 @@ class DESSIN_OT_layer_move_selection(bpy.types.Operator):
 class DESSIN_OT_layer_select(bpy.types.Operator):
     bl_idname = "dessin.layer_select"
     bl_label = "Select Layer Objects"
-    bl_description = "Selects (or deselects) the objects of the layer(s) and their sublayers"
+    bl_description = "选择（或取消选择）该图层及其子图层的对象"
     bl_options = {'REGISTER', 'UNDO'}
 
     layer: bpy.props.StringProperty(options={'SKIP_SAVE', 'HIDDEN'})
-    extend: bpy.props.BoolProperty(name="Add to selection", default=False)
+    extend: bpy.props.BoolProperty(name="添加到选择", default=False)
     deselect: bpy.props.BoolProperty(default=False)
 
     @classmethod
@@ -1127,8 +1123,7 @@ def layers_keep_only(context, names):
 class DESSIN_OT_layer_iso(bpy.types.Operator):
     bl_idname = "dessin.layer_iso"
     bl_label = "Isolate Layer"
-    bl_description = ("Like LAYISO in AutoCAD: hides every layer except the layers of the selected objects. "
-                      "Unisolate brings the layers back as they were")
+    bl_description = ("类似 AutoCAD 的 LAYISO：隐藏除所选对象图层外的所有图层。取消隔离可将图层恢复原状")
     bl_options = {'REGISTER', 'UNDO'}
 
     @classmethod
@@ -1148,7 +1143,7 @@ class DESSIN_OT_layer_iso(bpy.types.Operator):
 class DESSIN_OT_layer_uniso(bpy.types.Operator):
     bl_idname = "dessin.layer_uniso"
     bl_label = "Unisolate Layer"
-    bl_description = "Like LAYUNISO in AutoCAD: shows the layers again as they were before Isolate Layer"
+    bl_description = "类似 AutoCAD 的 LAYUNISO：将图层恢复为隔离图层之前的状态"
     bl_options = {'REGISTER', 'UNDO'}
 
     @classmethod
@@ -1164,8 +1159,7 @@ class DESSIN_OT_layer_uniso(bpy.types.Operator):
 class DESSIN_OT_layer_freeze(bpy.types.Operator):
     bl_idname = "dessin.layer_freeze"
     bl_label = "Freeze Layer"
-    bl_description = ("Like LAYFRZ in AutoCAD: freezes the layers of the selected objects, as the screen icon of the "
-                      "layer list does (Disable in Viewports): hidden in every view and not computed. Thaw All brings them back")
+    bl_description = ("类似 AutoCAD 的 LAYFRZ：冻结所选对象的图层，如同图层列表的屏幕图标（在视口中禁用）：在所有视图中隐藏且不计算。解冻所有可恢复")
     bl_options = {'REGISTER', 'UNDO'}
 
     @classmethod
@@ -1199,7 +1193,7 @@ def frozen_layers(context):
 class DESSIN_OT_layer_thaw_all(bpy.types.Operator):
     bl_idname = "dessin.layer_thaw_all"
     bl_label = "Thaw All Layers"
-    bl_description = "Like LAYTHW in AutoCAD: thaws every frozen layer (screen icon of the layer list)"
+    bl_description = "类似 AutoCAD 的 LAYTHW：解冻所有冻结图层（图层列表的屏幕图标）"
     bl_options = {'REGISTER', 'UNDO'}
 
     @classmethod
@@ -1220,7 +1214,7 @@ LAYER_SEL_CLASSES = (DESSIN_OT_layer_iso, DESSIN_OT_layer_uniso, DESSIN_OT_layer
 class DESSIN_OT_layer_isolate(bpy.types.Operator):
     bl_idname = "dessin.layer_isolate"
     bl_label = "Isolate Layer"
-    bl_description = "Hides every layer except the selected one(s) and their sublayers"
+    bl_description = "隐藏除所选图层及其子图层外的所有图层"
     bl_options = {'REGISTER', 'UNDO'}
 
     layer: bpy.props.StringProperty(options={'SKIP_SAVE', 'HIDDEN'})
@@ -1257,7 +1251,7 @@ class DESSIN_OT_layer_isolate(bpy.types.Operator):
 class DESSIN_OT_layer_show_all(bpy.types.Operator):
     bl_idname = "dessin.layer_show_all"
     bl_label = "Show All Layers"
-    bl_description = "Shows every layer (the lock state is not changed)"
+    bl_description = "显示所有图层（锁定状态不变）"
     bl_options = {'REGISTER', 'UNDO'}
 
     def execute(self, context):
@@ -1270,7 +1264,7 @@ class DESSIN_OT_layer_show_all(bpy.types.Operator):
 class DESSIN_OT_layer_lock_all(bpy.types.Operator):
     bl_idname = "dessin.layer_lock_all"
     bl_label = "Lock / Unlock Layers"
-    bl_description = "Locks every layer except the selected one(s), or unlocks all of them"
+    bl_description = "锁定除所选图层外的所有图层，或将其全部解锁"
     bl_options = {'REGISTER', 'UNDO'}
 
     layer: bpy.props.StringProperty(options={'SKIP_SAVE', 'HIDDEN'})
@@ -1289,7 +1283,7 @@ class DESSIN_OT_layer_lock_all(bpy.types.Operator):
 class DESSIN_OT_layer_colors_view(bpy.types.Operator):
     bl_idname = "dessin.layer_colors_view"
     bl_label = "Show Layer Colors"
-    bl_description = "Switches the 3D views to «Object» color so layer colors show (Solid and Wireframe)"
+    bl_description = "把 3D 视图切换为「对象」颜色，以显示图层颜色（实体和线框）"
 
     def execute(self, context):
         for win in context.window_manager.windows:
@@ -1307,8 +1301,7 @@ class DESSIN_OT_layer_colors_view(bpy.types.Operator):
 class DESSIN_OT_layer_refresh_colors(bpy.types.Operator):
     bl_idname = "dessin.layer_refresh_colors"
     bl_label = "Apply Layer Colors"
-    bl_description = ("Gives every object the color and the linetype of its layer (after moving objects with Blender's "
-                      "own tools)")
+    bl_description = ("让每个对象采用其图层的颜色和线型（在用 Blender 自带工具移动对象后）")
     bl_options = {'REGISTER', 'UNDO'}
 
     def execute(self, context):
@@ -1353,7 +1346,7 @@ def layer_button_menu(self, context):
     multi = len(targets) > 1
     lay.label(text=(f"{len(targets)} layers" if multi else "Layer: " + col.name), icon='OUTLINER_COLLECTION')
     if not multi and context.mode == 'OBJECT' and context.selected_objects:
-        o_ = lay.operator(DESSIN_OT_layer_move_selection.bl_idname, text="Change Object Layer", icon='EXPORT')
+        o_ = lay.operator(DESSIN_OT_layer_move_selection.bl_idname, text="更改对象图层", icon='EXPORT')
         o_.layer = col.name
 
     def item(text, idn, icon='NONE', **kw):
@@ -1388,7 +1381,7 @@ def layer_button_menu(self, context):
     item("Deselect Objects", DESSIN_OT_layer_select.bl_idname, 'REMOVE', deselect=True)
     lay.separator()
     item("Isolate", DESSIN_OT_layer_isolate.bl_idname, 'HIDE_OFF')
-    lay.operator(DESSIN_OT_layer_show_all.bl_idname, text="Show All Layers", icon='HIDE_OFF')
+    lay.operator(DESSIN_OT_layer_show_all.bl_idname, text="显示所有图层", icon='HIDE_OFF')
     flag("Hide", "Show", 'HIDE', 'HIDE_ON', 'HIDE_OFF')
     flag("Exclude from View Layer", "Include in View Layer", 'EXCLUDE', 'CHECKBOX_DEHLT', 'CHECKBOX_HLT')
     flag("Make Selectable", "Make Unselectable (Lock)", 'SELECTABLE', 'RESTRICT_SELECT_OFF', 'RESTRICT_SELECT_ON')
@@ -1399,7 +1392,7 @@ def layer_button_menu(self, context):
     flag("Set Indirect Only", "Clear Indirect Only", 'INDIRECT', 'INDIRECT_ONLY_ON', 'INDIRECT_ONLY_OFF')
     lay.separator()
     item("Lock Other Layers", DESSIN_OT_layer_lock_all.bl_idname, 'LOCKED', lock=True)
-    o = lay.operator(DESSIN_OT_layer_lock_all.bl_idname, text="Unlock All Layers", icon='UNLOCKED')
+    o = lay.operator(DESSIN_OT_layer_lock_all.bl_idname, text="解锁所有图层", icon='UNLOCKED')
     o.lock = False
     lay.separator()
     for d, txt, ic in (('UP', "Move Up", 'TRIA_UP'), ('DOWN', "Move Down", 'TRIA_DOWN'),
@@ -1408,7 +1401,7 @@ def layer_button_menu(self, context):
     lay.separator()
     item("Delete Layer (keep contents)", DESSIN_OT_layer_delete.bl_idname, 'TRASH')
     item("Delete Layer and Contents", DESSIN_OT_layer_delete_all.bl_idname, 'X')
-    lay.operator(DESSIN_OT_layer_purge.bl_idname, text="Delete Empty Layers", icon='BRUSH_DATA')
+    lay.operator(DESSIN_OT_layer_purge.bl_idname, text="删除空图层", icon='BRUSH_DATA')
     lay.prop_menu_enum(col, "color_tag", text="Set Color Tag", icon='COLOR')
     lay.separator()                       # (en tête du menu de Blender, comme le menu de l'Outliner)
 
@@ -1455,7 +1448,7 @@ def tool_short_labels(fams):
 class DESSIN_OT_toolbox_fold(bpy.types.Operator):
     bl_idname = "dessin.toolbox_fold"
     bl_label = "Expand / Collapse All"
-    bl_description = "Expands or collapses all the tool groups of this panel"
+    bl_description = "展开或折叠此面板的所有工具组"
     bl_options = {'INTERNAL'}
 
     open: bpy.props.BoolProperty(default=True)
@@ -1523,7 +1516,7 @@ class DESSIN_PT_layers_filter(bpy.types.Panel):
     def draw(self, context):
         lay = self.layout
         st = context.scene.dessin
-        lay.label(text="Restriction Toggles")
+        lay.label(text="限制开关")
         r = lay.row(align=True)
         r.prop(st, "layer_col_exclude", text="", icon='CHECKBOX_HLT', toggle=True)
         r.prop(st, "layer_col_select", text="", icon='RESTRICT_SELECT_OFF', toggle=True)
@@ -1537,25 +1530,25 @@ class DESSIN_PT_layers_filter(bpy.types.Panel):
         lay.prop(st, "layer_sort_color")
         lay.prop(st, "layer_sync_select")
         lay.separator()
-        lay.label(text="Search")
+        lay.label(text="搜索")
         lay.prop(st, "layer_search", text="", icon='VIEWZOOM')
         c = lay.column()
         c.active = bool(st.layer_search)
         c.prop(st, "layer_search_exact")
         c.prop(st, "layer_search_case")
         lay.separator()
-        lay.label(text="Filter")
+        lay.label(text="筛选")
         lay.prop(st, "layer_show_objects", icon='OBJECT_DATA')
         lay.separator()
-        lay.label(text="Colors")
+        lay.label(text="颜色")
         r = lay.row(align=True)
         r.operator(DESSIN_OT_layer_colors_view.bl_idname, icon='COLOR')
         r.operator(DESSIN_OT_layer_refresh_colors.bl_idname, text="", icon='FILE_REFRESH')
         lay.separator()
         r = lay.row(align=True)
-        o = r.operator(DESSIN_OT_layer_fold.bl_idname, text="Unfold All", icon='TRIA_DOWN')
+        o = r.operator(DESSIN_OT_layer_fold.bl_idname, text="全部展开", icon='TRIA_DOWN')
         o.action = 'EXPAND_ALL'
-        o = r.operator(DESSIN_OT_layer_fold.bl_idname, text="Fold All", icon='TRIA_RIGHT')
+        o = r.operator(DESSIN_OT_layer_fold.bl_idname, text="全部折叠", icon='TRIA_RIGHT')
         o.action = 'COLLAPSE_ALL'
 
 
@@ -1616,8 +1609,7 @@ def layer_cell(row, widths, key):
 class DESSIN_OT_layer_col_resize(bpy.types.Operator):
     bl_idname = "dessin.layer_col_resize"
     bl_label = "Column Width"
-    bl_description = ("Click the title of a column, then move the mouse left or right to make it narrower or wider, "
-                      "and click to set it (Esc or right-click: cancel; Ctrl/Cmd+click: back to the default width)")
+    bl_description = ("点击列标题，左右移动鼠标调整宽窄，点击确定（Esc 或右键：取消；Ctrl/Cmd+点击：恢复默认宽度）")
     bl_options = {'INTERNAL'}
 
     column: bpy.props.StringProperty(options={'SKIP_SAVE'})
@@ -1736,11 +1728,11 @@ def layer_list_window(st, total):
 class DESSIN_OT_layer_scroll(bpy.types.Operator):
     bl_idname = "dessin.layer_scroll"
     bl_label = "Scroll Layers"
-    bl_description = "Scrolls the layer list"
+    bl_description = "滚动图层列表"
     bl_options = {'INTERNAL'}
 
     rows: bpy.props.IntProperty(default=0, options={'SKIP_SAVE'})
-    to: bpy.props.EnumProperty(items=(('BY', "By", ""), ('TOP', "Top", ""), ('BOTTOM', "Bottom", "")), default='BY',
+    to: bpy.props.EnumProperty(items=(('BY', "按", ""), ('TOP', "顶部", ""), ('BOTTOM', "底部", "")), default='BY',
                                options={'SKIP_SAVE'})
 
     def execute(self, context):
@@ -1761,8 +1753,7 @@ class DESSIN_OT_layer_scroll(bpy.types.Operator):
 class DESSIN_OT_layer_rows_resize(bpy.types.Operator):
     bl_idname = "dessin.layer_rows_resize"
     bl_label = "List Height"
-    bl_description = ("Click, then move the mouse down or up to make the layer list taller or shorter, and click to set it "
-                      "(Esc or right-click: cancel)")
+    bl_description = ("点击后上下移动鼠标调整图层列表高度，点击确定（Esc 或右键：取消）")
     bl_options = {'INTERNAL'}
 
     def invoke(self, context, event):
@@ -1842,8 +1833,8 @@ class DESSIN_PT_layers(bpy.types.Panel):
             for md, tx in (('ABOVE', "Above"), ('INSIDE', "Inside"), ('BELOW', "Below")):
                 o = r.operator(DESSIN_OT_layer_carry.bl_idname, text=tx, depress=_LAYERCOL["carry_mode"] == md)
                 o.mode = md
-            cb.label(text="Click the layer where it goes")
-            o = cb.operator(DESSIN_OT_layer_carry.bl_idname, text="Cancel", icon='X')
+            cb.label(text="点击它要移入的图层")
+            o = cb.operator(DESSIN_OT_layer_carry.bl_idname, text="取消", icon='X')
             o.layer = ""
         entries, cut = layer_list_entries(context)
         box = lay.box()
@@ -1932,7 +1923,7 @@ class DESSIN_PT_layers(bpy.types.Panel):
             is_cur = lc == cur
             if kind == "scene":
                 row = col.row(align=False)
-                op = row.operator(DESSIN_OT_layer_current.bl_idname, text="Scene (top level)", emboss=is_cur)
+                op = row.operator(DESSIN_OT_layer_current.bl_idname, text="场景（顶层）", emboss=is_cur)
                 op.name = lc.name
                 op.select = False
                 continue
@@ -1978,9 +1969,9 @@ class DESSIN_PT_layers(bpy.types.Panel):
         for d, ic in (('UP', 'TRIA_UP'), ('DOWN', 'TRIA_DOWN'), ('IN', 'TRIA_RIGHT'), ('OUT', 'TRIA_LEFT')):
             o = r.operator(DESSIN_OT_layer_move.bl_idname, text="", icon=ic)
             o.direction = d
-        o = r.operator(DESSIN_OT_layer_new.bl_idname, text="New", icon='ADD')
+        o = r.operator(DESSIN_OT_layer_new.bl_idname, text="新建", icon='ADD')
         o.sub = False
-        o = r.operator(DESSIN_OT_layer_new.bl_idname, text="Sublayer", icon='OUTLINER_COLLECTION')
+        o = r.operator(DESSIN_OT_layer_new.bl_idname, text="子图层", icon='OUTLINER_COLLECTION')
         o.sub = True
         r.operator(DESSIN_OT_layer_delete.bl_idname, text="", icon='TRASH')
 
@@ -2013,7 +2004,7 @@ class DESSIN_PT_layers_states(bpy.types.Panel):
             o.action = 'DELETE'
             o.index = i
         if not len(st.layer_states):
-            lay.label(text="Save the visibility and locks of all layers, restore them in one click", icon='INFO')
+            lay.label(text="保存所有图层的可见性和锁定状态，一键恢复", icon='INFO')
 
 
 # --------------------------------------------------------------------------
@@ -2060,7 +2051,7 @@ def draw_layer_print_table(layout, root, limit=250):
 
     walk(root, 0, True)
     if not count[0]:
-        layout.label(text="No layer yet")
+        layout.label(text="尚无图层")
     elif count[0] >= limit:
         layout.label(text=f"Showing the first {limit} layers", icon='INFO')
     return count[0]
@@ -2081,7 +2072,7 @@ def selection_print_width(context):
 def draw_object_print_width(layout, context):
     row = layout.row(align=True)
     row.enabled = bool(getattr(context, "selected_objects", None))
-    row.label(text="Selected objects")
+    row.label(text="所选对象")
     row.operator_menu_enum(DESSIN_OT_object_print_width.bl_idname, "width", text=selection_print_width(context))
     row.operator_menu_enum(DESSIN_OT_object_linetype.bl_idname, "linetype", text=selection_linetype(context))
 
@@ -2089,11 +2080,10 @@ def draw_object_print_width(layout, context):
 class DESSIN_OT_object_print_width(bpy.types.Operator):
     bl_idname = "dessin.object_print_width"
     bl_label = "Print Width of the Selection"
-    bl_description = ("Printed line width of the selected objects, whatever their layer, like the lineweight of an object "
-                      "in AutoCAD. By Layer: they follow the print width of their layer again")
+    bl_description = ("所选对象的打印线宽，与其图层无关，类似 AutoCAD 中对象的线宽。按图层：恢复跟随图层的打印线宽")
     bl_options = {'REGISTER', 'UNDO'}
 
-    width: bpy.props.EnumProperty(name="Print width", items=OBJECT_WIDTH_ITEMS, default='DEFAULT')
+    width: bpy.props.EnumProperty(name="打印线宽", items=OBJECT_WIDTH_ITEMS, default='DEFAULT')
 
     @classmethod
     def poll(cls, context):
@@ -2134,11 +2124,11 @@ class DESSIN_PT_layers_print(bpy.types.Panel):
 
     def draw(self, context):
         lay = self.layout
-        lay.label(text="Printed, print color, line width and linetype of each layer:")
+        lay.label(text="各图层的打印状态、打印颜色、线宽和线型：")
         draw_layer_print_table(lay, context.scene.collection)
         draw_object_print_width(lay, context)
-        lay.prop(context.scene.dessin, "linetype_scale", text="Linetype scale in the views (1:N)")
-        lay.label(text="Used by the PDF, SVG and DXF of the layouts", icon='INFO')
+        lay.prop(context.scene.dessin, "linetype_scale", text="视图中的线型比例（1:N）")
+        lay.label(text="用于布局的 PDF、SVG 和 DXF", icon='INFO')
 
 
 LAYER_PRINT_CLASSES = (DESSIN_OT_object_print_width, DESSIN_PT_layers_print)

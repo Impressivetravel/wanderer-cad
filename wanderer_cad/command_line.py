@@ -63,12 +63,12 @@ class DESSIN_MT_auto_cplane(bpy.types.Menu):
     def draw(self, context):
         lay = self.layout
         st = context.scene.dessin
-        lay.prop(st, "auto_cplane", text="Auto CPlane")
-        lay.prop(st, "auto_cplane_hover", text="Face under the cursor (draw on objects)")
-        lay.prop(st, "auto_cplane_sticky", text="Sticky (keep the plane of the last planar selection)")
+        lay.prop(st, "auto_cplane", text="自动构造平面")
+        lay.prop(st, "auto_cplane_hover", text="光标下的面（在对象上绘制）")
+        lay.prop(st, "auto_cplane_sticky", text="粘性（保持上次平面选择的平面）")
         lay.separator()
-        lay.operator(DESSIN_OT_cplane_named.bl_idname, text="World Top (back to the ground plane)").name = 'Top'
-        lay.operator(DESSIN_OT_cplane_named.bl_idname, text="Previous plane", icon='LOOP_BACK').name = 'UNDO'
+        lay.operator(DESSIN_OT_cplane_named.bl_idname, text="世界顶面（返回地面平面）").name = 'Top'
+        lay.operator(DESSIN_OT_cplane_named.bl_idname, text="上一个平面", icon='LOOP_BACK').name = 'UNDO'
 
 
 class DESSIN_OT_cplane_named(bpy.types.Operator):
@@ -795,8 +795,7 @@ def quick_type_on(area):
 class DESSIN_OT_command_line(bpy.types.Operator):
     bl_idname = "dessin.command_line"
     bl_label = "Command Line"
-    bl_description = ("Type the name of a command (rectangle, move, trim, zoom...) then Enter. Tab completes, Up / Down browse the history; "
-                      "Space (or Enter) on an empty line repeats the last command")
+    bl_description = ("输入命令名（rectangle、move、trim、zoom…）后回车。Tab 补全，↑ / ↓ 浏览历史；空行按空格（或回车）重复上一命令")
     bl_options = {'INTERNAL'}
 
     char: bpy.props.StringProperty(default="", options={'SKIP_SAVE', 'HIDDEN'})   # première lettre tapée (saisie directe)
@@ -2350,7 +2349,7 @@ class DESSIN_OT_grid_snap_step(bpy.types.Operator):
     bl_label = "Snap Spacing"
     bl_options = {'INTERNAL'}
 
-    value: bpy.props.FloatProperty(name="Snap Spacing", default=1.0, min=1e-6, precision=4,
+    value: bpy.props.FloatProperty(name="捕捉间距", default=1.0, min=1e-6, precision=4,
                                    description="Spacing of the Grid Snap points, in the unit of the scene")
     ask: bpy.props.BoolProperty(default=False, options={'SKIP_SAVE'})
 
@@ -3086,8 +3085,7 @@ class DESSIN_OT_blender_key(bpy.types.Operator):
     """Quick Type allumé : Maj + lettre donne la main aux raccourcis de Blender."""
     bl_idname = "dessin.blender_key"
     bl_label = "Blender shortcut (Shift + letter with Quick Type)"
-    bl_description = ("With Quick Type on, Shift + a letter runs Blender's shortcut: Blender's own Shift + letter if it "
-                      "has one here (Shift + A, Shift + D...), otherwise the letter's shortcut (V: handle type on a curve...)")
+    bl_description = ("快速输入开启时，Shift + 字母执行 Blender 快捷键：若此处存在 Blender 自带的 Shift + 字母则用（Shift + A、Shift + D…），否则用该字母的快捷键（V：曲线控制柄类型…）")
     bl_options = {'INTERNAL'}
 
     char: bpy.props.StringProperty(default="", options={'SKIP_SAVE', 'HIDDEN'})
@@ -3113,7 +3111,7 @@ class DESSIN_OT_quick_type_toggle(bpy.types.Operator):
     """Maj+Q : active ou désactive Quick Type (même réglage que la puce « Quick Type » de la barre du bas)."""
     bl_idname = "dessin.quick_type_toggle"
     bl_label = "Toggle Quick Type"
-    bl_description = "Quick Type on / off (Shift+Q): typing a letter in the 3D viewport starts the command line with that letter"
+    bl_description = "快速输入开 / 关（Shift+Q）：在 3D 视口中输入字母即以该字母启动命令行"
     bl_options = {'INTERNAL'}
 
     @classmethod
@@ -3239,11 +3237,11 @@ def _update_cmd_line(self=None, context=None):
 
 
 MENU_BUTTON_ITEMS = (
-    ('DEFAULT', "Keep current keymap", "Do not change how the context menu is opened"),
-    ('RIGHT', "Right mouse button", "Open the context menu with the right mouse button"),
-    ('MIDDLE', "Middle mouse button", "Open the context menu with the middle mouse button"),
-    ('ALT_RIGHT', "Alt + Right mouse button", "Open the context menu with Alt + right mouse button"),
-    ('RIGHT_CLICK', "Right mouse button, on click (orbit stays on drag)",
+    ('DEFAULT', "保持当前键位映射", "Do not change how the context menu is opened"),
+    ('RIGHT', "鼠标右键", "Open the context menu with the right mouse button"),
+    ('MIDDLE', "鼠标中键", "Open the context menu with the middle mouse button"),
+    ('ALT_RIGHT', "Alt + 鼠标右键", "Open the context menu with Alt + right mouse button"),
+    ('RIGHT_CLICK', "鼠标右键，点击时（拖动仍环绕）",
      "The right button orbits when you drag; a click released without moving opens the context menu. Needs Orbit button = Right mouse button"))
 
 

@@ -322,13 +322,12 @@ def cp_pick_cb(op):
 class DESSIN_OT_cplane(bpy.types.Operator):
     bl_idname = "dessin.cplane"
     bl_label = "CPlane"
-    bl_description = ("Sets the construction plane the drawing tools work on: click a face to align the plane with it, "
-                      "or press 3 (three points), V (vertical plane), W (back to the world plane), U (undo the plane)")
+    bl_description = ("设置绘图工具使用的构造平面：点击一个面使平面对齐它，或按 3（三点）、V（竖直平面）、W（回到世界平面）、U（撤销平面）")
     bl_options = {'REGISTER'}
 
     mode: bpy.props.EnumProperty(name="Mode", default='OBJECT',
-                                 items=(('OBJECT', "Object", "Click a face"), ('3PT', "3 Points", "Origin, X axis, Y axis"),
-                                        ('VERT', "Vertical", "Two points: a plane standing on the line, perpendicular to the current plane")))
+                                 items=(('OBJECT', "对象", "Click a face"), ('3PT', "三点", "Origin, X axis, Y axis"),
+                                        ('VERT', "垂直", "Two points: a plane standing on the line, perpendicular to the current plane")))
 
     @classmethod
     def poll(cls, context):
@@ -456,7 +455,7 @@ class DESSIN_OT_cplane(bpy.types.Operator):
 class DESSIN_OT_cplane_elevation(bpy.types.Operator):
     bl_idname = "dessin.cplane_elevation"
     bl_label = "CPlane Elevation"
-    bl_description = "Moves the construction plane along its normal by a distance (keeps its orientation)"
+    bl_description = "沿法线移动构造平面一段距离（保持方向）"
     bl_options = {'REGISTER'}
 
     distance: bpy.props.FloatProperty(name="Distance", default=0.0, subtype='DISTANCE', unit='LENGTH')

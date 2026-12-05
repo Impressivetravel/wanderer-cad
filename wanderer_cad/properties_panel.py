@@ -285,7 +285,7 @@ def measurements(context, o):
 class DESSIN_OT_props_layer(bpy.types.Operator):
     bl_idname = "dessin.props_layer"
     bl_label = "Layer of the Selection"
-    bl_description = "Moves the selected objects into this layer"
+    bl_description = "将所选对象移入此图层"
     bl_options = {'REGISTER', 'UNDO', 'INTERNAL'}
 
     layer: bpy.props.StringProperty(options={'SKIP_SAVE', 'HIDDEN'})
@@ -315,13 +315,13 @@ class DESSIN_MT_props_layer(bpy.types.Menu):
                 walk(ch, depth + 1)
         walk(scene.collection, 0)
         if not scene.collection.children:
-            lay.label(text="No layer yet")
+            lay.label(text="尚无图层")
 
 
 class DESSIN_OT_props_color(bpy.types.Operator):
     bl_idname = "dessin.props_color"
     bl_label = "Color of the Selection"
-    bl_description = "Object color of the selected objects (shown with the Object color of the viewport shading)"
+    bl_description = "所选对象的对象颜色（在视口着色选择“对象颜色”时显示）"
     bl_options = {'REGISTER', 'UNDO', 'INTERNAL'}
 
     color: bpy.props.FloatVectorProperty(name="Color", subtype='COLOR', size=4, min=0.0, max=1.0, default=(1.0, 1.0, 1.0, 1.0))
@@ -371,7 +371,7 @@ class DESSIN_OT_props_color(bpy.types.Operator):
 class DESSIN_OT_props_material(bpy.types.Operator):
     bl_idname = "dessin.props_material"
     bl_label = "Material of the Selection"
-    bl_description = "Gives this material to the selected objects (their active material slot)"
+    bl_description = "将此材质赋予所选对象（其活动材质槽）"
     bl_options = {'REGISTER', 'UNDO', 'INTERNAL'}
 
     material: bpy.props.StringProperty(options={'SKIP_SAVE', 'HIDDEN'})
@@ -406,7 +406,7 @@ class DESSIN_MT_props_material(bpy.types.Menu):
     def draw(self, context):
         lay = self.layout
         cur = {material_label(o) for o in sel_objects(context) if has_materials(o)}
-        lay.operator(DESSIN_OT_props_material.bl_idname, text="None", icon='X').material = ""
+        lay.operator(DESSIN_OT_props_material.bl_idname, text="无", icon='X').material = ""
         mats = sorted((m for m in bpy.data.materials if not m.is_grease_pencil), key=lambda m: m.name.lower())
         if mats:
             lay.separator()
@@ -415,13 +415,13 @@ class DESSIN_MT_props_material(bpy.types.Menu):
             lay.operator(DESSIN_OT_props_material.bl_idname, text=m.name, icon=icon).material = m.name
 
 
-DISPLAY_ITEMS = (('BOUNDS', "Bounds", ""), ('WIRE', "Wire", ""), ('SOLID', "Solid", ""), ('TEXTURED', "Textured", ""))
+DISPLAY_ITEMS = (('BOUNDS', "包围盒", ""), ('WIRE', "线框", ""), ('SOLID', "Solid", ""), ('TEXTURED', "纹理", ""))
 
 
 class DESSIN_OT_props_display(bpy.types.Operator):
     bl_idname = "dessin.props_display"
     bl_label = "Display As"
-    bl_description = "How the selected objects are displayed in the viewport"
+    bl_description = "所选对象在视口中的显示方式"
     bl_options = {'REGISTER', 'UNDO', 'INTERNAL'}
 
     display: bpy.props.EnumProperty(name="Display As", items=DISPLAY_ITEMS, default='TEXTURED')
@@ -474,10 +474,10 @@ class DESSIN_PT_props(bpy.types.Panel):
         objs = sel_objects(context)
         if not objs:
             col = lay.column(align=True)
-            col.label(text="No selection", icon='RESTRICT_SELECT_ON')
+            col.label(text="未选择", icon='RESTRICT_SELECT_ON')
             al = context.view_layer.active_layer_collection
             _value(col, "Current layer", layer_name(al.collection if al else None, scene))
-            lay.label(text="Select objects to see and change their properties", icon='INFO')
+            lay.label(text="选择对象以查看和更改其属性", icon='INFO')
             return
         kinds = [object_kind(o) for o in objs]
         box = lay.box()
@@ -497,7 +497,7 @@ class DESSIN_PT_props(bpy.types.Panel):
                 txt = ", ".join(f"{v} {k}" for k, v in sorted(counts.items(), key=lambda kv: -kv[1])[:4])
                 box.label(text=txt)
         if context.mode != 'OBJECT':
-            lay.label(text="Edit Mode: shown for the object being edited", icon='EDITMODE_HLT')
+            lay.label(text="编辑模式：显示正在编辑的对象", icon='EDITMODE_HLT')
 
 
 def draw_material_slots(col, context, o):
@@ -506,7 +506,7 @@ def draw_material_slots(col, context, o):
     de l'emplacement actif. En Edit Mode : Assign / Select / Deselect."""
     lay = col.column()
     lay.context_pointer_set("object", o)          # les opérateurs de Blender agissent sur cet objet, même s'il n'est pas actif
-    lay.label(text="Material")
+    lay.label(text="材质")
     row = lay.row()
     sortable = len(o.material_slots) > 1
     row.template_list("MATERIAL_UL_matslots", "wd_props", o, "material_slots", o, "active_material_index",
@@ -522,9 +522,9 @@ def draw_material_slots(col, context, o):
         c.operator("object.material_slot_move", icon='TRIA_DOWN', text="").direction = 'DOWN'
     if o.mode == 'EDIT':
         r = lay.row(align=True)
-        r.operator("object.material_slot_assign", text="Assign")
-        r.operator("object.material_slot_select", text="Select")
-        r.operator("object.material_slot_deselect", text="Deselect")
+        r.operator("object.material_slot_assign", text="指定")
+        r.operator("object.material_slot_select", text="选择")
+        r.operator("object.material_slot_deselect", text="取消选择")
     lay.template_ID(o, "active_material", new="material.new")
 
 
@@ -576,9 +576,9 @@ class DESSIN_PT_props_general(bpy.types.Panel):
                 rr.prop(o, "color", text="")
                 rr.operator(DESSIN_OT_props_color.bl_idname, text="", icon='COPYDOWN')
             else:
-                rr.operator(DESSIN_OT_props_color.bl_idname, text="*Varies*")
+                rr.operator(DESSIN_OT_props_color.bl_idname, text="*可变*")
         by = all(x.get("wd_lc") for x in objs)
-        rr.operator(DESSIN_OT_props_color.bl_idname, text="By Layer", depress=by).by_layer = True
+        rr.operator(DESSIN_OT_props_color.bl_idname, text="按图层", depress=by).by_layer = True
 
         # Type de ligne et épaisseur d'impression (opérateurs des calques)
         try:
@@ -643,12 +643,12 @@ class DESSIN_PT_props_geometry(bpy.types.Panel):
         if len(objs) == 1:
             o = objs[0]
             col = lay.column(align=True)
-            col.prop(o, "location", text="Position")
+            col.prop(o, "location", text="位置")
             col = lay.column(align=True)
-            col.prop(o, "rotation_euler", text="Rotation")
+            col.prop(o, "rotation_euler", text="旋转")
             if o.type not in {'EMPTY', 'LIGHT', 'CAMERA'}:
                 col = lay.column(align=True)
-                col.prop(o, "dimensions", text="Size")
+                col.prop(o, "dimensions", text="尺寸")
             return
         # Plusieurs objets : la boîte englobante de l'ensemble
         lo = Vector((math.inf,) * 3); hi = Vector((-math.inf,) * 3)
@@ -663,7 +663,7 @@ class DESSIN_PT_props_geometry(bpy.types.Panel):
             return
         size, ctr = hi - lo, (hi + lo) / 2.0
         col = lay.column(align=True)
-        col.label(text="Selection bounding box")
+        col.label(text="选择包围盒")
         for i, ax in enumerate("XYZ"):
             _value(col, f"Size {ax}", fmt_len(scene, size[i]))
         col = lay.column(align=True)
@@ -692,8 +692,8 @@ class DESSIN_PT_props_measure(bpy.types.Panel):
         if len(objs) == 1:
             o = objs[0]
             if o.type == 'FONT':
-                lay.prop(o.data, "body", text="Text")
-                lay.prop(o.data, "size", text="Height")
+                lay.prop(o.data, "body", text="文本")
+                lay.prop(o.data, "size", text="高度")
                 return
             if o.type == 'CURVE' and "dessin_hatch" not in o.keys():
                 sp = o.data.splines
@@ -732,7 +732,7 @@ class DESSIN_PT_props_measure(bpy.types.Panel):
             elif kind == "vol":
                 _value(col, k, fmt_len(scene, v, 3))
         if len(objs) == 1 and objs[0].type == 'MESH' and "Area" in vals and "Volume" not in vals:
-            col.label(text="Open mesh: no volume", icon='INFO')
+            col.label(text="打开网格：无体积", icon='INFO')
 
 
 # --------------------------------------------------------------------------
@@ -788,7 +788,7 @@ class DESSIN_PT_props_dimension(_PropsSection, bpy.types.Panel):
         dob = dim_owner(context.active_object)
         lay = self.layout
         lay.prop(dob.dessin_dim, "text")
-        lay.label(text="<> = measured value, e.g. 4x <>  or  <> TYP")
+        lay.label(text="<> = 测量值，例如 4x <> 或 <> TYP")
 
 
 def _is_block(o):
@@ -815,9 +815,9 @@ class DESSIN_PT_props_block(_PropsSection, bpy.types.Panel):
         _value(col, "Definition", d.name)
         _value(col, "Copies", f"{len(block_instances(d))} in the scene")
         row = lay.row(align=True)
-        row.operator("dessin.block_edit", text="Edit")
-        row.operator("dessin.block_explode", text="Explode")
-        row.operator("dessin.block_select", text="Select Copies").name = d.name
+        row.operator("dessin.block_edit", text="编辑")
+        row.operator("dessin.block_explode", text="分解")
+        row.operator("dessin.block_select", text="选择副本").name = d.name
 
 
 def _group_of(context):
@@ -848,8 +848,8 @@ class DESSIN_PT_props_group(_PropsSection, bpy.types.Panel):
         _value(col, "Group", r.name)
         _value(col, "Objects", str(len(group_members(r)) - 1))
         row = lay.row(align=True)
-        row.operator("dessin.group_edit", text="Edit Group", icon='EDITMODE_HLT')
-        row.operator("dessin.ungroup", text="Ungroup", icon='UGLYPACKAGE')
+        row.operator("dessin.group_edit", text="编辑组", icon='EDITMODE_HLT')
+        row.operator("dessin.ungroup", text="取消分组", icon='UGLYPACKAGE')
 
 
 def _is_clip(o):
@@ -873,7 +873,7 @@ class DESSIN_PT_props_clip(_PropsSection, bpy.types.Panel):
         row = self.layout.row(align=True)
         op = row.operator("dessin.clip_edit", text="Active" if on else "Off", icon='HIDE_OFF' if on else 'HIDE_ON', depress=on)
         op.name, op.action = o.name, 'TOGGLE'
-        op = row.operator("dessin.clip_edit", text="Flip", icon='ARROW_LEFTRIGHT')
+        op = row.operator("dessin.clip_edit", text="翻转", icon='ARROW_LEFTRIGHT')
         op.name, op.action = o.name, 'FLIP'
 
 
@@ -1117,7 +1117,7 @@ def _host_draw(self, context):
         inline.draw(self, context)
         return
     if not _section_shown(context, self.SECTION):
-        self.layout.label(text="Nothing to show here for now", icon='INFO')
+        self.layout.label(text="暂无内容", icon='INFO')
 
 
 def _make_host(tab, prop, secs, sec):
@@ -1181,10 +1181,10 @@ def register():
     collection_tree.register()
     for _tab, prop, secs in SIDE_TABS:
         setattr(bpy.types.WindowManager, prop, bpy.props.EnumProperty(
-            name="Section", items=[(k, n, d, i, x) for x, (k, n, d, i) in enumerate(secs)], default=secs[0][0],
+            name="分区", items=[(k, n, d, i, x) for x, (k, n, d, i) in enumerate(secs)], default=secs[0][0],
             description="Section shown in this tab of the sidebar"))
     bpy.types.Scene.wd_sel_info = bpy.props.BoolProperty(
-        name="Selection info", default=True, update=_toggle_info_update,
+        name="选择信息", default=True, update=_toggle_info_update,
         description="Shows the layer and material of the selection under the statistics, at the top left of the viewport")
     if _INFO["handle"] is None:
         _INFO["handle"] = bpy.types.SpaceView3D.draw_handler_add(info_draw_cb, (), 'WINDOW', 'POST_PIXEL')

@@ -22,7 +22,7 @@ OBJ_ICONS = {
 
 class DESSIN_PG_tree_filter(bpy.types.PropertyGroup):
     """Ce que montre la liste des collections (comme le filtre de l'Outliner)."""
-    col_exclude: bpy.props.BoolProperty(name="Exclude Checkbox", default=True, description="Checkbox to exclude a collection from the view layer")
+    col_exclude: bpy.props.BoolProperty(name="排除复选框", default=True, description="Checkbox to exclude a collection from the view layer")
     col_select: bpy.props.BoolProperty(name="Selectable", default=True, description="Arrow: can be selected or not")
     col_hide: bpy.props.BoolProperty(name="Hide in Viewport", default=True, description="Eye: hidden in this view layer")
     col_disable: bpy.props.BoolProperty(name="Disable in Viewports", default=True, description="Screen: disabled in every view (frozen)")
@@ -30,8 +30,8 @@ class DESSIN_PG_tree_filter(bpy.types.PropertyGroup):
     children: bpy.props.BoolProperty(name="Object Children", default=True, description="Shows child objects under their parent")
     show_objects: bpy.props.BoolProperty(name="Objects", default=True, description="Shows the objects inside the collections")
     t_mesh: bpy.props.BoolProperty(name="Meshes", default=True)
-    t_curve: bpy.props.BoolProperty(name="Curves and Text", default=True)
-    t_empty: bpy.props.BoolProperty(name="Empties and Blocks", default=True)
+    t_curve: bpy.props.BoolProperty(name="曲线和文本", default=True)
+    t_empty: bpy.props.BoolProperty(name="空物体和图块", default=True)
     t_light: bpy.props.BoolProperty(name="Lights", default=True)
     t_camera: bpy.props.BoolProperty(name="Cameras", default=True)
     t_other: bpy.props.BoolProperty(name="Others", default=True)
@@ -116,7 +116,7 @@ def tree_rows(context):
 class DESSIN_OT_tree_open(bpy.types.Operator):
     bl_idname = "dessin.tree_open"
     bl_label = "Expand / Collapse"
-    bl_description = "Shows or hides the content (Shift: also everything inside)"
+    bl_description = "显示或隐藏内容（Shift：连同内部内容）"
     bl_options = {'INTERNAL'}
 
     name: bpy.props.StringProperty(options={'SKIP_SAVE'})
@@ -143,8 +143,7 @@ class DESSIN_OT_tree_open(bpy.types.Operator):
 class DESSIN_OT_tree_click(bpy.types.Operator):
     bl_idname = "dessin.tree_click"
     bl_label = "Select"
-    bl_description = ("Object: selects it. Ctrl+click: add or remove. Shift+click: the whole range from the last one. "
-                      "Collection: makes it the current one (Shift / Ctrl: also selects its objects). Double-click: rename")
+    bl_description = ("对象：选择它。Ctrl+点击：添加或移除。Shift+点击：从上一个开始的整段范围。集合：设为当前（Shift / Ctrl：同时选择其对象）。双击：重命名")
     bl_options = {'INTERNAL', 'UNDO'}
 
     name: bpy.props.StringProperty(options={'SKIP_SAVE'})
@@ -232,7 +231,7 @@ class DESSIN_OT_tree_click(bpy.types.Operator):
 class DESSIN_OT_tree_hide(bpy.types.Operator):
     bl_idname = "dessin.tree_hide"
     bl_label = "Hide in Viewport"
-    bl_description = "Hides or shows this object in the viewport (like the eye of the Outliner)"
+    bl_description = "在视口中隐藏或显示此对象（类似大纲视图的眼睛图标）"
     bl_options = {'INTERNAL', 'UNDO'}
 
     name: bpy.props.StringProperty(options={'SKIP_SAVE'})
@@ -313,8 +312,7 @@ def _lc_subtree(lc):
 class DESSIN_OT_tree_flag(bpy.types.Operator):
     bl_idname = "dessin.tree_flag"
     bl_label = "Restriction Toggle"
-    bl_description = ("Click: switch. Shift+click: also everything inside (sub-collections and objects). "
-                      "Ctrl+click: isolate (only this one stays on), as in the Outliner")
+    bl_description = ("点击：切换。Shift+点击：连同内部内容（子集合和对象）。Ctrl+点击：隔离（仅此项保持开启），与大纲视图一致")
     bl_options = {'INTERNAL', 'UNDO'}
 
     name: bpy.props.StringProperty(options={'SKIP_SAVE'})
@@ -379,7 +377,7 @@ class DESSIN_OT_tree_flag(bpy.types.Operator):
 class DESSIN_OT_tree_scroll(bpy.types.Operator):
     bl_idname = "dessin.tree_scroll"
     bl_label = "Scroll"
-    bl_description = "Scrolls the list"
+    bl_description = "滚动列表"
     bl_options = {'INTERNAL'}
 
     rows: bpy.props.IntProperty(default=0, options={'SKIP_SAVE'})
@@ -401,7 +399,7 @@ class DESSIN_OT_tree_scroll(bpy.types.Operator):
 class DESSIN_OT_tree_show_selected(bpy.types.Operator):
     bl_idname = "dessin.tree_show_selected"
     bl_label = "Show Active"
-    bl_description = "Opens the collections of the active object and scrolls to it (like Show Active in the Outliner)"
+    bl_description = "展开活动对象的集合并滚动到它（类似大纲视图的“显示活动”）"
     bl_options = {'INTERNAL'}
 
     def execute(self, context):
@@ -442,14 +440,14 @@ _MENU = {"obj": ""}
 class DESSIN_OT_tree_obj(bpy.types.Operator):
     bl_idname = "dessin.tree_obj"
     bl_label = "Object"
-    bl_description = "Acts on this object, as in the Outliner"
+    bl_description = "作用于该对象，与大纲视图一致"
     bl_options = {'REGISTER', 'UNDO', 'INTERNAL'}
 
     name: bpy.props.StringProperty(options={'SKIP_SAVE', 'HIDDEN'})
     action: bpy.props.EnumProperty(items=(
-        ('SELECT', "Select", ""), ('SELECT_HIER', "Select Hierarchy", ""), ('DESELECT', "Deselect", ""),
-        ('HIDE', "Hide", ""), ('SHOW', "Show", ""), ('ISOLATE', "Isolate", ""), ('RENAME', "Rename", ""),
-        ('DELETE', "Delete", ""), ('DELETE_HIER', "Delete Hierarchy", "")), options={'SKIP_SAVE'})
+        ('SELECT', "选择", ""), ('SELECT_HIER', "选择层级", ""), ('DESELECT', "取消选择", ""),
+        ('HIDE', "隐藏", ""), ('SHOW', "显示", ""), ('ISOLATE', "隔离", ""), ('RENAME', "重命名", ""),
+        ('DELETE', "删除", ""), ('DELETE_HIER', "删除层级", "")), options={'SKIP_SAVE'})
     new_name: bpy.props.StringProperty(name="Name", options={'SKIP_SAVE'})
 
     def invoke(self, context, event):
@@ -506,7 +504,7 @@ class DESSIN_OT_tree_obj(bpy.types.Operator):
 class DESSIN_OT_tree_move(bpy.types.Operator):
     bl_idname = "dessin.tree_move"
     bl_label = "Move to Collection"
-    bl_description = "Moves this object to the collection (Link: also puts it there, keeping it where it is)"
+    bl_description = "将此对象移动到集合（链接：也放入其中，同时保留在当前位置）"
     bl_options = {'REGISTER', 'UNDO', 'INTERNAL'}
 
     name: bpy.props.StringProperty(options={'SKIP_SAVE', 'HIDDEN'})
@@ -622,7 +620,7 @@ def over_tree(context):
 class DESSIN_OT_tree_key(bpy.types.Operator):
     bl_idname = "dessin.tree_key"
     bl_label = "Outliner Key"
-    bl_description = "Outliner keys over the list: H hide, Alt+H show, A select all, Alt+A deselect, X / Delete delete, F2 rename, . show active"
+    bl_description = "列表上的大纲视图按键：H 隐藏，Alt+H 显示，A 全选，Alt+A 取消选择，X / Delete 删除，F2 重命名，. 显示活动"
     bl_options = {'INTERNAL', 'UNDO'}
 
     action: bpy.props.StringProperty(options={'SKIP_SAVE'})
@@ -684,7 +682,7 @@ class DESSIN_OT_tree_key(bpy.types.Operator):
 class DESSIN_OT_tree_toggle_all(bpy.types.Operator):
     bl_idname = "dessin.tree_toggle_all"
     bl_label = "Expand / Collapse All"
-    bl_description = "Opens or closes every collection of the list (Shift+A over the list, as in the Outliner)"
+    bl_description = "展开或折叠列表中的所有集合（在列表上按 Shift+A，与大纲视图一致）"
     bl_options = {'INTERNAL'}
 
     @classmethod
@@ -764,7 +762,7 @@ class DESSIN_PT_tree_filter(bpy.types.Panel):
         lay = self.layout
         if flt is None:
             return
-        lay.label(text="Restriction Toggles")
+        lay.label(text="限制开关")
         row = lay.row(align=True)
         row.prop(flt, "col_exclude", text="", icon='CHECKBOX_HLT')
         row.prop(flt, "col_select", text="", icon='RESTRICT_SELECT_OFF')
@@ -772,7 +770,7 @@ class DESSIN_PT_tree_filter(bpy.types.Panel):
         row.prop(flt, "col_disable", text="", icon='RESTRICT_VIEW_OFF')
         row.prop(flt, "col_render", text="", icon='RESTRICT_RENDER_OFF')
         lay.separator()
-        lay.label(text="Filter")
+        lay.label(text="筛选")
         col = lay.column(align=True)
         col.prop(flt, "show_objects")
         sub = col.column(align=True)
@@ -814,7 +812,7 @@ class DESSIN_PT_collection_tree(bpy.types.Panel):
         act_col = vl.active_layer_collection.collection.name if vl.active_layer_collection else ""
         col = lay.column(align=True)
         if not rows:
-            col.label(text="No object found")
+            col.label(text="未找到对象")
         for item in rows[off:off + TREE_ROWS]:
             depth, kind = item[0], item[1]
             row = col.row(align=True)

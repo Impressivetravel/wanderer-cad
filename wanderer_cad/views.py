@@ -146,7 +146,7 @@ _LAST_TAB = {"name": None, "time": 0.0}
 class DESSIN_OT_view_restore(NamedViewOp, bpy.types.Operator):
     bl_idname = "dessin.view_restore"
     bl_label = "Restore Named View"
-    bl_description = "Restores this view in the viewport. Double-click a tab to rename it, right-click for more"
+    bl_description = "在视口中恢复此视图。双击标签可重命名，右键查看更多"
 
     def invoke(self, context, event):
         if is_layout(context.scene):
@@ -196,14 +196,14 @@ def Quaternion_(q):
 class DESSIN_OT_view_save(NamedViewOp, bpy.types.Operator):
     bl_idname = "dessin.view_save"
     bl_label = "Save Current View"
-    bl_description = "Saves the current view under a name"
+    bl_description = "以名称保存当前视图"
 
     def invoke(self, context, event):
         self.name = unique_view_name(context.scene, "View")
         return context.window_manager.invoke_props_dialog(self, width=260)
 
     def draw(self, context):
-        self.layout.prop(self, "name", text="Name")
+        self.layout.prop(self, "name", text="名称")
 
     def execute(self, context):
         space, rv3d, _r = view3d_targets(context)
@@ -219,7 +219,7 @@ class DESSIN_OT_view_save(NamedViewOp, bpy.types.Operator):
 class DESSIN_OT_view_update(NamedViewOp, bpy.types.Operator):
     bl_idname = "dessin.view_update"
     bl_label = "Update Named View"
-    bl_description = "Replaces this view with the current view"
+    bl_description = "用当前视图替换此视图"
 
     def execute(self, context):
         space, rv3d, _r = view3d_targets(context)
@@ -240,7 +240,7 @@ class DESSIN_OT_view_update(NamedViewOp, bpy.types.Operator):
 class DESSIN_OT_view_duplicate(NamedViewOp, bpy.types.Operator):
     bl_idname = "dessin.view_duplicate"
     bl_label = "Duplicate Named View"
-    bl_description = "Makes a copy of this view that you can then adjust"
+    bl_description = "复制此视图，之后可再调整"
 
     def execute(self, context):
         scene = context.scene
@@ -265,7 +265,7 @@ class DESSIN_OT_view_duplicate(NamedViewOp, bpy.types.Operator):
 class DESSIN_OT_view_rename(NamedViewOp, bpy.types.Operator):
     bl_idname = "dessin.view_rename"
     bl_label = "Rename Named View"
-    bl_description = "Renames this view"
+    bl_description = "重命名此视图"
 
     new_name: bpy.props.StringProperty(name="Name")
 
@@ -274,7 +274,7 @@ class DESSIN_OT_view_rename(NamedViewOp, bpy.types.Operator):
         return context.window_manager.invoke_props_dialog(self, width=260)
 
     def draw(self, context):
-        self.layout.prop(self, "new_name", text="Name")
+        self.layout.prop(self, "new_name", text="名称")
 
     def execute(self, context):
         scene = context.scene
@@ -295,7 +295,7 @@ class DESSIN_OT_view_rename(NamedViewOp, bpy.types.Operator):
 class DESSIN_OT_view_delete(NamedViewOp, bpy.types.Operator):
     bl_idname = "dessin.view_delete"
     bl_label = "Delete Named View"
-    bl_description = "Deletes this view (a standard view goes back to its default)"
+    bl_description = "删除此视图（标准视图恢复默认）"
 
     def execute(self, context):
         views = context.scene.dessin_views
@@ -326,7 +326,7 @@ class DESSIN_MT_named_views(bpy.types.Menu):
                 layout.operator(DESSIN_OT_view_restore.bl_idname, text=name).name = name
         layout.separator()
         if not is_layout(context.scene):
-            layout.operator(DESSIN_OT_view_save.bl_idname, text="New Viewport...", icon='ADD')
+            layout.operator(DESSIN_OT_view_save.bl_idname, text="新建视口…", icon='ADD')
         menu_layouts(layout, context)
 
 
@@ -451,7 +451,7 @@ def Vector_(v):
 class DESSIN_OT_view_pin(NamedViewOp, bpy.types.Operator):
     bl_idname = "dessin.view_pin"
     bl_label = "Show / Hide Tab"
-    bl_description = "Shows or hides this view as a tab in the viewport header"
+    bl_description = "在视口标题栏显示或隐藏此视图标签"
 
     def execute(self, context):
         scene = context.scene
@@ -493,13 +493,13 @@ def named_view_button_menu(self, context):
         return
     layout = self.layout
     is_user = find_view(context.scene, name, base=False) is not None
-    layout.operator(DESSIN_OT_view_duplicate.bl_idname, text="Duplicate View", icon='DUPLICATE').name = name
-    layout.operator(DESSIN_OT_view_rename.bl_idname, text="Rename View...", icon='GREASEPENCIL').name = name
+    layout.operator(DESSIN_OT_view_duplicate.bl_idname, text="复制视图", icon='DUPLICATE').name = name
+    layout.operator(DESSIN_OT_view_rename.bl_idname, text="重命名视图…", icon='GREASEPENCIL').name = name
     if is_user:
-        layout.operator(DESSIN_OT_view_delete.bl_idname, text="Delete View", icon='X').name = name
+        layout.operator(DESSIN_OT_view_delete.bl_idname, text="删除视图", icon='X').name = name
     else:
-        layout.operator(DESSIN_OT_view_delete.bl_idname, text="Reset View", icon='LOOP_BACK').name = name
-    layout.operator(DESSIN_OT_view_pin.bl_idname, text="Hide Tab", icon='HIDE_ON').name = name
+        layout.operator(DESSIN_OT_view_delete.bl_idname, text="重置视图", icon='LOOP_BACK').name = name
+    layout.operator(DESSIN_OT_view_pin.bl_idname, text="隐藏标签页", icon='HIDE_ON').name = name
     layout.separator()
 
 
@@ -517,10 +517,10 @@ def named_views_header(self, context):
 
 # ---- Ligne de commande (barre en bas de la vue 3D : invite de l'outil actif, saisie du nom d'une commande) ----
 _CMD = {"hit": {}, "op": {}, "mouse": {}, "prompt": {}, "cleared": set(), "log": [], "hist": [], "last": None, "input": None, "handle": None, "notice": None}
-CMD_KEY_ITEMS = (('SPACE', "Space", "Space opens the command line (Space again on an empty line repeats the last command)"),
-                 ('RET', "Enter", "Enter opens the command line (Enter again on an empty line repeats the last command)"),
-                 ('ACCENT_GRAVE', "` (backtick)", "The ` key opens the command line"),
-                 ('NONE', "None", "No key: click the command bar at the bottom of the viewport"))
+CMD_KEY_ITEMS = (('SPACE', "空格键", "空格键打开命令行（空行上再按空格键重复上一条命令）"),
+                 ('RET', "回车键", "回车键打开命令行（空行上再按回车键重复上一条命令）"),
+                 ('ACCENT_GRAVE', "`（反引号）", "` 键打开命令行"),
+                 ('NONE', "无", "不设置按键：点击视口底部的命令栏"))
 CMD_ALIASES = {
     "walk_tool": "walk walkabout",
     "layout_detail_tool": "viewport mview mv vports detail",

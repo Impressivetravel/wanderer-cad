@@ -1069,10 +1069,7 @@ def pp_draw_px_cb(op):
 class DESSIN_OT_pushpull(bpy.types.Operator):
     bl_idname = "dessin.pushpull"
     bl_label = "PushPull"
-    bl_description = ("Pulls or pushes a face of a solid or a surface along its normal: click the face, then move the mouse "
-                      "(or type a distance) and click / Enter. A negative distance pushes the face into the solid. "
-                      "Closed curves drawn on a face split it first (inside zone / outer ring), and a zone closed by curves "
-                      "alone can be pulled directly, without making a surface first")
+    bl_description = ("沿法线推拉实体或曲面的面：点该面，然后移动鼠标（或输入距离）并点击 / 回车。负距离将面向内推。面上绘制的闭合曲线会先分割该面（内部区域 / 外环），仅由曲线闭合的区域可直接拉出，无需先建曲面")
     bl_options = {'REGISTER', 'UNDO'}
     ONESHOT_USER = True     # la distance s'accroche aux points : un accrochage ponctuel (Maj + clic) s'éteint avec la commande
 

@@ -1194,10 +1194,9 @@ def _reverse_faces(items, moved_only):
 class DESSIN_OT_gumball(GumballBase):
     bl_idname = "dessin.gumball"
     bl_label = "Gizmo"
-    bl_description = ("Drag to transform the selection from its center; click without dragging, then type the "
-                      "distance / angle / scale factor and press Enter")
+    bl_description = ("从中心拖动变换所选对象；不拖动直接点击，然后输入距离 / 角度 / 比例并回车")
 
-    kind: bpy.props.EnumProperty(items=(('MOVE', "Move", ""), ('ROTATE', "Rotate", ""), ('SCALE', "Scale", ""), ('PLANE', "Move in a plane", "")),
+    kind: bpy.props.EnumProperty(items=(('MOVE', "移动", ""), ('ROTATE', "旋转", ""), ('SCALE', "缩放", ""), ('PLANE', "在平面内移动", "")),
                                  default='MOVE', options={'SKIP_SAVE'})
     axis: bpy.props.IntProperty(default=0, min=0, max=2, options={'SKIP_SAVE'})
 
@@ -1246,7 +1245,7 @@ def _gb_redraw(context):
 class DESSIN_OT_gumball_relocate(DessinBase):
     bl_idname = "dessin.gumball_relocate"
     bl_label = "Relocate Gizmo"
-    bl_description = "Moves the Gizmo to a point you click (with snapping): rotations and scaling then use that point"
+    bl_description = "将 Gizmo 移动到点击的点（带捕捉）：之后的旋转和缩放以该点为基准"
 
     TITLE = "Relocate Gizmo"
     NEEDED = 1
@@ -1271,7 +1270,7 @@ class DESSIN_OT_gumball_relocate(DessinBase):
 class DESSIN_OT_gumball_reset(bpy.types.Operator):
     bl_idname = "dessin.gumball_reset"
     bl_label = "Reset Gizmo"
-    bl_description = "Puts the Gizmo back at the center of the selection"
+    bl_description = "将 Gizmo 放回选择集中心"
     bl_options = {'INTERNAL'}
 
     def execute(self, context):
@@ -1314,7 +1313,7 @@ class DESSIN_OT_gumball_snap_from(bpy.types.Operator):
 class DESSIN_OT_gumball_settings(bpy.types.Operator):
     bl_idname = "dessin.gumball_settings"
     bl_label = "Settings..."
-    bl_description = "Opens the Gizmo settings of the add-on (rotation steps, line thickness) in the preferences"
+    bl_description = "在偏好设置中打开插件的 Gizmo 设置（旋转步长、线宽）"
     bl_options = {'INTERNAL'}
 
     def execute(self, context):
@@ -1337,29 +1336,29 @@ class DESSIN_MT_gumball(bpy.types.Menu):
             lay.prop_enum(st, "gumball_drag", ident)
         col = lay.column()
         col.enabled = st.gumball_drag == 'SNAPPY'           # sans accrochage, rien ne se pose
-        col.label(text="Snap from:")
+        col.label(text="捕捉自：")
         cur = gumball_snap_from(context)
         for ident, name, _d in GB_SNAP_FROM_ITEMS:
             op = col.operator(DESSIN_OT_gumball_snap_from.bl_idname, text="    " + name,
                               icon='RADIOBUT_ON' if cur == ident else 'RADIOBUT_OFF')
             op.value = ident
         lay.separator()
-        lay.operator(DESSIN_OT_gumball_relocate.bl_idname, text="Relocate Gizmo")
-        lay.operator(DESSIN_OT_gumball_reset.bl_idname, text="Reset Gizmo")
-        lay.prop(st, "gumball_autoreset", text="AutoReset Gizmo", toggle=False)
+        lay.operator(DESSIN_OT_gumball_relocate.bl_idname, text="重新定位 Gizmo")
+        lay.operator(DESSIN_OT_gumball_reset.bl_idname, text="重置 Gizmo")
+        lay.prop(st, "gumball_autoreset", text="自动重置 Gizmo", toggle=False)
         lay.separator()
-        op = lay.operator(DESSIN_OT_gumball_set.bl_idname, text="Gizmo On", icon='RADIOBUT_ON' if st.gumball else 'RADIOBUT_OFF')
+        op = lay.operator(DESSIN_OT_gumball_set.bl_idname, text="开启 Gizmo", icon='RADIOBUT_ON' if st.gumball else 'RADIOBUT_OFF')
         op.on = True
-        op = lay.operator(DESSIN_OT_gumball_set.bl_idname, text="Gizmo Off", icon='RADIOBUT_OFF' if st.gumball else 'RADIOBUT_ON')
+        op = lay.operator(DESSIN_OT_gumball_set.bl_idname, text="关闭 Gizmo", icon='RADIOBUT_OFF' if st.gumball else 'RADIOBUT_ON')
         op.on = False
         lay.separator()
         try:
-            lay.label(text="Orientation (same as the header list)")
+            lay.label(text="方向（与标题列表相同）")
             lay.prop(context.scene.transform_orientation_slots[0], "type", expand=True)
         except (AttributeError, IndexError, RuntimeError):
             pass
         lay.separator()
-        lay.operator(DESSIN_OT_gumball_settings.bl_idname, text="Settings...")
+        lay.operator(DESSIN_OT_gumball_settings.bl_idname, text="设置…")
 
 
 _EXT_CACHE = {"t": 0.0, "sig": None, "dir": None}
@@ -1429,15 +1428,14 @@ def mirror_plane_cleanup(obj, bm, tol=1e-5):
 class DESSIN_OT_gumball_extrude(GumballBase):
     bl_idname = "dessin.gumball_extrude"
     bl_label = "Extrude"
-    bl_description = ("Extrudes the selected faces (or edges) along their normal (Extrude Manifold): drag, or click without "
-                      "dragging, type the distance and press Enter. Shift: normal extrusion with new side faces")
+    bl_description = ("沿法线挤出所选面（或边）（挤出流形）：拖动，或点击不拖动后输入距离并回车。Shift：带新侧面的法线挤出")
 
     NO_COPY = True
     kind = 'MOVE'
     axis = 0
 
     use_manifold: bpy.props.BoolProperty(
-        name="Extrude Manifold", default=True, options={'SKIP_SAVE'},
+        name="挤出流形", default=True, options={'SKIP_SAVE'},
         description="Extrude Manifold: the sides already in the extrusion direction are stretched, and pushing inward cuts "
                     "the volume. Shift held on the round handle: a normal extrusion with new side faces")
 

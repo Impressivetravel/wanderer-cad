@@ -497,10 +497,8 @@ class _FlattenBase:
 class DESSIN_OT_smash(_FlattenBase, bpy.types.Operator):
     bl_idname = "dessin.smash"
     bl_label = "Smash"
-    bl_description = ("Like Smash: flattens the selected surfaces, even when they do not unroll without distortion. Simple "
-                      "and quick: lengths and areas are only approximate on very curved surfaces. The pattern keeps the "
-                      "link with the surface for SquishBack")
-    stretch: bpy.props.BoolProperty(name="Stretch colors", default=True,
+    bl_description = ("类似 Smash：展开所选曲面，即使它们展开会有变形。简单快速：在曲率很大的曲面上长度和面积只是近似。展开图会保留与曲面的关联，供 SquishBack 使用")
+    stretch: bpy.props.BoolProperty(name="拉伸着色", default=True,
                                     description="Colors the pattern by stretch (blue: compressed, red: stretched). "
                                                 "Seen with Viewport Shading, Solid, Color: Attribute")
 
@@ -511,9 +509,7 @@ class DESSIN_OT_smash(_FlattenBase, bpy.types.Operator):
 class DESSIN_OT_squish(_FlattenBase, bpy.types.Operator):
     bl_idname = "dessin.squish"
     bl_label = "Squish"
-    bl_description = ("Like Squish: flattens the selected surfaces as a material would (springs, like a cloth): "
-                      "choose how the material resists stretching, compression and shear. For cutting patterns of "
-                      "fabric, leather or sheet. The pattern keeps the link with the surface for SquishBack")
+    bl_description = ("类似 Squish：按材质方式展开所选曲面（弹簧，类似布料）：选择材质抵抗拉伸、压缩和剪切的方式。用于布料、皮革或板材的裁剪样板。展开图保留与曲面的关联，供 SquishBack 使用")
     material: bpy.props.EnumProperty(name="Material", items=SQUISH_MATERIALS, default='FABRIC')
     tension: bpy.props.FloatProperty(name="Tension", default=15.0, min=0.1, max=1000.0,
                                      description="Resistance to stretching (Custom material)")
@@ -521,7 +517,7 @@ class DESSIN_OT_squish(_FlattenBase, bpy.types.Operator):
                                          description="Resistance to compression (Custom material)")
     shear: bpy.props.FloatProperty(name="Shear", default=3.0, min=0.1, max=1000.0,
                                    description="Resistance to shear (Custom material)")
-    stretch: bpy.props.BoolProperty(name="Stretch colors", default=True,
+    stretch: bpy.props.BoolProperty(name="拉伸着色", default=True,
                                     description="Colors the pattern by stretch (blue: compressed, red: stretched). "
                                                 "Seen with Viewport Shading, Solid, Color: Attribute")
 
@@ -555,8 +551,7 @@ class DESSIN_OT_squish(_FlattenBase, bpy.types.Operator):
 class DESSIN_OT_squishback(bpy.types.Operator):
     bl_idname = "dessin.squishback"
     bl_label = "SquishBack"
-    bl_description = ("Like SquishBack: brings curves, texts and objects drawn on a flat pattern (made by Smash or Squish) "
-                      "back onto the 3D surface, at the same place. Select them, with the pattern or not, then Enter")
+    bl_description = ("类似 SquishBack：把画在平面展开图（Smash 或 Squish 生成）上的曲线、文字和对象按原位置贴回 3D 曲面。选中它们（可连同展开图），然后回车")
     bl_options = {'REGISTER', 'UNDO'}
 
     @classmethod
@@ -622,9 +617,7 @@ def _planar_frame(o, dg):
 class DESSIN_OT_flow_srf(bpy.types.Operator):
     bl_idname = "dessin.flow_srf"
     bl_label = "Flow Along Surface"
-    bl_description = ("Like FlowAlongSrf: wraps objects lying on a flat base surface onto a target surface, following its "
-                      "curvature (height above the base becomes height along the target's normal). Select the objects "
-                      "and the flat base surface, click the target surface last, then Enter")
+    bl_description = ("类似 FlowAlongSrf：把位于平面基准曲面上的对象沿曲率包裹到目标曲面（距基准的高度变为沿目标法线的高度）。选择对象和平面基准面，最后点目标曲面，然后回车")
     bl_options = {'REGISTER', 'UNDO'}
 
     @classmethod

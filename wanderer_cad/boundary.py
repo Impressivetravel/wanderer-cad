@@ -121,9 +121,7 @@ def region_to_curves(context, rg, name="Boundary"):
 class DESSIN_OT_boundary(DessinBase):
     bl_idname = "dessin.boundary"
     bl_label = "Boundary"
-    bl_description = ("Like BOUNDARY: click inside an area closed by curves or lines, even lines that only cross each "
-                      "other, to create a closed polyline around it (and around the islands inside it). The area under the "
-                      "cursor lights up. D: with or without the islands. Stays active to pick several areas")
+    bl_description = ("类似 BOUNDARY：在曲线或线（包括仅相互交叉的线）围成的区域内点击，创建围绕它的闭合多段线（以及内部岛屿）。光标下的区域会高亮。D：含或不含岛屿。保持激活可拾取多个区域")
 
     TITLE = "Boundary"
     EDIT_OK = False

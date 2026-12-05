@@ -246,9 +246,7 @@ def apply_break(context, obj, V, E, chain, pieces):
 class DESSIN_OT_break_crv(DessinBase):
     bl_idname = "dessin.break_crv"
     bl_label = "Break"
-    bl_description = ("Like BREAK: click a curve at the first break point, then the second point: the part between them is "
-                      "removed (on a closed curve, the shorter part). D: At Point, to cut a curve in two at one point "
-                      "without a gap (like BREAKATPOINT). Enter after the first point also breaks there")
+    bl_description = ("类似 BREAK：在第一个打断点点击曲线，再点第二点，两点之间的部分被移除（闭合曲线上为较短部分）。D：于点，在一点把曲线一分为二且不留缺口（类似 BREAKATPOINT）。第一点后回车也会在此打断")
 
     TITLE = "Break"
     EDIT_OK = False
@@ -523,9 +521,7 @@ def match_apply(context, src, dst, st):
 class DESSIN_OT_match_props(DessinBase):
     bl_idname = "dessin.match_props"
     bl_label = "Match Properties"
-    bl_description = ("Like MATCHPROP: click the source object, then click the objects that should take its layer, color, "
-                      "linetype, print width, material (and text or hatch settings). With objects already selected: click "
-                      "the source and they all take its properties. The properties copied are chosen in the tool settings")
+    bl_description = ("类似 MATCHPROP：点源对象，再点应继承其图层、颜色、线型、打印线宽、材质（以及文字或填充设置）的对象。若已选对象：点源对象，它们全部继承其属性。复制的属性在工具设置中选择")
 
     TITLE = "Match Properties"
     EDIT_OK = False

@@ -238,8 +238,7 @@ def draw_offset_cb(op):
 class DESSIN_OT_offset_surface(bpy.types.Operator):
     bl_idname = "dessin.offset_surface"
     bl_label = "Offset Surface"
-    bl_description = ("Offsets a surface (or a whole object) along its normals, like OffsetSrf: click it (or select it first), "
-                      "click an arrow to flip the direction, type the distance, Enter or Space to validate")
+    bl_description = ("沿法线偏移曲面（或整个对象），类似 OffsetSrf：点击（或先选好），点箭头翻转方向，输入距离，回车或空格确认")
     bl_options = {'REGISTER', 'UNDO'}
 
     @classmethod
@@ -501,8 +500,7 @@ class DESSIN_OT_offset_surface(bpy.types.Operator):
 class DESSIN_OT_extrude(GumballBase):
     bl_idname = "dessin.extrude"
     bl_label = "Extrude"
-    bl_description = ("Extrudes the selected faces (or edges) along their normal: click, move the mouse (or type the "
-                      "distance) and click / Enter / Space to validate")
+    bl_description = ("沿法线挤出所选面（或边）：点击，移动鼠标（或输入距离），再点击 / 回车 / 空格确认")
 
     kind = 'MOVE'
     axis = 0
