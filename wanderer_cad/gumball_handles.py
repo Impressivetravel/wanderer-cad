@@ -632,10 +632,7 @@ def gumball_cut(context, selected, paths, vec, boss):
 class DESSIN_OT_gumball_pull(GumballBase):
     bl_idname = "dessin.gumball_pull"
     bl_label = "Gizmo Extrude / Cut"
-    bl_description = ("Gizmo handles like Rhino. Sphere: extrudes the curve, the flat surface or the selected faces along "
-                      "the arrow (Shift: both sides). Short line: pushes or pulls material, a closed flat curve cuts the "
-                      "solids on its way (Ctrl/Cmd: adds instead), a selected flat face is pushed or pulled like PushPull. "
-                      "Drag, or click then type the distance and press Enter")
+    bl_description = ("类似 Rhino 的 Gizmo 手柄。球体：沿箭头挤出曲线、平面或所选面（Shift：两侧）。短线：推拉材料，闭合平面曲线会切割沿途实体（Ctrl/Cmd：改为相加），所选平面按 PushPull 推拉。拖动，或点击后输入距离并回车")
 
     pull: bpy.props.EnumProperty(items=(('EXTRUDE', "Extrude", ""), ('CUT', "Cut", "")), default='EXTRUDE', options={'SKIP_SAVE'})
     axis: bpy.props.IntProperty(default=0, min=0, max=2, options={'SKIP_SAVE'})

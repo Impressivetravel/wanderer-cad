@@ -20,8 +20,7 @@ from .base import DessinBase
 class DESSIN_OT_xline(DessinBase):
     bl_idname = "dessin.xline"
     bl_label = "Construction Line"
-    bl_description = ("Draws a very long construction line through a point: click the point, then a second point for the direction "
-                      "(X / Y / Z: line along that axis, Shift: orthogonal, or type the angle in degrees)")
+    bl_description = ("通过一点绘制超长构造线：点该点，再点第二点确定方向（X / Y / Z：沿该轴，Shift：正交，或输入角度（度））")
 
     TITLE = "Construction Line"
     NEEDED = 2
@@ -85,8 +84,7 @@ class DESSIN_OT_xline(DessinBase):
 class DESSIN_OT_stretch(DessinBase):
     bl_idname = "dessin.stretch"
     bl_label = "Stretch"
-    bl_description = ("Stretches the points inside a crossing window: two corners for the window, then a base point and a destination point "
-                      "(X / Y / Z: lock an axis, Shift: orthogonal, or type the distance). Works on the selected objects, or on all visible curves and meshes")
+    bl_description = ("拉伸交叉窗口内的点：窗口两个角，然后基点、目标点（X / Y / Z：锁定轴，Shift：正交，或输入距离）。作用于所选对象，或所有可见曲线和网格")
 
     TITLE = "Stretch"
     NEEDED = 4
@@ -307,7 +305,7 @@ def _divide_points(P, closed, mode, count, length, ends):
 class DESSIN_OT_divide(bpy.types.Operator):
     bl_idname = "dessin.divide"
     bl_label = "Divide"
-    bl_description = ("Places point markers (one object) at regular intervals along the selected curves or outlines: a number of segments or a segment length")
+    bl_description = ("沿所选曲线或轮廓按固定间隔放置点标记（一个对象）：指定段数或段长")
     bl_options = {'REGISTER', 'UNDO'}
 
     mode: bpy.props.EnumProperty(name="By", items=(('COUNT', "Number of segments", ""), ('LENGTH', "Segment length", "")), default='COUNT')
@@ -914,8 +912,7 @@ class DessinCornerRound(bpy.types.Operator):
 class DESSIN_OT_fillet_curve(DessinCornerRound):
     bl_idname = "dessin.fillet_curve"
     bl_label = "Fillet Curve"
-    bl_description = ("Rounds the corners of the selected polylines with an arc, or joins two lines with a rounded corner: "
-                      "type the radius or use the wheel, Enter to validate")
+    bl_description = ("用圆弧给所选多段线倒圆角，或把两条线以圆角连接：输入半径或使用滚轮，回车确认")
     KEY = "fillet"
     WORD = "radius"
     TITLE = "Fillet Curve"
@@ -925,8 +922,7 @@ class DESSIN_OT_fillet_curve(DessinCornerRound):
 class DESSIN_OT_chamfer_curve(DessinCornerRound):
     bl_idname = "dessin.chamfer_curve"
     bl_label = "Chamfer Curve"
-    bl_description = ("Cuts the corners of the selected polylines at a distance, or joins two lines with a chamfered corner: "
-                      "type the distance or use the wheel, Enter to validate")
+    bl_description = ("按距离切掉所选多段线的角，或把两条线以倒角连接：输入距离或使用滚轮，回车确认")
     KEY = "chamfer"
     WORD = "distance"
     TITLE = "Chamfer Curve"

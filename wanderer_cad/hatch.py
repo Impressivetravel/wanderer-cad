@@ -487,8 +487,7 @@ def _select_only(context, objs):
 class DESSIN_OT_hatch(_ProfileOp, bpy.types.Operator):
     bl_idname = "dessin.hatch"
     bl_label = "Hatch"
-    bl_description = ("Like Hatch: fills closed planar curves with a pattern (curves inside another one become holes). "
-                      "Click the curves (or select them first), then Enter / Space")
+    bl_description = ("类似 Hatch：用图案填充闭合平面曲线（内部曲线成为孔）。点曲线（或先选好），然后回车 / 空格")
     bl_options = {'REGISTER', 'UNDO'}
 
     def invoke(self, context, event):
@@ -536,8 +535,7 @@ class DESSIN_OT_hatch(_ProfileOp, bpy.types.Operator):
 class DESSIN_OT_hatch_region(DessinBase):
     bl_idname = "dessin.hatch_region"
     bl_label = "Hatch Region"
-    bl_description = ("Hatch by picking a point: click inside an area closed by curves (curves inside it become holes). "
-                      "The area under the cursor lights up. D: next pattern. Stays active to hatch several areas")
+    bl_description = ("通过拾取点填充：在曲线围成的闭合区域内点击（内部曲线成为孔）。光标下的区域会高亮。D：下一个图案。保持激活可填充多个区域")
 
     TITLE = "Hatch Region"
     NEEDED = 1
@@ -676,7 +674,7 @@ class DESSIN_OT_hatch_region(DessinBase):
 class DESSIN_OT_hatch_base(DessinBase):
     bl_idname = "dessin.hatch_base"
     bl_label = "Hatch Base Point"
-    bl_description = "Like HatchBase: select hatches, then click the point the pattern starts from"
+    bl_description = "类似 HatchBase：选择填充，然后点击图案起始点"
 
     TITLE = "Hatch Base Point"
     NEEDED = 1
@@ -720,8 +718,7 @@ class DESSIN_OT_hatch_base(DessinBase):
 class DESSIN_OT_hatch_explode(bpy.types.Operator):
     bl_idname = "dessin.hatch_explode"
     bl_label = "Explode Hatch"
-    bl_description = ("Like Explode on a hatch: the pattern becomes curves (a solid hatch becomes a planar surface). "
-                      "Select the hatches first")
+    bl_description = ("类似填充上的 Explode：图案变为曲线（实体填充变为平面曲面）。先选择填充")
     bl_options = {'REGISTER', 'UNDO'}
 
     @classmethod
@@ -764,7 +761,7 @@ class DESSIN_OT_hatch_explode(bpy.types.Operator):
 class DESSIN_OT_hatch_boundary(bpy.types.Operator):
     bl_idname = "dessin.hatch_boundary"
     bl_label = "Hatch Boundary"
-    bl_description = "Like DupBorder on a hatch: creates curves on the outer boundary and the holes of the selected hatches"
+    bl_description = "类似填充上的 DupBorder：在所选填充的外边界和孔洞上生成曲线"
     bl_options = {'REGISTER', 'UNDO'}
 
     @classmethod
@@ -785,8 +782,7 @@ class DESSIN_OT_hatch_boundary(bpy.types.Operator):
 class DESSIN_OT_hatch_match(bpy.types.Operator):
     bl_idname = "dessin.hatch_match"
     bl_label = "Match Hatch"
-    bl_description = ("Like MatchProperties for hatches: gives the selected hatches the pattern, scale and rotation "
-                      "of the active hatch (the one clicked last)")
+    bl_description = ("类似填充的 MatchProperties：让所选填充采用活动填充（最后点击的）的图案、比例和旋转")
     bl_options = {'REGISTER', 'UNDO'}
 
     @classmethod
@@ -823,8 +819,7 @@ class DESSIN_OT_hatch_match(bpy.types.Operator):
 class DESSIN_OT_hatch_import(bpy.types.Operator):
     bl_idname = "dessin.hatch_import"
     bl_label = "Import Hatch Patterns"
-    bl_description = ("Adds the hatch patterns of a .pat file (AutoCAD, Rhino, Revit: acad.pat, acadiso.pat or your own) "
-                      "to the list of patterns. They are saved with the file")
+    bl_description = ("将 .pat 文件（AutoCAD、Rhino、Revit：acad.pat、acadiso.pat 或自定义）的填充图案添加到图案列表。这些图案随文件保存")
     bl_options = {'REGISTER', 'UNDO'}
 
     filepath: bpy.props.StringProperty(subtype='FILE_PATH', options={'SKIP_SAVE'})
@@ -856,8 +851,7 @@ class DESSIN_OT_hatch_import(bpy.types.Operator):
 class DESSIN_OT_hatch_pattern_remove(bpy.types.Operator):
     bl_idname = "dessin.hatch_pattern_remove"
     bl_label = "Remove Imported Pattern"
-    bl_description = ("Removes the chosen imported pattern from the list. The hatches that use it keep their look "
-                      "(each hatch keeps a copy of its pattern)")
+    bl_description = ("从列表中移除所选的已导入图案。使用它的填充保持外观（每个填充保留图案副本）")
     bl_options = {'REGISTER', 'UNDO'}
 
     key: bpy.props.StringProperty(options={'SKIP_SAVE'})
@@ -910,8 +904,7 @@ def draw_hatch_editor(layout, context, obj, compact=False):
 class DESSIN_OT_hatch_edit(bpy.types.Operator):
     bl_idname = "dessin.hatch_edit"
     bl_label = "Edit Hatch"
-    bl_description = ("Like HatchEdit: changes the pattern, scale and rotation of the selected hatches (pattern shown "
-                      "as pictures). Also opened by a double-click on a hatch")
+    bl_description = ("类似 HatchEdit：修改所选填充的图案、比例和旋转（图案以图片显示）。双击填充也可打开")
     bl_options = {'REGISTER', 'UNDO'}
 
     @classmethod
@@ -947,8 +940,7 @@ class DESSIN_OT_hatch_edit(bpy.types.Operator):
 class DESSIN_OT_hatch_dblclick(bpy.types.Operator):
     bl_idname = "dessin.hatch_dblclick"
     bl_label = "Edit (double-click)"
-    bl_description = ("Double-click a hatch to edit its pattern, scale and rotation; double-click a block to edit it "
-                      "in place (Block Edit)")
+    bl_description = ("双击填充可编辑其图案、比例和旋转；双击块可在原位置编辑（块编辑）")
     bl_options = {'INTERNAL'}
 
     @classmethod

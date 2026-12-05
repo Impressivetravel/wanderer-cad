@@ -276,8 +276,7 @@ def make2d_sublayer(parent, kind):
 class DESSIN_OT_make2d(bpy.types.Operator):
     bl_idname = "dessin.make2d"
     bl_label = "Make 2D"
-    bl_description = ("Creates a 2D drawing (visible and hidden lines) of the selected objects as seen from one of the named views, "
-                      "or as a third / first angle projection")
+    bl_description = ("按某个命名视图或第三 / 第一角投影，为所选对象生成 2D 图（可见线与隐藏线）")
     bl_options = {'REGISTER', 'UNDO'}
 
     view: bpy.props.EnumProperty(name="View", items=make2d_view_items)

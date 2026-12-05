@@ -247,8 +247,7 @@ def clear_clip_planes():
 class DESSIN_OT_clip_plane(DessinBase):
     bl_idname = "dessin.clip_plane"
     bl_label = "Clipping Plane"
-    bl_description = ("Draws a clipping plane (first corner, opposite corner, in the active view plane): the view hides everything "
-                      "on the side the arrow points to (move it with the gizmo; flip it or switch it off in the Wanderer panel). Works in Solid and Wireframe shading only")
+    bl_description = ("绘制裁剪平面（第一角、对角，在当前视图平面内）：视图隐藏箭头指向一侧的所有内容（用 Gizmo 移动；在 Wanderer 面板中翻转或关闭）。仅在实体和线框着色下有效")
 
     TITLE = "Clipping Plane"
     CORNER_STAGES = (1,)
@@ -325,7 +324,7 @@ class DESSIN_OT_clip_plane(DessinBase):
 class DESSIN_OT_clip_edit(bpy.types.Operator):
     bl_idname = "dessin.clip_edit"
     bl_label = "Clipping plane"
-    bl_description = "Switches a clipping plane on / off, flips it, or deletes it"
+    bl_description = "开启 / 关闭裁剪平面、翻转或删除它"
     bl_options = {'REGISTER', 'UNDO'}
 
     name: bpy.props.StringProperty()
@@ -587,8 +586,7 @@ def _sf_tick():
 class DESSIN_OT_sel_filter(bpy.types.Operator):
     bl_idname = "dessin.sel_filter"
     bl_label = "Selection Filter"
-    bl_description = ("Click: turns this type on / off for selection.  Shift + click: only this type for the next selection "
-                      "(click or box); every filter comes back afterwards")
+    bl_description = ("点击：切换该类型是否参与选择。Shift+点击：下一次选择（点击或框选）仅限该类型；之后恢复所有过滤器")
     bl_options = {'INTERNAL'}
 
     kind: bpy.props.StringProperty(options={'SKIP_SAVE'})
@@ -734,8 +732,7 @@ def _overkill_chain(pts, cyc, tol, collinear):
 class DESSIN_OT_overkill(bpy.types.Operator):
     bl_idname = "dessin.overkill"
     bl_label = "Overkill"
-    bl_description = ("Cleans the selected curves, outlines and meshes: merges duplicate points, removes duplicate edges, "
-                      "points on a straight line and identical objects")
+    bl_description = ("清理所选曲线、轮廓和网格：合并重复点、删除重复边、共线点和相同对象")
     bl_options = {'REGISTER', 'UNDO'}
 
     tolerance: bpy.props.FloatProperty(name="Tolerance", default=1e-4, min=1e-9, max=1.0, precision=6, subtype='DISTANCE')

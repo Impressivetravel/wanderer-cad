@@ -1194,8 +1194,7 @@ def _reverse_faces(items, moved_only):
 class DESSIN_OT_gumball(GumballBase):
     bl_idname = "dessin.gumball"
     bl_label = "Gizmo"
-    bl_description = ("Drag to transform the selection from its center; click without dragging, then type the "
-                      "distance / angle / scale factor and press Enter")
+    bl_description = ("从中心拖动变换所选对象；不拖动直接点击，然后输入距离 / 角度 / 比例并回车")
 
     kind: bpy.props.EnumProperty(items=(('MOVE', "Move", ""), ('ROTATE', "Rotate", ""), ('SCALE', "Scale", ""), ('PLANE', "Move in a plane", "")),
                                  default='MOVE', options={'SKIP_SAVE'})
@@ -1246,7 +1245,7 @@ def _gb_redraw(context):
 class DESSIN_OT_gumball_relocate(DessinBase):
     bl_idname = "dessin.gumball_relocate"
     bl_label = "Relocate Gizmo"
-    bl_description = "Moves the Gizmo to a point you click (with snapping): rotations and scaling then use that point"
+    bl_description = "将 Gizmo 移动到点击的点（带捕捉）：之后的旋转和缩放以该点为基准"
 
     TITLE = "Relocate Gizmo"
     NEEDED = 1
@@ -1271,7 +1270,7 @@ class DESSIN_OT_gumball_relocate(DessinBase):
 class DESSIN_OT_gumball_reset(bpy.types.Operator):
     bl_idname = "dessin.gumball_reset"
     bl_label = "Reset Gizmo"
-    bl_description = "Puts the Gizmo back at the center of the selection"
+    bl_description = "将 Gizmo 放回选择集中心"
     bl_options = {'INTERNAL'}
 
     def execute(self, context):
@@ -1314,7 +1313,7 @@ class DESSIN_OT_gumball_snap_from(bpy.types.Operator):
 class DESSIN_OT_gumball_settings(bpy.types.Operator):
     bl_idname = "dessin.gumball_settings"
     bl_label = "Settings..."
-    bl_description = "Opens the Gizmo settings of the add-on (rotation steps, line thickness) in the preferences"
+    bl_description = "在偏好设置中打开插件的 Gizmo 设置（旋转步长、线宽）"
     bl_options = {'INTERNAL'}
 
     def execute(self, context):
@@ -1429,8 +1428,7 @@ def mirror_plane_cleanup(obj, bm, tol=1e-5):
 class DESSIN_OT_gumball_extrude(GumballBase):
     bl_idname = "dessin.gumball_extrude"
     bl_label = "Extrude"
-    bl_description = ("Extrudes the selected faces (or edges) along their normal (Extrude Manifold): drag, or click without "
-                      "dragging, type the distance and press Enter. Shift: normal extrusion with new side faces")
+    bl_description = ("沿法线挤出所选面（或边）（挤出流形）：拖动，或点击不拖动后输入距离并回车。Shift：带新侧面的法线挤出")
 
     NO_COPY = True
     kind = 'MOVE'

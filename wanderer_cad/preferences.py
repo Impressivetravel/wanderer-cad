@@ -66,7 +66,7 @@ class DESSIN_OT_toolbar_fold(bpy.types.Operator):
 class DESSIN_OT_prefs_reset(bpy.types.Operator):
     bl_idname = "dessin.prefs_reset"
     bl_label = "Reset to defaults"
-    bl_description = "Puts every Wanderer setting back to its default value (keyboard shortcuts are not changed)"
+    bl_description = "将所有 Wanderer 设置恢复为默认值（键盘快捷键不变）"
     bl_options = {'INTERNAL'}
 
     def invoke(self, context, event):
@@ -177,10 +177,10 @@ def _alias_update(self, context):
 
 class DESSIN_PG_alias(bpy.types.PropertyGroup):
     alias: bpy.props.StringProperty(
-        name="Alias", default="", update=_alias_update,
+        name="别名", default="", update=_alias_update,
         description="What you type in the command line (for example ee)")
     command: bpy.props.StringProperty(
-        name="Command", default="", update=_alias_update,
+        name="命令", default="", update=_alias_update,
         description="The command it runs: its name or one of its aliases (for example Extend Curve, extend, Move, m)")
 
 
@@ -201,7 +201,7 @@ def _prefs_dirty(context):
 class DESSIN_OT_alias_add(bpy.types.Operator):
     bl_idname = "dessin.alias_add"
     bl_label = "Add alias"
-    bl_description = "Adds a command alias: type the alias, then the command it runs (its name or one of its aliases)"
+    bl_description = "添加命令别名：输入别名，然后输入它执行的命令（名称或某个别名）"
     bl_options = {'INTERNAL'}
 
     alias: bpy.props.StringProperty(default="", options={'SKIP_SAVE'})
@@ -222,7 +222,7 @@ class DESSIN_OT_alias_add(bpy.types.Operator):
 class DESSIN_OT_alias_remove(bpy.types.Operator):
     bl_idname = "dessin.alias_remove"
     bl_label = "Remove alias"
-    bl_description = "Removes this alias"
+    bl_description = "移除此别名"
     bl_options = {'INTERNAL'}
 
     index: bpy.props.IntProperty(default=-1, options={'SKIP_SAVE'})
@@ -252,7 +252,7 @@ ACAD_COMMANDS = {
     "TEXT": "Text", "MTEXT": "Text", "DTEXT": "Text", "LEADER": "Annotation", "QLEADER": "Annotation",
     "MLEADER": "Annotation", "MEASURE": "Divide", "PRESSPULL": "PushPull", "SWEEP": "Sweep 1 Rail",
     "ISOLATEOBJECTS": "Isolate", "UNISOLATEOBJECTS": "Unisolate", "HIDEOBJECTS": "Hide", "QSAVE": "Save",
-    "3DMOVE": "Move", "3DROTATE": "Rotate", "3DSCALE": "Scale", "3DMIRROR": "Mirror", "BREAK": "Split",
+    "3DMOVE": "移动", "3DROTATE": "旋转", "3DSCALE": "缩放", "3DMIRROR": "Mirror", "BREAK": "Split",
     "ERASE": "Delete", "ZOOM": "Zoom Extents", "PLOT": "Export PDF", "WBLOCK": "Export Model (DXF)",
     "SOLID": None, "ORTHO": None, "HIDE": None, "SHADEMODE": None, "VSCURRENT": None,
 }
@@ -332,8 +332,7 @@ def read_text_file(path):
 class DESSIN_OT_alias_import_pgp(bpy.types.Operator):
     bl_idname = "dessin.alias_import_pgp"
     bl_label = "Import AutoCAD Aliases (.pgp)"
-    bl_description = ("Reads an AutoCAD alias file (acad.pgp) and adds its aliases to yours, for the commands Wanderer "
-                      "has. Your own aliases are kept")
+    bl_description = ("读取 AutoCAD 别名文件（acad.pgp），把其中的别名加入你的别名（针对 Wanderer 已有的命令）。你自己的别名会保留")
     bl_options = {'INTERNAL'}
 
     filepath: bpy.props.StringProperty(subtype='FILE_PATH', options={'SKIP_SAVE'})
@@ -384,7 +383,7 @@ def draw_aliases(layout, prefs):
         entries = []
     col = layout.column(align=True)
     if not len(prefs.aliases):
-        col.label(text="No alias yet. Example: the alias  ee  for the command  Extend Curve.", icon='INFO')
+        col.label(text="还没有别名。示例：命令 Extend Curve 的别名 ee。", icon='INFO')
     for i, it in enumerate(prefs.aliases):
         row = col.row(align=True)
         _prop_hint(row, it, "alias", "Alias you type (e.g. ee)")
@@ -396,20 +395,19 @@ def draw_aliases(layout, prefs):
         if k is not None:
             sub.label(text=entries[k]["label"], icon='CHECKMARK')
         elif it.command.strip():
-            sub.label(text="unknown command", icon='ERROR')
+            sub.label(text="未知命令", icon='ERROR')
         else:
             sub.label(text="")
         row.operator(DESSIN_OT_alias_remove.bl_idname, text="", icon='X').index = i
     row = layout.row(align=True)
     row.operator(DESSIN_OT_alias_add.bl_idname, icon='ADD')
-    row.operator(DESSIN_OT_alias_import_pgp.bl_idname, text="Import AutoCAD .pgp", icon='IMPORT')
+    row.operator(DESSIN_OT_alias_import_pgp.bl_idname, text="导入 AutoCAD .pgp", icon='IMPORT')
 
 
 class DESSIN_OT_alias_edit(bpy.types.Operator):
     bl_idname = "dessin.alias_edit"
     bl_label = "Command aliases"
-    bl_description = ("Like AliasEdit in AutoCAD and the aliases of Rhino: create your own aliases for the command line. "
-                      "Also in Preferences > Add-ons > Wanderer CAD")
+    bl_description = ("类似 AutoCAD 的 AliasEdit 和 Rhino 的别名：为命令行创建自定义别名。也可在偏好设置 > 插件 > Wanderer CAD 中设置")
     bl_options = {'INTERNAL'}
 
     def invoke(self, context, event):
@@ -420,7 +418,7 @@ class DESSIN_OT_alias_edit(bpy.types.Operator):
 
     def draw(self, context):
         lay = self.layout
-        lay.label(text="Alias, then the command it runs (its name or one of its aliases). Your aliases come first.")
+        lay.label(text="别名，以及它执行的命令（名称或某个别名）。你的别名优先。")
         draw_aliases(lay, _wanderer_prefs(context))
 
     def execute(self, context):
@@ -500,7 +498,7 @@ def apply_workflow_preset(prefs, style):
 class DESSIN_OT_apply_preset(bpy.types.Operator):
     bl_idname = "dessin.apply_preset"
     bl_label = "Apply preset"
-    bl_description = "Sets several Wanderer options at once, to work like Rhino, AutoCAD, 3ds Max or Blender"
+    bl_description = "一次设置多个 Wanderer 选项，以 Rhino、AutoCAD、3ds Max 或 Blender 的方式工作"
     bl_options = {'INTERNAL'}
 
     style: bpy.props.EnumProperty(items=[(k, n, "") for k, n in PRESET_STYLES], default='RHINO', options={'SKIP_SAVE'})
@@ -526,12 +524,12 @@ class DESSIN_AP_prefs(bpy.types.AddonPreferences):
     aliases: bpy.props.CollectionProperty(type=DESSIN_PG_alias)
 
     snap_budget: bpy.props.FloatProperty(
-        name="Snap budget (million points)", default=2.0, min=0.0, max=50.0, step=50, precision=1, update=_update_perf,
+        name="捕捉预算（百万点）", default=2.0, min=0.0, max=50.0, step=50, precision=1, update=_update_perf,
         description="Very large scenes: number of snap points kept ready for the whole scene. Beyond it the heaviest objects are "
                     "read only when the cursor passes over them, so tools start faster and use less memory. "
                     "Curves and outlines are never reduced. 0: no limit")
     curve_quality: bpy.props.EnumProperty(
-        name="Curve quality", default='NORMAL', update=_update_perf,
+        name="曲线质量", default='NORMAL', update=_update_perf,
         items=(('DRAFT', "Draft (48 sides)", "Lightest meshes. A circle gives 48 sides (0.21 % of the radius off the true circle)"),
                ('NORMAL', "Normal (96 sides)", "A circle gives 96 sides (0.054 % of the radius off the true circle)"),
                ('FINE', "Fine (192 sides)", "A circle gives 192 sides (0.013 % of the radius off the true circle)"),
@@ -539,65 +537,65 @@ class DESSIN_AP_prefs(bpy.types.AddonPreferences):
         description="Number of sides the tools give to circles, arcs and curves when they build a mesh or cut "
                     "(Extrude, Planar Surface, Revolve, Trim...). The curves themselves stay exact")
     far_warning: bpy.props.BoolProperty(
-        name="Warn when drawing far from the origin", default=True,
+        name="远离原点绘图时警告", default=True,
         description="Blender stores coordinates with about 7 significant digits. Far from the origin the smallest step grows "
                     "(about 0.1 mm at 1 km): a message tells you once per file")
 
-    search: bpy.props.StringProperty(name="Search", default="", options={'TEXTEDIT_UPDATE'})
+    search: bpy.props.StringProperty(name="搜索", default="", options={'TEXTEDIT_UPDATE'})
     esc_deselect: bpy.props.BoolProperty(
-        name="Deselect when leaving a tool", default=True,
+        name="退出工具时取消选择", default=True,
         description="Esc (and the end of a transform command) also deselects the objects / elements")
     enter_last: bpy.props.BoolProperty(
-        name="Enter repeats the last typed value", default=True,
+        name="回车重复上次输入的值", default=True,
         description="While a tool waits for a value (radius, size, distance, height, angle), Enter with nothing typed uses the "
                     "value you typed last time in that tool, like the <default> of Rhino and AutoCAD. A click still takes "
                     "the value under the mouse")
     light_preview: bpy.props.BoolProperty(
-        name="Light preview for heavy selections", default=True,
+        name="大型选择使用轻量预览", default=True,
         description="Move, Rotate, Scale... on a heavy selection or a very complex scene: boxes follow the mouse and the real objects move at the click, so the viewport stays smooth")
     auto_idle: bpy.props.BoolProperty(
-        name="Return to Select", default=True,
+        name="返回选择", default=True,
         description="After a command, the Select tool becomes active again. Off: the tool stays active (Esc always leaves it)")
     smart_tracks: bpy.props.BoolProperty(
-        name="Smart Tracks", default=True,
+        name="智能轨迹", default=True,
         description="Tracking lines from snapped points (axis alignment, intersections, midpoint of two tracked points)")
     show_tool_select: bpy.props.BoolProperty(
-        name="Select (box / circle / lasso)", default=False, update=_update_hide_native,
+        name="选择（框选/圆选/套索）", default=False, update=_update_hide_native,
         description="Shows Blender's own Select tools in the toolbar (Select replaces them)")
     show_toolbar_tools: bpy.props.BoolProperty(
-        name="Show Wanderer tools in the toolbar", default=True, update=lambda self, context: _update_toolbar_filter(),
+        name="在工具栏中显示 Wanderer 工具", default=True, update=lambda self, context: _update_toolbar_filter(),
         description="Shows the Wanderer tools in the left toolbar. Off: the toolbar keeps only Select / Lasso and Blender's tools; "
                     "the tools stay available in the Wanderer tab of the sidebar, with their shortcuts and in the command line")
     toolbar_blender: bpy.props.BoolProperty(
-        name="Toolbar shows Blender's tools", default=False, update=lambda self, context: _toolbar_redraw(),
+        name="工具栏显示 Blender 工具", default=False, update=lambda self, context: _toolbar_redraw(),
         description="Set by the W button of the toolbar: on, the toolbar shows Blender's own tools instead of the Wanderer tools")
     toolbar_hidden: bpy.props.StringProperty(default="", options={'HIDDEN'})     # outils Wanderer décochés (Toolbar)
     toolbar_open: bpy.props.StringProperty(default="", options={'HIDDEN'})       # familles dépliées dans les préférences
-    show_tool_annotate: bpy.props.BoolProperty(name="Annotate", default=False, update=_update_hide_native,
+    show_tool_annotate: bpy.props.BoolProperty(name="标注", default=False, update=_update_hide_native,
                                                description="Shows Blender's own Annotate tools in the toolbar")
-    show_tool_measure: bpy.props.BoolProperty(name="Measure", default=False, update=_update_hide_native,
+    show_tool_measure: bpy.props.BoolProperty(name="测量", default=False, update=_update_hide_native,
                                               description="Shows Blender's own Measure tool in the toolbar")
-    show_tool_cube: bpy.props.BoolProperty(name="Add Cube", default=False, update=_update_hide_native,
+    show_tool_cube: bpy.props.BoolProperty(name="添加立方体", default=False, update=_update_hide_native,
                                            description="Shows Blender's own Add primitive tools (Add Cube...) in the toolbar")
-    show_tool_cursor: bpy.props.BoolProperty(name="Cursor", default=False, update=_update_hide_native,
+    show_tool_cursor: bpy.props.BoolProperty(name="光标", default=False, update=_update_hide_native,
                                              description="Shows Blender's 3D Cursor tool in the toolbar")
-    show_tool_move: bpy.props.BoolProperty(name="Move", default=False, update=_update_hide_native,
+    show_tool_move: bpy.props.BoolProperty(name="移动", default=False, update=_update_hide_native,
                                            description="Shows Blender's own Move tool in the toolbar")
-    show_tool_rotate: bpy.props.BoolProperty(name="Rotate", default=False, update=_update_hide_native,
+    show_tool_rotate: bpy.props.BoolProperty(name="旋转", default=False, update=_update_hide_native,
                                              description="Shows Blender's own Rotate tool in the toolbar")
-    show_tool_scale: bpy.props.BoolProperty(name="Scale", default=False, update=_update_hide_native,
+    show_tool_scale: bpy.props.BoolProperty(name="缩放", default=False, update=_update_hide_native,
                                             description="Shows Blender's own Scale tools in the toolbar")
-    show_tool_transform: bpy.props.BoolProperty(name="Transform", default=False, update=_update_hide_native,
+    show_tool_transform: bpy.props.BoolProperty(name="变换", default=False, update=_update_hide_native,
                                                 description="Shows Blender's own Transform (all-in-one gizmo) tool in the toolbar")
     gumball_rot90: bpy.props.BoolProperty(
-        name="Gizmo rotation in steps", default=True,
+        name="Gizmo 分步旋转", default=True,
         description="On: the Gizmo rotates in steps and Shift gives free rotation. Off: free rotation, Shift gives steps")
     gumball_mirror: bpy.props.BoolProperty(
-        name="Double-click an arrow: mirror", default=False,
+        name="双击箭头：镜像", default=False,
         description="Double-click a move or scale arrow of the Gizmo to mirror the selection across that axis, through "
                     "the object's origin (with the copy key: mirror a copy)")
     copy_key: bpy.props.EnumProperty(
-        name="Copy while dragging",
+        name="拖动时复制",
         items=(('ALT', "Alt + drag (Rhino)", "Hold Alt while dragging an object or a Gizmo handle to move a copy, like in Rhino. "
                 "Shift keeps the dominant axis"),
                ('SHIFT', "Shift + drag (3ds Max)", "Like in 3ds Max: Shift + drag an object or a Gizmo handle opens Clone "
@@ -607,46 +605,46 @@ class DESSIN_AP_prefs(bpy.types.AddonPreferences):
         default='ALT',
         description="Key that turns a drag (an object or a Gizmo handle) into a copy")
     gumball_step: bpy.props.EnumProperty(
-        name="Rotation step", default='90',
+        name="旋转步长", default='90',
         items=(('5', "5°", ""), ('10', "10°", ""), ('15', "15°", ""), ('30', "30°", ""), ('45', "45°", ""), ('90', "90°", "")),
         description="Angle of each step when the Gizmo rotates with steps enabled")
     gumball_reach: bpy.props.BoolProperty(
-        name="Scale handles reach the edge of the object", default=True,
+        name="缩放手柄到达对象边缘", default=True,
         description="As in Rhino: each scale handle is a dotted line from the Gizmo to the edge of the selection, ended by a "
                     "small square, so it shows the width and the height of the object. Off: short handles of a fixed length")
     gumball_snap_from: bpy.props.EnumProperty(
-        name="Snappy Dragging snaps from", items=GB_SNAP_FROM_ITEMS, default='CLOSEST',
+        name="拖拽捕捉来源", items=GB_SNAP_FROM_ITEMS, default='CLOSEST',
         description="Snappy Dragging of the Gizmo: the point of the selection that lands on the snapped point, for the files "
                     "where it was not chosen yet (each file keeps the choice made in its Gizmo menu)")
     gumball_line: bpy.props.FloatProperty(
-        name="Arc thickness", default=3.0, min=1.0, max=8.0, precision=1,
+        name="圆弧厚度", default=3.0, min=1.0, max=8.0, precision=1,
         description="Line thickness of the Gizmo rotation arcs, in pixels")
     rich_tooltips: bpy.props.BoolProperty(
-        name="Detailed tool tooltips", default=True, update=_update_icon_palette,
+        name="详细工具提示", default=True, update=_update_icon_palette,
         description="Hovering a tool shows how to use it step by step, its command line alias and the useful keys. Changing it reloads the add-on")
     language: bpy.props.EnumProperty(
-        name="Language", default='EN', items=LANGUAGE_ITEMS, update=language_changed,
+        name="语言", default='EN', items=LANGUAGE_ITEMS, update=language_changed,
         description="Language of the tool names and of the command line, with the command aliases AutoCAD and Rhino use "
                     "in that language. Applied at once (the add-on reloads)")
     icon_palette: bpy.props.EnumProperty(
-        name="Toolbar icon colors", default='EARTH', update=_update_icon_palette,
+        name="工具栏图标颜色", default='EARTH', update=_update_icon_palette,
         items=[(c, n, d) for c, n, d, _k in ICON_PALETTES],
         description="Color scheme of the toolbar icons. Changing it reloads the add-on")
     remap_grs: bpy.props.BoolProperty(
-        name="G / R / S use the Toolkit tools (Recommended)", default=False, update=_update_grs_keymap,
+        name="G / R / S 使用工具箱工具（推荐）", default=False, update=_update_grs_keymap,
         description="G, R and S activate the Toolkit Move, Rotate and Scale tools (Object and Edit mode) instead of Blender's own. "
                     "Off by default: you can still assign any key to any tool below")
     quad_shared_bars: bpy.props.BoolProperty(
-        name="4 views: one header above the views", default=True,
+        name="四视图：视图上方共用一条标题栏", default=True,
         description="As in Rhino: in the 4 views, Blender's header (modes, menus, snapping) and the tool settings are in a single "
                     "strip above all the views, and N shows one sidebar for the four views, laid over their right edge. "
                     "Off: the header stays in the top-left view and N acts per view")
     view_persp: bpy.props.BoolProperty(
-        name="Orbit out of the view with", default=True, update=_update_view_keymap,
+        name="转出视图使用", default=True, update=_update_view_keymap,
         description="In orthographic side views, holding these keys with the orbit button orbits. The view switches to perspective "
                     "only if Auto Perspective is on in Preferences > Navigation; otherwise it stays orthographic (User Orthographic)")
     view_persp_mods: bpy.props.EnumProperty(
-        name="Keys", default='SHIFT', update=_update_view_keymap,
+        name="按键", default='SHIFT', update=_update_view_keymap,
         items=(('ALT', "Alt + orbit button", "Alt + middle button (Alt + right button with the Rhino style): like leaving "
                                              "the 2D view"),
                ('SHIFT', "Shift + orbit button", "Shift + middle button: quick way back to perspective (in side views the "
@@ -656,46 +654,46 @@ class DESSIN_AP_prefs(bpy.types.AddonPreferences):
         description="Keys held with the orbit button to orbit out of an orthographic side view (with Alt + left button as "
                     "orbit button, Ctrl + Shift is used)")
     cursor_style: bpy.props.EnumProperty(
-        name="Crosshair style", default='AUTOCAD', update=_update_cursor,
+        name="十字光标样式", default='AUTOCAD', update=_update_cursor,
         items=(('RHINO', "Rhino", "Selection box with four detached bars"),
                ('AUTOCAD', "AutoCAD", "Two lines crossing the view, with a selection box at the center")),
         description="Cursor shown by the drawing tools")
     cursor_size: bpy.props.IntProperty(
-        name="Crosshair size", default=8, min=1, max=100, subtype='PERCENTAGE', update=_update_cursor,
+        name="十字光标大小", default=8, min=1, max=100, subtype='PERCENTAGE', update=_update_cursor,
         description="Length of the crosshair lines as a percentage of the view (100: full screen, like AutoCAD)")
     cursor_pick: bpy.props.FloatProperty(
-        name="Pick box size", default=2.0, min=1.0, max=20.0, precision=1, subtype='PIXEL', update=_update_cursor,
+        name="拾取框大小", default=2.0, min=1.0, max=20.0, precision=1, subtype='PIXEL', update=_update_cursor,
         description="Half-size of the square at the center of the crosshair, in pixels")
     cursor_color: bpy.props.FloatVectorProperty(
-        name="Crosshair color", default=(1.0, 1.0, 1.0), min=0.0, max=1.0, subtype='COLOR', size=3, update=_update_cursor,
+        name="十字光标颜色", default=(1.0, 1.0, 1.0), min=0.0, max=1.0, subtype='COLOR', size=3, update=_update_cursor,
         description="Color of the crosshair")
     nav_style: bpy.props.EnumProperty(
-        name="Navigation style", default='BLENDER', update=_update_nav_style,
+        name="导航方式", default='BLENDER', update=_update_nav_style,
         items=NAV_STYLES, description="Mouse navigation of the 3D viewport, like in other CAD / 3D programs")
     nav_zoom_cursor: bpy.props.BoolProperty(
-        name="Zoom to cursor", default=False, update=_update_zoom_cursor,
+        name="缩放至光标", default=False, update=_update_zoom_cursor,
         description="The wheel zooms towards the mouse pointer instead of the center of the view")
     nav_invert_zoom: bpy.props.BoolProperty(
-        name="Invert zoom direction", default=False, update=_update_invert_zoom,
+        name="反转缩放方向", default=False, update=_update_invert_zoom,
         description="Reverses the wheel and the drag zoom direction")
     nav_auto_depth: bpy.props.BoolProperty(
-        name="Orbit around the point under the cursor", default=False, update=_update_auto_depth,
+        name="绕光标下的点环绕", default=False, update=_update_auto_depth,
         description="Orbit and zoom use the surface under the mouse pointer as pivot (Auto Depth)")
     nav_dblclick_all: bpy.props.BoolProperty(
-        name="Double-click middle button: Zoom Extents", default=False, update=_update_nav_inputs,
+        name="双击中键：缩放至范围", default=False, update=_update_nav_inputs,
         description="Double-clicking the middle button frames all the objects")
 
     mouse_orbit: bpy.props.EnumProperty(
-        name="Orbit button", default='DEFAULT', update=_update_mouse_orbit,
+        name="环绕按键", default='DEFAULT', update=_update_mouse_orbit,
         items=(('DEFAULT', "Keep current keymap", "Do not change how the view is orbited"),
                ('MIDDLE', "Middle mouse button", "Orbit with the middle mouse button"),
                ('RIGHT', "Right mouse button", "Orbit with the right mouse button (Shift + right: pan, Ctrl + right: zoom)")),
         description="Mouse button that orbits the view (and pans in all the other editors)")
     mouse_menu: bpy.props.EnumProperty(
-        name="Context menu button", default='DEFAULT', update=_update_view_keymap, items=MENU_BUTTON_ITEMS,
+        name="上下文菜单按键", default='DEFAULT', update=_update_view_keymap, items=MENU_BUTTON_ITEMS,
         description="Mouse button that opens the context menu")
     mouse_middle: bpy.props.EnumProperty(
-        name="Middle button action", default='DEFAULT', update=_update_view_keymap,
+        name="中键操作", default='DEFAULT', update=_update_view_keymap,
         items=(('DEFAULT', "Keep current keymap", "Do not change the middle mouse button (it follows the two settings above)"),
                ('NONE', "Nothing", "A middle click does nothing (it no longer orbits)"),
                ('PAN', "Pan", "Pan the view"),
@@ -707,49 +705,49 @@ class DESSIN_AP_prefs(bpy.types.AddonPreferences):
                ('CUSTOM', "Custom command / macro", "Run the command(s) typed below")),
         description="What the middle mouse button does. The orbit / context menu settings above take priority when they use the middle button")
     mouse_middle_op: bpy.props.StringProperty(
-        name="Command", default="", update=_update_view_keymap,
+        name="命令", default="", update=_update_view_keymap,
         description="One or several Blender commands separated by ';', e.g. view3d.view_selected ; "
                     "wm.call_menu(name='VIEW3D_MT_add'). Tip: right-click a button in Blender > Copy Python Command")
     cmd_line: bpy.props.BoolProperty(
-        name="Command line", default=True, update=_update_cmd_line,
+        name="命令行", default=True, update=_update_cmd_line,
         description="Shows a command bar at the bottom of the 3D viewport: prompt and options of the active tool, "
                     "and a field to type the name of a command")
     cmd_type: bpy.props.BoolProperty(
-        name="Quick Type: start a command by typing", default=False, update=_update_cmd_line,
+        name="快速输入：输入即可启动命令", default=False, update=_update_cmd_line,
         description="Quick Type: typing a letter in the 3D viewport starts the command line with that letter (Enter or Space to run), "
                     "like Rhino / AutoCAD. While it is on, the letters no longer trigger Blender's own shortcuts there; "
                     "turn it off to get them back (Space still opens the command line)")
     cmd_type_ortho: bpy.props.BoolProperty(
-        name="Quick Type in 2D views", default=False, update=_update_cmd_line,
+        name="2D 视图中的快速输入", default=False, update=_update_cmd_line,
         description="Quick Type turns on by itself in the orthographic views (Top, Front, Right...), like AutoCAD, and off "
                     "again in perspective, where the letters keep Blender's shortcuts. The Quick Type button stays the "
                     "manual switch for all views")
     ortho_wire: bpy.props.BoolProperty(
-        name="Wireframe in 2D views by default", default=True,
+        name="2D 视图默认线框", default=True,
         description="Going to an orthographic view (Top, Front, Right...) switches the viewport to Wireframe, like a 2D "
                     "drawing. It is only the starting shading: you can still change it in the 2D view. Going back to "
                     "perspective restores the shading you had")
     cmd_size: bpy.props.IntProperty(
-        name="Command bar size", default=100, min=40, max=250, subtype='PERCENTAGE', update=_update_cmd_line,
+        name="命令栏大小", default=100, min=40, max=250, subtype='PERCENTAGE', update=_update_cmd_line,
         description="Size of the command bar text and pill (lower it if it looks too big on your screen)")
     mode_icons: bpy.props.BoolProperty(
-        name="Mode bar: icons only", default=False, update=_update_cmd_line,
+        name="模式栏：仅图标", default=False, update=_update_cmd_line,
         description="Always show the mode buttons at the bottom right of the 3D viewport (Grid Snap, Ortho, Polar, OSnap, "
                     "SmartTrack, Gizmo, Auto CPlane, Quick Type) as icons, even when the viewport is wide. "
                     "Off: they show their names and only turn into icons when the viewport gets narrow")
     cmd_key: bpy.props.EnumProperty(
-        name="Open with", items=CMD_KEY_ITEMS, default='SPACE', update=_update_cmd_line,
+        name="打开方式", items=CMD_KEY_ITEMS, default='SPACE', update=_update_cmd_line,
         description="Key that opens the command line in the 3D viewport")
     curve_points: bpy.props.BoolProperty(
-        name="Show control points of selected curves", default=True,
+        name="显示所选曲线的控制点", default=True,
         description="Shows the anchor / control points of the selected curves in the 3D viewport, like « Points On » in Rhino "
                     "(Tab: edit them)")
     rclick_enter: bpy.props.BoolProperty(
-        name="Enable quick secondary click as return key", default=True,
+        name="启用快速次键点击作为回车键", default=True,
         description="By default secondary click (right click) displays the context menu. "
                     "Enabled: a quick right click acts as the return key while a command runs; dragging still orbits")
     mouse_menu_tol: bpy.props.IntProperty(
-        name="Movement tolerance", default=6, min=1, max=50, subtype='PIXEL', update=_update_nav_inputs,
+        name="移动容差", default=6, min=1, max=50, subtype='PIXEL', update=_update_nav_inputs,
         description="Pixels the mouse can move during a right click before it counts as a drag (orbit)")
 
     # ---- Préférences : une section par sujet, dans l'ordre où l'on s'en sert ----
@@ -770,10 +768,9 @@ class DESSIN_AP_prefs(bpy.types.AddonPreferences):
 
     def _draw_presets(self, layout):
         now = workflow_preset_of(self)
-        layout.label(text="Find your habits in one click. A preset only sets options that stay editable below.  "
-                          "Current workflow: " + (dict(PRESET_STYLES)[now] if now else "custom"), icon='INFO')
+        layout.label(text="一键匹配你的使用习惯。预设只设置下方仍可编辑的选项。当前工作流：" + (dict(PRESET_STYLES)[now] if now else "自定义"), icon='INFO')
         row = layout.row(align=True)
-        row.label(text="Workflow")
+        row.label(text="工作流")
         for style, name in PRESET_STYLES:
             op = row.operator(DESSIN_OT_apply_preset.bl_idname, text=name, depress=(now == style))
             op.style = style
@@ -785,36 +782,31 @@ class DESSIN_AP_prefs(bpy.types.AddonPreferences):
         lancent plus les raccourcis de Blender (ou l'inverse). Deux lignes : un libellé ne passe pas à la ligne."""
         col = layout.column(align=True)
         if self.cmd_type:
-            col.label(text="Quick Type is on: typing a letter in the viewport starts a command, so letters no longer "
-                           "run Blender's shortcuts.", icon='EVENT_Q')
-            col.label(text="To get Blender's shortcuts back, turn off the Quick Type switch at the end of the "
-                           "command line, or press Shift + Q.", icon='BLANK1')
+            col.label(text="快速输入已开启：在视口中输入字母会启动命令，因此字母不再触发 Blender 快捷键。", icon='EVENT_Q')
+            col.label(text="要恢复 Blender 快捷键，请关闭命令行末尾的快速输入开关，或按 Shift + Q。", icon='BLANK1')
         elif self.cmd_type_ortho:
-            col.label(text="Quick Type is on in 2D views: typing a letter there starts a command instead of a "
-                           "Blender shortcut.", icon='EVENT_Q')
-            col.label(text="To change it, use the Quick Type switch at the end of the command line, or press Shift + Q.",
+            col.label(text="2D 视图中的快速输入已开启：输入字母会启动命令，而不是 Blender 快捷键。", icon='EVENT_Q')
+            col.label(text="要更改它，请使用命令行末尾的快速输入开关，或按 Shift + Q。",
                       icon='BLANK1')
         else:
             kname = {k: n for k, n, _d in CMD_KEY_ITEMS}.get(self.cmd_key, "")
-            col.label(text="Quick Type is off: letters keep Blender's shortcuts" +
-                           (" and " + kname + " opens the command line." if self.cmd_key != 'NONE' else "."),
+            col.label(text="快速输入已关闭：字母保留 Blender 快捷键" +
+                           ("，" + kname + " 打开命令行。" if self.cmd_key != 'NONE' else "。"),
                       icon='EVENT_Q')
-            col.label(text="To start a command by typing its first letter, turn on the Quick Type switch at the end "
-                           "of the command line, or press Shift + Q.", icon='BLANK1')
+            col.label(text="要输入首字母启动命令，请打开命令行末尾的快速输入开关，或按 Shift + Q。", icon='BLANK1')
 
     def _draw_appearance(self, layout):
         col = layout.column(align=True)        # (deux lignes : un libellé de Blender ne passe pas à la ligne)
-        col.label(text="The Wanderer themes are no longer included in the add-on.", icon='INFO')
-        col.label(text="Get them from the Blender Extensions website (extensions.blender.org) or next to the add-on on "
-                       "the GitHub releases page,", icon='BLANK1')
-        col.label(text="then choose one in Preferences > Themes.", icon='BLANK1')
+        col.label(text="Wanderer 主题已不再包含在插件中。", icon='INFO')
+        col.label(text="可从 Blender 扩展网站（extensions.blender.org）或插件旁的 GitHub 发布页获取，", icon='BLANK1')
+        col.label(text="然后在偏好设置 > 主题中选择一个。", icon='BLANK1')
         col = self._split(layout)
         col.prop(self, "icon_palette")
         col.prop(self, "language")
         if lang() != pref_applied_language():
-            layout.label(text="Applying the language... If the names do not change, restart Blender.", icon='INFO')
+            layout.label(text="正在应用语言…如果名称未改变，请重启 Blender。", icon='INFO')
         else:
-            layout.label(text="The language is applied at once. If a name stays in the previous language, restart Blender.")
+            layout.label(text="语言会立即应用。如果名称仍是旧语言，请重启 Blender。")
         layout.prop(self, "rich_tooltips")
 
     def _draw_navigation(self, layout):
@@ -825,37 +817,36 @@ class DESSIN_AP_prefs(bpy.types.AddonPreferences):
         col.prop(self, "nav_auto_depth")
         col.prop(self, "nav_dblclick_all")
         layout.separator()
-        layout.label(text="Mouse buttons")
+        layout.label(text="鼠标按键")
         col = self._split(layout)                 # même colonne de libellés pour les trois réglages
         col.prop(self, "mouse_orbit")
-        row = col.row(heading="Context menu button")
+        row = col.row(heading="上下文菜单按键")
         row.menu(DESSIN_MT_mouse_menu.bl_idname, text=next(n for i, n, _d in MENU_BUTTON_ITEMS if i == self.mouse_menu))
         if self.mouse_menu == 'RIGHT_CLICK':
-            col.prop(self, "mouse_menu_tol", text="Movement tolerance (px)")
+            col.prop(self, "mouse_menu_tol", text="移动容差（像素）")
         col.prop(self, "mouse_middle")
         if self.mouse_middle == 'DEFAULT' and self.nav_style == 'RHINO' and self.mouse_orbit == 'RIGHT':
-            col.label(text="Rhino style: the middle button does nothing (orbit and pan use the right button)", icon='INFO')
+            col.label(text="Rhino 风格：中键无操作（环绕和平移使用右键）", icon='INFO')
         if self.mouse_middle == 'CUSTOM':
             col.prop(self, "mouse_middle_op")
-        layout.label(text="By default secondary click (right click) displays the context menu.")
+        layout.label(text="默认情况下，次键点击（右键）显示上下文菜单。")
         layout.prop(self, "rclick_enter")         # hors de la colonne « property split » : case alignée à gauche
         if mouse_conflict():
-            layout.label(text="Orbit and context menu use the same button: the context menu wins.", icon='ERROR')
+            layout.label(text="环绕和上下文菜单使用同一按键：上下文菜单优先。", icon='ERROR')
         if self.mouse_middle != 'DEFAULT' and 'MIDDLE' in (self.mouse_orbit, self.mouse_menu):
-            layout.label(text="The middle button is already used by the orbit / context menu setting above.", icon='ERROR')
+            layout.label(text="中键已被上方的环绕/上下文菜单设置占用。", icon='ERROR')
         layout.separator()
         layout.prop(self, "quad_shared_bars")
-        layout.label(text="Orthographic side views (Front, Top, Right...): the orbit button pans, like in Rhino and AutoCAD")
+        layout.label(text="正交侧视图（前、顶、右…）：环绕键执行平移，与 Rhino 和 AutoCAD 相同")
         row = layout.row()
         row.prop(self, "view_persp")
         sub = row.row()
         sub.enabled = self.view_persp
         sub.prop(self, "view_persp_mods", text="")
-        layout.label(text="The side views use the orbit button chosen above (middle button if kept as is). "
-                          "Perspective views orbit as before.")
+        layout.label(text="侧视图使用上方选定的环绕按键（保持原样则为中键）。透视视图照常环绕。")
 
     def _draw_command_line(self, layout):
-        layout.label(text="Type a command name or alias, then Enter or Space, like in AutoCAD and Rhino.", icon='INFO')
+        layout.label(text="输入命令名或别名，然后回车或空格，与 AutoCAD 和 Rhino 类似。", icon='INFO')
         layout.prop(self, "cmd_line")
         col = layout.column(align=True)
         col.enabled = self.cmd_line
@@ -865,11 +856,10 @@ class DESSIN_AP_prefs(bpy.types.AddonPreferences):
         col.prop(self, "cmd_key")
         col.prop(self, "cmd_size")
         layout.prop(self, "mode_icons")           # (la barre de modes reste affichée sans la ligne de commande)
-        layout.label(text="Examples: rec, c, pl, m, trim, zoom  ·  Tab completes  ·  Enter / Space on an empty line "
+        layout.label(text="示例：rec、c、pl、m、trim、zoom · Tab 补全 · 空行上按回车/空格 "
                           "repeats the last command.")
         layout.separator()
-        layout.label(text="Your own aliases, like AliasEdit in AutoCAD and Rhino (command line: aliasedit). "
-                          "They come before the built-in ones.", icon='INFO')
+        layout.label(text="自定义别名，类似 AutoCAD 和 Rhino 的 AliasEdit（命令行：aliasedit）。它们优先于内置别名。", icon='INFO')
         draw_aliases(layout, self)
 
     def _draw_drawing(self, layout):
@@ -892,25 +882,24 @@ class DESSIN_AP_prefs(bpy.types.AddonPreferences):
         col = layout.column(align=True)
         col.prop(self, "copy_key")
         if self.copy_key == 'ALT' and _alt_emulates_mouse():
-            col.label(text="Alt also emulates the middle button (Blender: Input > Emulate 3 Button Mouse): use Shift, "
-                           "or change that setting", icon='ERROR')
+            col.label(text="Alt 也模拟中键（Blender：输入 > 模拟三键鼠标）：请使用 Shift，或更改该设置", icon='ERROR')
         col.prop(self, "gumball_rot90")
         col.prop(self, "gumball_mirror")
         col.prop(self, "gumball_step")
         col.prop(self, "gumball_line")
         col.prop(self, "gumball_reach")
         col.prop(self, "gumball_snap_from")
-        col.label(text="Size: Gizmo panel, Wanderer tab of the sidebar.")
+        col.label(text="大小：侧栏 Wanderer 标签的 Gizmo 面板。")
 
     def _draw_toolbar(self, layout):
         layout.prop(self, "show_toolbar_tools")
         layout.prop(self, "remap_grs")
-        layout.label(text="The W button next to Select switches the toolbar between the Wanderer tools and Blender's tools.", icon='INFO')
+        layout.label(text="选择按钮旁的 W 按钮可在 Wanderer 工具与 Blender 工具之间切换工具栏。", icon='INFO')
         layout.separator()
-        layout.label(text="Wanderer tools in the toolbar (checked = shown; hidden tools stay in the command line and the Wanderer tab)")
+        layout.label(text="工具栏中的 Wanderer 工具（勾选 = 显示；隐藏的工具仍保留在命令行和 Wanderer 标签中）")
         self._draw_toolbar_families(layout)
         layout.separator()
-        layout.label(text="Blender's main toolbar tools (checked = shown)")
+        layout.label(text="Blender 主工具栏工具（勾选 = 显示）")
         col = layout.column(align=True)
         for key in list(HIDE_NATIVE_PREFIXES) + list(HIDE_TOOL_GROUPS):
             col.prop(self, key)
@@ -954,18 +943,17 @@ class DESSIN_AP_prefs(bpy.types.AddonPreferences):
     def _draw_performance(self, layout):
         col = layout.column(align=True)
         col.prop(self, "snap_budget")
-        col.label(text="Very large scenes: heavy objects are read when the cursor passes over them. 0 = no limit.")
+        col.label(text="超大场景：光标经过重型对象时才读取。0 = 不限制。")
         col = layout.column(align=True)
         col.prop(self, "curve_quality")
-        col.label(text="Sides given to circles, arcs and curves by Extrude, Planar Surface, Revolve, Trim...")
+        col.label(text="挤出、平面曲面、旋转、修剪等生成的圆、圆弧和曲线的边数…")
         layout.prop(self, "far_warning")
 
     def _draw_shortcuts(self, layout):
         top = layout.row(align=True)
         top.prop(self, "search", icon='VIEWZOOM', text="")
-        top.operator(DESSIN_OT_shortcuts_clear.bl_idname, icon='X', text="Clear all")
-        layout.label(text="Shortcuts: click a field, then press the key (Backspace over a field: clear). "
-                          "They switch to the tool from the 3D viewport.")
+        top.operator(DESSIN_OT_shortcuts_clear.bl_idname, icon='X', text="全部清除")
+        layout.label(text="快捷键：点击字段后按键（在字段上按退格清除）。它们会从 3D 视口切换到对应工具。")
         flt = self.search.strip().lower()
         for section, tools in shortcut_tools():
             rows = [(lab, tid) for lab, tid in tools if flt in lab.lower() or flt in section.lower()]
@@ -990,15 +978,15 @@ class DESSIN_AP_prefs(bpy.types.AddonPreferences):
                         cell.active = kmi.active
                         cell.prop(kmi, "type", text="", full_event=True)
 
-    PANELS = (("presets", "Presets", False, "_draw_presets"),
-              ("appearance", "Appearance: icons, language", False, "_draw_appearance"),
-              ("navigation", "Navigation and mouse", False, "_draw_navigation"),
-              ("command", "Command line and aliases", False, "_draw_command_line"),
-              ("drawing", "Drawing: crosshair and behavior", True, "_draw_drawing"),
+    PANELS = (("presets", "预设", False, "_draw_presets"),
+              ("appearance", "外观：图标与语言", False, "_draw_appearance"),
+              ("navigation", "导航与鼠标", False, "_draw_navigation"),
+              ("command", "命令行与别名", False, "_draw_command_line"),
+              ("drawing", "绘图：十字光标与行为", True, "_draw_drawing"),
               ("gumball", "Gizmo", True, "_draw_gumball"),
-              ("toolbar", "Toolbar", True, "_draw_toolbar"),
-              ("perf", "Performance and precision", True, "_draw_performance"),
-              ("shortcuts", "Shortcuts", True, "_draw_shortcuts"))
+              ("toolbar", "工具栏", True, "_draw_toolbar"),
+              ("perf", "性能与精度", True, "_draw_performance"),
+              ("shortcuts", "快捷键", True, "_draw_shortcuts"))
 
     def draw(self, context):
         layout = self.layout

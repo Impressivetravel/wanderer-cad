@@ -1175,8 +1175,7 @@ def quad_grid_any(context):
 class DESSIN_OT_quad_sidebar(bpy.types.Operator):
     bl_idname = "dessin.quad_sidebar"
     bl_label = "Sidebar (4 views)"
-    bl_description = ("In the 4 views, N shows or hides one sidebar for the four views, laid over their right edge "
-                      "(it belongs to the top-right view and takes no space from the others)")
+    bl_description = ("在四视图中，N 显示或隐藏一个覆盖四个视图右边缘的侧栏（属于右上视图，不占用其他视图空间）")
     bl_options = {'INTERNAL'}
 
     @classmethod
@@ -1245,9 +1244,7 @@ def quad_leave_then(context, then):
 class DESSIN_OT_quad_view(bpy.types.Operator):
     bl_idname = "dessin.quad_view"
     bl_label = "4 Views"
-    bl_description = ("Splits the 3D view into four views like Rhino: Top, Perspective, Front, Right, each with its own "
-                      "display (the menu of its title). The bottom bars stay once, centered under the four views. Again, "
-                      "or a double-click on the title of a view: back to one view")
+    bl_description = ("像 Rhino 一样把 3D 视图分成四个：顶、透视、前、右，各自独立显示（由其标题菜单设置）。底部栏仍只保留一条，居中于四视图下方。再次执行或双击视图标题：回到单视图")
     bl_options = {'REGISTER'}
 
     mode: bpy.props.EnumProperty(name="Mode", default='TOGGLE', options={'SKIP_SAVE'},
@@ -1281,7 +1278,7 @@ class DESSIN_OT_quad_view(bpy.types.Operator):
 class DESSIN_OT_quad_display(bpy.types.Operator):
     bl_idname = "dessin.quad_display"
     bl_label = "View Display"
-    bl_description = "Display of this view only: wireframe, shaded, textures or rendered (each of the 4 views has its own)"
+    bl_description = "仅此视图的显示方式：线框、着色、贴图或渲染（4 个视图各自独立）"
     bl_options = {'REGISTER'}
 
     display: bpy.props.EnumProperty(name="Display", items=QUAD_DISPLAY_ITEMS, default='SOLID')

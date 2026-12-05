@@ -627,9 +627,7 @@ def revolve_surface(paths, origin, axis, angle_deg, cap=True):
 class _RevolveBody(DessinTransform):
     bl_idname = "dessin.revolve"
     bl_label = "Revolve"
-    bl_description = ("Revolves curves around an axis defined by two points: select the curves, Enter, "
-                      "axis start, axis end, then Enter for a full circle or type the angle (C: cap ends, D: delete input, "
-                      "H: History, keeps an editable Screw modifier)")
+    bl_description = ("绕两点确定的轴旋转曲线：选曲线，回车，轴起点、轴终点，然后回车转整圈或输入角度（C：封盖两端，D：删除输入，H：历史，保留可编辑螺旋修改器）")
 
     TITLE = "Revolve"
     NEEDED = 3
@@ -1074,8 +1072,7 @@ def nest_groups(groups):
 class ExtrudeCrvLogic(DessinTransform):
     bl_idname = "dessin.extrude_crv"
     bl_label = "Extrude Curve"
-    bl_description = ("Extrudes curves, outlines or flat surfaces into a volume: select them, Enter, base point, then the height "
-                      "(mouse or typed value, Enter). C: Solid Yes / No (No: the surface only, without caps), D: delete the input")
+    bl_description = ("把曲线、轮廓或平面曲面挤出为体积：选中后回车，点基点，然后设置高度（鼠标或输入，回车）。C：实体 是 / 否（否：仅曲面，无封盖），D：删除输入")
 
     TITLE = "Extrude"
     NEEDED = 2
@@ -1387,9 +1384,7 @@ class DESSIN_OT_extrude_crv(ExtrudeCrvLogic):
     """Classe enregistrée (les sous-classes héritent de ExtrudeCrvLogic, non enregistrée : Blender perd le poll d'un parent enregistré)."""
     bl_idname = "dessin.extrude_crv"
     bl_label = "Extrude Curve"
-    bl_description = ("Like ExtrudeCrv: extrudes curves, outlines or flat surfaces into a volume: select them, Enter, base point, "
-                      "then the height (mouse or typed value, Enter). C: Solid Yes / No (No: the surface only, without caps), D: delete the input, B: both sides, "
-                      "T: tapered (draft angle, Tab to type it), P: to point, H: History (keeps an editable modifier)")
+    bl_description = ("类似 ExtrudeCrv：把曲线、轮廓或平面曲面挤出为体积：选中后回车，点基点，然后设置高度（鼠标或输入，回车）。C：实体 是 / 否（否：仅曲面，无封盖），D：删除输入，B：两侧，T：锥形（拔模角，Tab 输入），P：到点，H：历史（保留可编辑修改器）")
     EXTRA_OPTS = True
 
 
@@ -1475,10 +1470,7 @@ def face_pick_object(context, obj, face_index):
 class DESSIN_OT_extrude_srf(ExtrudeCrvLogic):
     bl_idname = "dessin.extrude_srf"
     bl_label = "Extrude Surface"
-    bl_description = ("Extrudes surfaces (faces) into a solid along their normal: select them, or click a face of a solid or "
-                      "a polysurface (like a sub-object face in Rhino), Enter, base point, then the height "
-                      "(mouse or typed value, Enter). C: Solid Yes / No (No: the surface only, without caps), D: delete the input, "
-                      "H: History (keeps an editable modifier)")
+    bl_description = ("沿法线把曲面（面）挤出为实体：选中它们，或点击实体/多重曲面的一个面（类似 Rhino 的子对象面），回车，点基点，然后设置高度（鼠标或输入，回车）。C：实体 是 / 否（否：仅曲面，无封盖），D：删除输入，H：历史（保留可编辑修改器）")
     NO_SELECTION = "Select the surfaces to extrude first"
 
     # ---- faces de solides / polysurfaces : un clic choisit la face, comme Ctrl+Maj+clic dans Rhino ----
@@ -1686,8 +1678,7 @@ class _ProfileOp:
 class DESSIN_OT_loft(_ProfileOp, bpy.types.Operator):
     bl_idname = "dessin.loft"
     bl_label = "Loft"
-    bl_description = ("Creates a surface through curves, in the order you clicked them "
-                      "(options: closed loft, straight or smooth sections, cap, delete input)")
+    bl_description = ("按点击顺序通过曲线生成曲面（选项：闭合放样、直纹或光滑截面、封盖、删除输入）")
     bl_options = {'REGISTER', 'UNDO'}
 
     style: bpy.props.EnumProperty(name="Style", default='SMOOTH',
@@ -1800,7 +1791,7 @@ def extrude_along_surface(path, sections, cap=True):
 class DESSIN_OT_extrude_path(_ProfileOp, bpy.types.Operator):
     bl_idname = "dessin.extrude_path"
     bl_label = "Extrude Along Curve"
-    bl_description = ("Extrudes a profile along a path curve (the profile keeps its orientation): click the path first, then the profile; Enter")
+    bl_description = ("沿路径曲线挤出轮廓（轮廓保持方向）：先点路径，再点轮廓；回车")
     bl_options = {'REGISTER', 'UNDO'}
 
     cap: bpy.props.BoolProperty(name="Cap ends", default=True, description="Closes the ends when the profile is closed (solid)")
@@ -1834,14 +1825,14 @@ class DESSIN_OT_extrude_path(_ProfileOp, bpy.types.Operator):
 class DESSIN_OT_sweep1(_SweepBase, bpy.types.Operator):
     bl_idname = "dessin.sweep1"
     bl_label = "Sweep 1 Rail"
-    bl_description = "Sweeps cross-sections along one rail: click the rail first, then the cross-sections; Enter"
+    bl_description = "沿一条轨道扫掠截面：先点轨道，再点截面；回车"
     NRAILS = 1
 
 
 class DESSIN_OT_sweep2(_SweepBase, bpy.types.Operator):
     bl_idname = "dessin.sweep2"
     bl_label = "Sweep 2 Rails"
-    bl_description = "Sweeps cross-sections between two rails: click the two rails first, then the cross-sections; Enter"
+    bl_description = "在两条轨道之间扫掠截面：先点两条轨道，再点截面；回车"
     NRAILS = 2
 
 
@@ -1997,8 +1988,7 @@ def planar_surfaces(paths):
 class DESSIN_OT_planar_srf(_ProfileOp, bpy.types.Operator):
     bl_idname = "dessin.planar_srf"
     bl_label = "Planar Surface"
-    bl_description = ("Creates planar surfaces from closed planar curves (curves inside another one become holes): "
-                      "click the curves (or select them first), then Enter / Space")
+    bl_description = ("由闭合平面曲线生成平面曲面（内部曲线成为孔）：点曲线（或先选好），然后回车 / 空格")
     bl_options = {'REGISTER', 'UNDO'}
 
     delete_input: bpy.props.BoolProperty(name="Delete input", default=False)

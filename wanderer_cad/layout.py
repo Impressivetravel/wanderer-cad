@@ -2383,8 +2383,7 @@ def _layout_by_name(name):
 class DESSIN_OT_layout_new(bpy.types.Operator):
     bl_idname = "dessin.layout_new"
     bl_label = "New Layout"
-    bl_description = ("Creates a layout: a paper sheet with viewports of the model at scale, a title block, "
-                      "and vector PDF / SVG / DXF export")
+    bl_description = ("创建布局：带模型视口（按比例）、标题栏的图纸，并可导出矢量 PDF / SVG / DXF")
     bl_options = {'REGISTER', 'UNDO'}
 
     name: bpy.props.StringProperty(name="Name", default="Layout")
@@ -2442,7 +2441,7 @@ _LAST_TAB = {"name": None, "time": 0.0}
 class DESSIN_OT_layout_open(bpy.types.Operator):
     bl_idname = "dessin.layout_open"
     bl_label = "Open Layout"
-    bl_description = "Shows this layout (paper space). Double-click its tab to rename it"
+    bl_description = "显示此布局（图纸空间）。双击其标签可重命名"
     bl_options = {'INTERNAL'}
 
     name: bpy.props.StringProperty(options={'SKIP_SAVE'})
@@ -2471,7 +2470,7 @@ class DESSIN_OT_layout_open(bpy.types.Operator):
 class DESSIN_OT_layout_close(bpy.types.Operator):
     bl_idname = "dessin.layout_close"
     bl_label = "Model Space"
-    bl_description = "Leaves the layout and goes back to the model, with the view you had"
+    bl_description = "离开布局并返回模型，视图保持不变"
     bl_options = {'INTERNAL'}
 
     def execute(self, context):
@@ -2483,7 +2482,7 @@ class DESSIN_OT_layout_close(bpy.types.Operator):
 class DESSIN_OT_layout_next(bpy.types.Operator):
     bl_idname = "dessin.layout_next"
     bl_label = "Next Layout"
-    bl_description = "Opens the next layout (from the model: the first one)"
+    bl_description = "打开下一个布局（从模型进入时为第一个）"
     bl_options = {'INTERNAL'}
 
     def execute(self, context):
@@ -2501,7 +2500,7 @@ class DESSIN_OT_layout_next(bpy.types.Operator):
 class DESSIN_OT_layout_rename(bpy.types.Operator):
     bl_idname = "dessin.layout_rename"
     bl_label = "Rename Layout"
-    bl_description = "Renames this layout"
+    bl_description = "重命名此布局"
     bl_options = {'REGISTER', 'UNDO'}
 
     name: bpy.props.StringProperty(options={'SKIP_SAVE'})
@@ -2531,7 +2530,7 @@ class DESSIN_OT_layout_rename(bpy.types.Operator):
 class DESSIN_OT_layout_delete(bpy.types.Operator):
     bl_idname = "dessin.layout_delete"
     bl_label = "Delete Layout"
-    bl_description = "Deletes this layout and everything drawn on it (the model is not touched)"
+    bl_description = "删除此布局及其上所有绘制内容（不影响模型）"
     bl_options = {'REGISTER', 'UNDO'}
 
     name: bpy.props.StringProperty(options={'SKIP_SAVE'})
@@ -2569,8 +2568,7 @@ class DESSIN_OT_layout_delete(bpy.types.Operator):
 class DESSIN_OT_layout_erase(bpy.types.Operator):
     bl_idname = "dessin.layout_erase"
     bl_label = "Delete"
-    bl_description = ("Layout: deletes the selected objects. A viewport goes with its linework and the dimensions placed on it, "
-                      "in a single undo step")
+    bl_description = ("布局：删除所选对象。视口会连同其线条和放置其上的尺寸一起删除，单步可撤销")
     bl_options = {'REGISTER', 'UNDO'}
 
     confirm: bpy.props.BoolProperty(default=False, options={'SKIP_SAVE', 'HIDDEN'})
@@ -2625,7 +2623,7 @@ def erase_keys_unregister():
 class DESSIN_OT_layout_duplicate(bpy.types.Operator):
     bl_idname = "dessin.layout_duplicate"
     bl_label = "Duplicate Layout"
-    bl_description = "Makes a copy of this layout: same sheet, same viewports, same annotations"
+    bl_description = "复制此布局：相同图纸、相同视口、相同标注"
     bl_options = {'REGISTER', 'UNDO'}
 
     name: bpy.props.StringProperty(options={'SKIP_SAVE'})
@@ -2675,7 +2673,7 @@ class DESSIN_OT_layout_duplicate(bpy.types.Operator):
 class DESSIN_OT_layout_page_setup(bpy.types.Operator):
     bl_idname = "dessin.layout_page_setup"
     bl_label = "Page Setup"
-    bl_description = "Paper size, orientation, margin and title block of the current layout"
+    bl_description = "当前布局的纸张大小、方向、边距和标题栏"
     bl_options = {'REGISTER', 'UNDO'}
 
     @classmethod
@@ -2723,8 +2721,7 @@ def active_detail(context):
 class DESSIN_OT_layout_detail(DessinBase):
     bl_idname = "dessin.layout_detail"
     bl_label = "Viewport"
-    bl_description = ("Layout: draws a viewport of the model on the sheet (first corner, then opposite corner). "
-                      "The view is the one chosen in the Layout panel; the scale is fitted, then set in the panel")
+    bl_description = ("布局：在图纸上绘制模型视口（第一角，再对角）。视图为布局面板中所选，比例先自动适配，再在面板中设置")
 
     TITLE = "Viewport"
     CORNER_STAGES = (1,)
@@ -2784,7 +2781,7 @@ class DESSIN_OT_layout_detail(DessinBase):
 class DESSIN_OT_detail_add(bpy.types.Operator):
     bl_idname = "dessin.detail_add"
     bl_label = "Add Viewport"
-    bl_description = "Adds a viewport with this view in the middle of the free area of the sheet (move and resize it afterwards)"
+    bl_description = "在图纸空白区域中央添加使用此视图的视口（之后再移动和调整大小）"
     bl_options = {'REGISTER', 'UNDO'}
 
     view: bpy.props.EnumProperty(name="View", items=VIEW_ITEMS[:-1], default='TOP')
@@ -2809,7 +2806,7 @@ class DESSIN_OT_detail_add(bpy.types.Operator):
 class DESSIN_OT_detail_update(bpy.types.Operator):
     bl_idname = "dessin.detail_update"
     bl_label = "Update Viewports"
-    bl_description = "Redraws the viewports from the model (the selected ones, or all of them)"
+    bl_description = "从模型重绘视口（所选视口或全部）"
     bl_options = {'REGISTER', 'UNDO'}
 
     all: bpy.props.BoolProperty(name="All", default=False, options={'SKIP_SAVE'})
@@ -2834,8 +2831,7 @@ class DESSIN_OT_detail_update(bpy.types.Operator):
 class DESSIN_OT_detail_fit(bpy.types.Operator):
     bl_idname = "dessin.detail_fit"
     bl_label = "Fit Viewport"
-    bl_description = ("Frames the whole model in the selected viewports: centers it and picks the largest standard scale that fits "
-                      "(Keep scale: only centers)")
+    bl_description = ("在所选视口中框选整个模型：居中并选择能容纳的最大标准比例（保持比例：仅居中）")
     bl_options = {'REGISTER', 'UNDO'}
 
     keep_scale: bpy.props.BoolProperty(name="Keep scale", default=False, options={'SKIP_SAVE'})
@@ -2864,8 +2860,8 @@ class DESSIN_OT_detail_fit(bpy.types.Operator):
 class DESSIN_OT_detail_scale(bpy.types.Operator):
     bl_idname = "dessin.detail_scale"
     bl_label = "Viewport Scale"
-    bl_description = ("Sets the scale of the selected viewports: type 1:20, 1/50, 2:1, or just 25 for 1:25; "
-                      "or an architectural scale such as 1/4\" = 1'-0\" or 1\" = 10'")
+    bl_description = ("设置所选视口的比例：输入 1:20、1/50、2:1，或直接输入 25 表示 1:25；"
+                      "也支持建筑比例，如 1/4\" = 1'-0\" 或 1\" = 10'")
     bl_options = {'REGISTER', 'UNDO'}
 
     text: bpy.props.StringProperty(name="Scale", default="1:10")
@@ -2920,8 +2916,7 @@ _model_view_items.cache = []
 class DESSIN_OT_detail_view_set(bpy.types.Operator):
     bl_idname = "dessin.detail_view_set"
     bl_label = "Use a Model View"
-    bl_description = ("Shows in the selected viewport a view copied from the model: the 3D view you had before opening the layout, "
-                      "or one of the named views (a perspective view stays in perspective)")
+    bl_description = ("在所选视口中显示从模型复制的视图：打开布局前的 3D 视图，或某个命名视图（透视视图保持透视）")
     bl_options = {'REGISTER', 'UNDO'}
 
     source: bpy.props.EnumProperty(name="View", items=_model_view_items)
@@ -2985,7 +2980,7 @@ class DESSIN_OT_detail_view_set(bpy.types.Operator):
 class DESSIN_OT_detail_layer(bpy.types.Operator):
     bl_idname = "dessin.detail_layer"
     bl_label = "Hide / Show Layer in Viewport"
-    bl_description = "Hides or shows this layer of the model in the selected viewports only"
+    bl_description = "仅在所选视口中隐藏或显示模型的此图层"
     bl_options = {'REGISTER', 'UNDO'}
 
     layer: bpy.props.StringProperty(options={'SKIP_SAVE'})
@@ -3012,9 +3007,7 @@ class DESSIN_OT_detail_layer(bpy.types.Operator):
 class DESSIN_OT_detail_pan(bpy.types.Operator):
     bl_idname = "dessin.detail_pan"
     bl_label = "Pan Viewport"
-    bl_description = ("Works inside a viewport, like model space in AutoCAD: double-click inside it (or MS), then drag to pan "
-                      "the model; wheel: next / previous standard scale. Double-click outside, Enter, Esc or right-click: "
-                      "back to the sheet")
+    bl_description = ("像 AutoCAD 的模型空间一样在视口内工作：双击视口内部（或按 MS），然后拖动平移模型；滚轮：下一个 / 上一个标准比例。双击外部、回车、Esc 或右键：返回图纸")
     bl_options = {'REGISTER', 'UNDO'}
 
     pick: bpy.props.BoolProperty(default=False, options={'SKIP_SAVE', 'HIDDEN'})     # lancé par un double-clic dans la vue
@@ -3144,8 +3137,7 @@ class DESSIN_OT_detail_pan(bpy.types.Operator):
 class DESSIN_OT_detail_text_match(bpy.types.Operator):
     bl_idname = "dessin.detail_text_match"
     bl_label = "Match Model Text Height"
-    bl_description = ("Sets the text height of the model dimensions so that they print at the height typed here, "
-                      "in the scale of the selected viewport (the dimensions of the model are rebuilt)")
+    bl_description = ("设置模型尺寸的文字高度，使其按所选视口比例、以此处输入的高度打印（模型尺寸会重建）")
     bl_options = {'REGISTER', 'UNDO'}
 
     height: bpy.props.FloatProperty(name="Height on paper (mm)", default=2.5, min=0.5, max=50.0)
@@ -3267,8 +3259,7 @@ class _LayoutExport:
 class DESSIN_OT_layout_export_pdf(_LayoutExport, bpy.types.Operator):
     bl_idname = "dessin.layout_export_pdf"
     bl_label = "Export PDF"
-    bl_description = ("Vector PDF at the exact paper size, one page per layout: print it at 100 % (no fit to page) "
-                      "and the drawing is at scale")
+    bl_description = ("按精确纸张尺寸输出矢量 PDF，每个布局一页：以 100% 打印（不缩放适配），图纸即为实际比例")
     EXT = ".pdf"
     filter_glob: bpy.props.StringProperty(default="*.pdf", options={'HIDDEN'})
     open_after: bpy.props.BoolProperty(name="Open the PDF", default=True, description="Opens the file once written (to check it or print it)")
@@ -3289,7 +3280,7 @@ class DESSIN_OT_layout_export_pdf(_LayoutExport, bpy.types.Operator):
 class DESSIN_OT_layout_export_svg(_LayoutExport, bpy.types.Operator):
     bl_idname = "dessin.layout_export_svg"
     bl_label = "Export SVG"
-    bl_description = "Vector SVG in millimeters (Illustrator, Inkscape, Affinity...). Several layouts: one file each"
+    bl_description = "以毫米输出矢量 SVG（Illustrator、Inkscape、Affinity…）。多个布局：每个一个文件"
     EXT = ".svg"
     filter_glob: bpy.props.StringProperty(default="*.svg", options={'HIDDEN'})
 
@@ -3307,8 +3298,7 @@ class DESSIN_OT_layout_export_svg(_LayoutExport, bpy.types.Operator):
 class DESSIN_OT_layout_export_dxf(_LayoutExport, bpy.types.Operator):
     bl_idname = "dessin.layout_export_dxf"
     bl_label = "Export DXF"
-    bl_description = ("DXF (R12) in paper millimeters for AutoCAD, Rhino, CADCraft... one layer per kind of line; "
-                      "several layouts are placed side by side. Texts are exported as outlines")
+    bl_description = ("供 AutoCAD、Rhino、CADCraft 等使用的 DXF（R12），单位为图纸毫米；每种线型一个图层；多个布局并排放置。文字以轮廓导出")
     EXT = ".dxf"
     filter_glob: bpy.props.StringProperty(default="*.dxf", options={'HIDDEN'})
 
@@ -3427,9 +3417,7 @@ def double_click_blocked(context, event):
 class DESSIN_OT_viewport_grip(DessinBase):
     bl_idname = "dessin.viewport_grip"
     bl_label = "Viewport Grip"
-    bl_description = ("Layout: grip of the selected viewport. Corner: click it (or drag it) to the new position; the opposite "
-                      "corner stays in place and the model does not move on the sheet. Center: moves the viewport. "
-                      "Object snaps, Grid Snap and typed sizes work as in the drawing tools")
+    bl_description = ("布局：所选视口的夹点。角点：点击（或拖动）到新位置；对角保持不动，模型在图纸上不移动。中心：移动视口。对象捕捉、网格捕捉和输入尺寸与绘图工具一致")
     bl_options = {'REGISTER', 'UNDO', 'INTERNAL'}
 
     TITLE = "Viewport"
@@ -3661,7 +3649,7 @@ class DESSIN_MT_viewport_scale(bpy.types.Menu):
 class DESSIN_OT_viewport_paper(bpy.types.Operator):
     bl_idname = "dessin.viewport_paper"
     bl_label = "Paper Space"
-    bl_description = "Back to the sheet of the layout (paper space, PS in AutoCAD). From the model, opens the layout"
+    bl_description = "返回布局图纸（图纸空间，AutoCAD 中的 PS）。从模型进入时打开布局"
 
     def execute(self, context):
         if is_layout(context.scene):

@@ -582,17 +582,13 @@ def fillet_mesh(src, dst, edge_idx, radius, segments, chamfer=False):
 class DESSIN_OT_fillet_edge(DessinEdgeRound):
     bl_idname = "dessin.fillet_edge"
     bl_label = "Fillet Edge"
-    bl_description = ("Rounds the edges of solids: click the edges or drag a box (right: inside, left: touching, "
-                      "Ctrl/Cmd: deselect), Enter, then type the radius (↑/↓: segments). "
-                      "In Edit mode the selected edges are used")
+    bl_description = ("对实体边做圆角：点边或框选（右：内部，左：接触，Ctrl/Cmd：取消选择），回车，然后输入半径（↑/↓：段数）。编辑模式下使用所选边")
 
 
 class DESSIN_OT_chamfer_edge(DessinEdgeRound):
     bl_idname = "dessin.chamfer_edge"
     bl_label = "Chamfer Edge"
-    bl_description = ("Bevels the edges of solids with a flat cut: click the edges or drag a box (right: inside, "
-                      "left: touching, Ctrl/Cmd: deselect), Enter, then type the distance. "
-                      "In Edit mode the selected edges are used")
+    bl_description = ("用平面切割实体边做倒角：点边或框选（右：内部，左：接触，Ctrl/Cmd：取消选择），回车，然后输入距离。编辑模式下使用所选边")
     TITLE = "Chamfer Edge"
     NUMFIELDS = 1
     STATE = CHAMFER_STATE
@@ -1026,8 +1022,7 @@ def offset_arc_object(context, src, P, Q, closed, d):
 class DESSIN_OT_offset_edge(DessinEdgeRound):
     bl_idname = "dessin.offset_edge"
     bl_label = "Offset Edge"
-    bl_description = ("Parallel copy of edges or curves: click the edges (or a curve) or drag a box, Enter, then move the mouse "
-                      "to choose the side and type the distance. In Edit mode the selected edges are used")
+    bl_description = ("边或曲线的平行偏移：点边（或曲线）或框选，回车，然后移动鼠标选侧并输入距离。编辑模式下使用所选边")
 
     TITLE = "Offset Edge"
     NUMFIELDS = 1

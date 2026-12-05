@@ -880,15 +880,15 @@ def _enrich_tooltips():
         hint = getattr(cls, "dessin_hint", "")
         steps = [h.strip() for h in hint.split("·") if h.strip()] if hint else []
         if steps:
-            lines += ["", "How to use:"] + ["  • " + h for h in steps]
+            lines += ["", "用法："] + ["  • " + h for h in steps]
         key = cls.bl_idname.split(".", 1)[-1]
         alias = CMD_ALIASES.get(key)
         if alias:
-            lines += ["", "Command line: type  " + "  or  ".join(alias.split())]
+            lines += ["", "命令行：输入  " + "  or  ".join(alias.split())]
         hover = any(k[1].get("type") == 'MOUSEMOVE' for k in getattr(cls, "bl_keymap", ()) if len(k) > 1 and isinstance(k[1], dict))
         if hover:
-            lines += ["", "While drawing:", "  • Esc: cancel   • Enter / Space: confirm", "  • Shift: orthogonal   • S: snap on / off",
-                      "  • X / Y / Z: lock an axis", "  • Type a value, Tab: next field"]
+            lines += ["", "绘制时：", "  • Esc：取消   • Enter / Space：确认", "  • Shift：正交   • S：捕捉开/关",
+                      "  • X / Y / Z：锁定轴", "  • 输入数值，Tab：下一字段"]
         cls.bl_description = "\n".join(lines)
 
 

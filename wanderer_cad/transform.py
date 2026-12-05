@@ -754,14 +754,14 @@ class DESSIN_OT_deplacer(MoveLogic, DessinTransform):
     LIGHT_OK = True
     bl_idname = "dessin.deplacer"
     bl_label = "Move"
-    bl_description = ("Moves the selection: base point then destination point, with snapping (Shift: orthogonal, C: copy, or type the distance)")
+    bl_description = ("移动所选对象：基点后目标点，带捕捉（Shift：正交，C：复制，或输入距离）")
 
 
 class DESSIN_OT_copier(MoveLogic, DessinTransform):
     LIGHT_OK = True
     bl_idname = "dessin.copier"
     bl_label = "Copy"
-    bl_description = ("Copies the selection: base point then as many destination points as you want (Shift: orthogonal, or type a distance then Enter). Enter / Esc: finish")
+    bl_description = ("复制所选对象：基点后任意多个目标点（Shift：正交，或输入距离后回车）。回车 / Esc：结束")
 
     TITLE = "Copy"
     HAS_CENTER = False  # c'est toujours une copie
@@ -820,7 +820,7 @@ class DESSIN_OT_rotation(DessinTransform):
     LIGHT_OK = True
     bl_idname = "dessin.rotation"
     bl_label = "Rotate"
-    bl_description = ("Rotates the selection: center, reference point then target point, or typed angle (X / Y / Z after the center: rotation axis; R: Reference = reference angle by two points then new angle; Shift: 15° steps, C: copy)")
+    bl_description = ("旋转所选对象：中心、参考点后目标点，或输入角度（中心后 X / Y / Z：旋转轴；R：参考 = 用两点指定参考角再给新角度；Shift：15° 步进，C：复制）")
 
     TITLE = "Rotate"
     NEEDED = 3
@@ -1151,8 +1151,7 @@ class ScaleBase(DessinTransform):
 class DESSIN_OT_echelle(ScaleBase):
     bl_idname = "dessin.echelle"
     bl_label = "Scale"
-    bl_description = ("Scales the selection: base point, two reference points, or typed factor "
-                      "(R: Reference = reference length by two points then new length; R again: free reference with a second base point; D: 3D / 2D / 1D, C: copy)")
+    bl_description = ("缩放所选对象：基点、两个参考点或输入比例（R：参考 = 两点指定参考长度再给新长度；再次 R：以第二基点自由参考；D：3D / 2D / 1D，C：复制）")
 
     TITLE = "Scale"
 
@@ -1160,8 +1159,7 @@ class DESSIN_OT_echelle(ScaleBase):
 class DESSIN_OT_echelle_2d(ScaleBase):
     bl_idname = "dessin.echelle_2d"
     bl_label = "Scale 2D"
-    bl_description = ("Scales the selection in the construction plane only (uniform in X and Y of the plane), like Scale2D: "
-                      "base point, two reference points or typed factor. R: reference by two points (again: free reference), C: copy")
+    bl_description = ("仅在构造平面内缩放所选对象（平面 X、Y 等比），类似 Scale2D：基点、两个参考点或输入比例。R：两点参考（再次：自由参考），C：复制")
 
     TITLE = "Scale 2D"
     HAS_MODE = False
@@ -1172,8 +1170,7 @@ class DESSIN_OT_echelle_2d(ScaleBase):
 class DESSIN_OT_echelle_1d(ScaleBase):
     bl_idname = "dessin.echelle_1d"
     bl_label = "Scale 1D"
-    bl_description = ("Scales the selection in one direction only (the one from the base point to the reference point; "
-                      "X of the plane if a factor is typed), like Scale1D: base point, two reference points or typed factor. R: reference by two points (again: free reference), C: copy")
+    bl_description = ("仅沿一个方向缩放所选对象（基点到参考点方向；输入比例时沿平面 X 轴），类似 Scale1D：基点、两个参考点或输入比例。R：两点参考（再次：自由参考），C：复制")
 
     TITLE = "Scale 1D"
     HAS_MODE = False
@@ -1200,8 +1197,7 @@ def _world_bbox(objs):
 class DESSIN_OT_echelle_taille(bpy.types.Operator):
     bl_idname = "dessin.echelle_taille"
     bl_label = "Scale to Size"
-    bl_description = ("Scales the selected objects to exact overall dimensions (bounding box): type the final X, Y, Z size. "
-                      "Keep proportions: change one value and the others follow")
+    bl_description = ("按精确总尺寸（包围盒）缩放所选对象：输入最终 X、Y、Z 尺寸。保持比例：改一个值其余跟随")
     bl_options = {'REGISTER', 'UNDO'}
 
     size_x: bpy.props.FloatProperty(name="X", subtype='DISTANCE', min=0.0, precision=4)
@@ -1317,9 +1313,7 @@ def bake_negative_scale(obj):
 class DESSIN_OT_miroir(DessinTransform):
     bl_idname = "dessin.mirror"
     bl_label = "Mirror"
-    bl_description = ("Mirrors the selection about a plane: two points define the mirror line in the construction plane, or "
-                      "X / Y / Z mirrors across that axis, as XAxis / YAxis / ZAxis in Rhino: before the first point through the "
-                      "origin of the construction plane, after it through that point (Shift: orthogonal, C: keep / replace the original)")
+    bl_description = ("沿平面镜像所选对象：两点在构造平面内定义镜像线，或按 X / Y / Z 沿该轴镜像（类似 Rhino 的 XAxis / YAxis / ZAxis）：第一点前通过构造平面原点，之后通过该点（Shift：正交，C：保留 / 替换原对象）")
 
     TITLE = "Mirror"
     NEEDED = 2
@@ -1614,8 +1608,7 @@ class DessinArray(DessinTransform):
 class DESSIN_OT_array_rect(DessinArray):
     bl_idname = "dessin.array_rect"
     bl_label = "Array: Rectangular"
-    bl_description = ("Rectangular array of the selection: base corner then opposite corner of the unit cell "
-                      "(type X count, Tab, Y count, Tab, Z count, Tab, X / Y / Z spacing)")
+    bl_description = ("所选对象的矩形阵列：先点单元格基准角，再点对角（输入 X 数量，Tab，Y 数量，Tab，Z 数量，Tab，X / Y / Z 间距）")
 
     TITLE = "Array"
     NUMFIELDS = 6
@@ -1743,8 +1736,7 @@ class DESSIN_OT_array_rect(DessinArray):
 class DESSIN_OT_array_linear(DessinArray):
     bl_idname = "dessin.array_linear"
     bl_label = "Array: Linear"
-    bl_description = ("Linear array: base point then a second point (spacing, or total length with D); "
-                      "type the count, Tab, the spacing (Shift: orthogonal)")
+    bl_description = ("线性阵列：基点后第二点（间距，或按 D 使用总长）；输入数量，Tab，间距（Shift：正交）")
 
     TITLE = "Array (linear)"
     NEEDED = 2
@@ -1800,8 +1792,7 @@ class DESSIN_OT_array_linear(DessinArray):
 class DESSIN_OT_array_polar(DessinArray):
     bl_idname = "dessin.array_polar"
     bl_label = "Array: Polar"
-    bl_description = ("Polar array around an axis perpendicular to the construction plane: click the center, "
-                      "type the count and the angle (X / Y / Z: axis of the array, D: rotate items or not, F: other direction)")
+    bl_description = ("绕垂直于构造平面的轴环形阵列：点中心，输入数量和角度（X / Y / Z：阵列轴，D：是否旋转项目，F：另一方向）")
 
     TITLE = "Array (polar)"
     NEEDED = 2
@@ -1924,8 +1915,7 @@ def cut_mesh_by_plane(obj, co, no, keep):
 class DESSIN_OT_cut(DessinArray):
     bl_idname = "dessin.cut"
     bl_label = "Split"
-    bl_description = ("Splits solids into separate parts with a vertical plane defined by a line (two points) "
-                      "and closes the cut faces")
+    bl_description = ("用两点确定的竖直平面把实体分成多个部分，并封闭切面")
     TITLE = "Split"
     NEEDED = 2
     NUMFIELDS = 0
@@ -2093,9 +2083,7 @@ def slice_mesh_by_plane(obj, co, no, selected_only=False):
 class DESSIN_OT_slice(DESSIN_OT_cut):
     bl_idname = "dessin.slice"
     bl_label = "Slice"
-    bl_description = ("Slices meshes with a plane defined by a line (two points), like QuickSlice in 3ds Max: only the edges "
-                      "of the cut are added, the object stays in one piece. In Edit mode, only the selected faces are sliced "
-                      "(none selected: the whole mesh)")
+    bl_description = ("用两点确定的平面切割网格，类似 3ds Max 的 QuickSlice：只添加切口边，对象保持整体。编辑模式下仅切割所选面（未选：整个网格）")
     TITLE = "Slice"
     NO_SELECTION = "Select the meshes to slice first"
 

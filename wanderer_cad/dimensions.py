@@ -36,7 +36,7 @@ def imperial_dim_unit(scene):
 class DESSIN_OT_cotation(DessinBase):
     bl_idname = "dessin.cotation"
     bl_label = "Dimension"
-    bl_description = ("Measures and dimensions: two points then the position of the dimension line, with snapping. D: aligned / horizontal / vertical, X/Y/Z: lock axis. Stays active to chain measurements")
+    bl_description = ("测量与标注：两点后定位标注线，带捕捉。D：对齐 / 水平 / 竖直，X/Y/Z：锁定轴。保持激活可连续测量")
 
     TITLE = "Dimension"
     NEEDED = 3
@@ -424,8 +424,7 @@ def edge_chain_circle(edges, adj, e0, cos_min=0.55, limit=20000):
 class DESSIN_OT_cotation_rayon(DessinBase):
     bl_idname = "dessin.cotation_rayon"
     bl_label = "Radius / Diameter"
-    bl_description = ("Radius or diameter dimension: click a circle, an arc or a fillet (the rounded corner of a polyline), then "
-                      "the position of the dimension. D: radius / diameter. Stays active to chain dimensions")
+    bl_description = ("半径或直径标注：点圆、圆弧或圆角（多段线的圆角），再定位标注。D：半径 / 直径。保持激活可连续标注")
 
     TITLE = "Radius / Diameter"
     NEEDED = 2
@@ -664,8 +663,7 @@ class DESSIN_OT_cotation_rayon(DessinBase):
 class DESSIN_OT_center_mark(DessinBase):
     bl_idname = "dessin.center_mark"
     bl_label = "Center Mark"
-    bl_description = ("Like DimCenterMark: click a circle, an arc or an ellipse to put a center mark on it. "
-                      "D: small cross / center lines going past the curve. Stays active to chain marks")
+    bl_description = ("类似 DimCenterMark：点圆、圆弧或椭圆添加中心标记。D：小十字 / 超出曲线的中心线。保持激活可连续标记")
 
     TITLE = "Center Mark"
     NEEDED = 2
@@ -739,8 +737,7 @@ class DESSIN_OT_center_mark(DessinBase):
 class DESSIN_OT_cotation_angle(DessinBase):
     bl_idname = "dessin.cotation_angle"
     bl_label = "Angular Dimension"
-    bl_description = ("Angle dimension: click the vertex, a point on the first side, a point on the second side, then the position of the arc. "
-                      "D: inner / reflex angle. Stays active to chain dimensions")
+    bl_description = ("角度标注：点顶点、第一边一点、第二边一点，再定位圆弧。D：内角 / 反角。保持激活可连续标注")
 
     TITLE = "Angular Dimension"
     NEEDED = 4
@@ -985,8 +982,7 @@ def _lin_dir(data):
 class DESSIN_OT_cotation_chain(DessinBase):
     bl_idname = "dessin.cotation_chain"
     bl_label = "Continue Dimension"
-    bl_description = ("Chained dimensions, like DimContinue / DimBaseline: click a linear dimension, then the next points. "
-                      "D: continue (end to end) / baseline (all from the first point, stacked). Stays active")
+    bl_description = ("链式标注（类似 DimContinue / DimBaseline）：点一个线性标注，再点后续点。D：连续（首尾相接）/ 基线（均从第一点起，层叠）。保持激活")
 
     TITLE = "Continue Dimension"
     NEEDED = 2
@@ -1092,8 +1088,7 @@ class DESSIN_OT_cotation_chain(DessinBase):
 class DESSIN_OT_cotation_ordinate(DessinBase):
     bl_idname = "dessin.cotation_ordinate"
     bl_label = "Ordinate Dimension"
-    bl_description = ("Like DimOrdinate: click the base point (datum), then for each feature the point and the end of the leader. "
-                      "The leader direction chooses X or Y (D: auto / X / Y). Stays active on the same datum")
+    bl_description = ("类似 DimOrdinate：点击基准点（datum），然后对每个特征点取点和引线终点。引线方向决定 X 或 Y（D：自动 / X / Y）。保持激活并使用同一基准")
 
     TITLE = "Ordinate Dimension"
     NEEDED = 3
@@ -1190,8 +1185,7 @@ class DESSIN_OT_cotation_ordinate(DessinBase):
 class DESSIN_OT_cotation_arc(DessinBase):
     bl_idname = "dessin.cotation_arc"
     bl_label = "Arc Length Dimension"
-    bl_description = ("Arc length, like DimCurveLength on an arc: click an arc, then the position of the dimension arc. "
-                      "Stays active to chain dimensions")
+    bl_description = ("弧长标注（类似圆弧上的 DimCurveLength）：点圆弧，再定位标注弧。保持激活可连续标注")
 
     TITLE = "Arc Length Dimension"
     NEEDED = 2
@@ -1350,8 +1344,7 @@ class DESSIN_OT_cotation_arc(DessinBase):
 class DESSIN_OT_cotation_edit(DessinBase):
     bl_idname = "dessin.cotation_edit"
     bl_label = "Move Dimension Line"
-    bl_description = ("Moves the dimension line (or the text of a radius / ordinate dimension) of a dimension already placed: "
-                      "click the dimension, then its new position. Stays active")
+    bl_description = ("移动已放置标注的尺寸线（或半径 / 坐标标注的文字）：点标注，再点新位置。保持激活")
 
     TITLE = "Move Dimension Line"
     NEEDED = 2
@@ -1435,8 +1428,7 @@ class DESSIN_OT_cotation_edit(DessinBase):
 class DESSIN_OT_annotation(DessinBase):
     bl_idname = "dessin.annotation"
     bl_label = "Annotation (leader)"
-    bl_description = ("Text note with a leader line: click the point to point at, click where the text goes, then type the text and press Enter. "
-                      "Stays active to chain notes")
+    bl_description = ("带引线的文字注释：点要指向的点，点文字位置，然后输入文字并回车。保持激活可连续注释")
 
     TITLE = "Annotation"
     NEEDED = 3
@@ -1567,8 +1559,7 @@ class DESSIN_OT_annotation(DessinBase):
 class DESSIN_OT_text(DessinBase):
     bl_idname = "dessin.text"
     bl_label = "Text"
-    bl_description = ("Single-line text like TEXT: click the insertion point (snaps and typed coordinates work), type the text; "
-                      "Enter: next line below, Enter on an empty line: finish. Height: text size of the dimension settings")
+    bl_description = ("单行文字（类似 TEXT）：点击插入点（支持捕捉和输入坐标），输入文字；回车：在下方换行，空行回车：结束。高度：尺寸设置中的文字大小")
 
     TITLE = "Text"
     NEEDED = 2
@@ -1704,8 +1695,7 @@ class DESSIN_OT_text(DessinBase):
 class DESSIN_OT_dist(DessinBase):
     bl_idname = "dessin.dist"
     bl_label = "Distance"
-    bl_description = ("Like DIST: distance, X / Y / Z deltas and angles between two points (snaps and typed coordinates work). "
-                      "Nothing is created; the result is copied to the clipboard")
+    bl_description = ("类似 DIST：两点间的距离、X / Y / Z 增量和角度（支持捕捉和输入坐标）。不创建对象；结果复制到剪贴板")
 
     TITLE = "Distance"
     NEEDED = 2
@@ -1756,8 +1746,7 @@ class DESSIN_OT_dist(DessinBase):
 class DESSIN_OT_id_point(DessinBase):
     bl_idname = "dessin.id_point"
     bl_label = "ID Point"
-    bl_description = ("Like ID: click a point (snaps work) to read its X, Y, Z coordinates (world, and construction plane if it is not the world). "
-                      "Nothing is created; the coordinates are copied to the clipboard")
+    bl_description = ("类似 ID：点一个点（支持捕捉）读取其 X、Y、Z 坐标（世界坐标；构造平面非世界时也显示构造坐标）。不创建对象；坐标复制到剪贴板")
 
     TITLE = "ID"
     NEEDED = 2
@@ -1804,7 +1793,7 @@ class DESSIN_OT_id_point(DessinBase):
 class DESSIN_OT_dimstyle_add(bpy.types.Operator):
     bl_idname = "dessin.dimstyle_add"
     bl_label = "Save Dimension Style"
-    bl_description = "Saves the current text, arrow and unit settings as a named dimension style"
+    bl_description = "将当前文字、箭头和单位设置保存为命名尺寸样式"
     bl_options = {'REGISTER', 'UNDO'}
 
     name: bpy.props.StringProperty(name="Name", default="My style")
@@ -1825,7 +1814,7 @@ class DESSIN_OT_dimstyle_add(bpy.types.Operator):
 class DESSIN_OT_dimstyle_update(bpy.types.Operator):
     bl_idname = "dessin.dimstyle_update"
     bl_label = "Update Dimension Style"
-    bl_description = "Overwrites the selected dimension style with the current settings"
+    bl_description = "用当前设置覆盖所选尺寸样式"
     bl_options = {'REGISTER', 'UNDO'}
 
     @classmethod
@@ -1842,7 +1831,7 @@ class DESSIN_OT_dimstyle_update(bpy.types.Operator):
 class DESSIN_OT_dimstyle_remove(bpy.types.Operator):
     bl_idname = "dessin.dimstyle_remove"
     bl_label = "Delete Dimension Style"
-    bl_description = "Deletes the selected dimension style"
+    bl_description = "删除所选尺寸样式"
     bl_options = {'REGISTER', 'UNDO'}
 
     @classmethod
@@ -1972,9 +1961,7 @@ def selection_measure(context):
 class DESSIN_OT_mesure_aire(DessinBase):
     bl_idname = "dessin.mesure_aire"
     bl_label = "Area / Perimeter"
-    bl_description = ("Quick measure (nothing is added to the scene): click the corners of a contour to read its area and "
-                      "perimeter. D: Inside (click inside an area closed by curves or crossing lines: the islands are "
-                      "deducted), then Selection. The result is copied to the clipboard")
+    bl_description = ("快速测量（不向场景添加对象）：点轮廓各角点即可读取面积和周长。D：内部（在曲线或相交线闭合区域内点击：扣除岛屿），然后选择。结果复制到剪贴板")
 
     TITLE = "Area / Perimeter"
     NEEDED = 1000
@@ -2144,7 +2131,7 @@ class DESSIN_OT_mesure_aire(DessinBase):
 class DESSIN_OT_cotations_supprimer(bpy.types.Operator):
     bl_idname = "dessin.cotations_supprimer"
     bl_label = "Delete All Dimensions"
-    bl_description = "Deletes the objects in the «Dimensions» collection"
+    bl_description = "删除「Dimensions」集合中的对象"
     bl_options = {'REGISTER', 'UNDO'}
 
     def execute(self, context):

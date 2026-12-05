@@ -249,6 +249,219 @@ Left|Links|Izquierda|Sinistra|Esquerda|Слева|Sol|左视图|左面|왼쪽
 Bottom|Unten|Inferior|Inferiore|Inferior|Снизу|Alt|底视图|下面|아래
 Perspective|Perspektive|Perspectiva|Prospettiva|Perspectiva|Перспектива|Perspektif|透视图|パース|원근
 Axonometric|Axonometrie|Axonométrica|Assonometria|Axonométrica|Аксонометрия|Aksonometrik|轴测图|軸測投影|축측 투영
+4 Views|||||||四视图||
+Add alias|||||||添加别名||
+Add Cell|||||||添加单元格||
+Add Viewport|||||||添加视口||
+All Off|||||||全部关闭||
+All On|||||||全部开启||
+Angle to rotate around |||||||旋转角度（绕 ）||
+Annotate|||||||标注||
+Annotation (leader)|||||||标注（引线）||
+Apply Layer Colors|||||||应用图层颜色||
+Apply preset|||||||应用预设||
+Back to Select|||||||返回选择||
+Blender shortcut (Shift + letter with Quick Type)|||||||Blender 快捷键（快速输入时 Shift + 字母）||
+Blocks|||||||块||
+Boundary|||||||边界||
+Break|||||||打断||
+Change Object Layer|||||||更改对象图层||
+Circle|||||||圆||
+Clear all shortcuts|||||||清除所有快捷键||
+Clipping Planes|||||||裁剪平面||
+Clone Options|||||||克隆选项||
+Close Block Edit|||||||关闭块编辑||
+Close Group|||||||关闭组||
+Color of the Selection|||||||所选颜色||
+Column Width|||||||列宽||
+Command aliases|||||||命令别名||
+Command bar click|||||||命令栏点击||
+Command Line|||||||命令行||
+Context Menu (mouse button chosen in the preferences)|||||||上下文菜单（在偏好设置中选择鼠标按键）||
+Context menu button|||||||上下文菜单按键||
+Convert to Free Drawing|||||||转换为自由绘图||
+Copy to All Layouts|||||||复制到所有布局||
+Custom...|||||||自定义…||
+Delete All Dimensions|||||||删除所有尺寸||
+Delete Block|||||||删除块||
+Delete Dimension Style|||||||删除尺寸样式||
+Delete Empty Layers|||||||删除空图层||
+Delete Layer|||||||删除图层||
+Delete Layer and Contents|||||||删除图层及内容||
+Delete Layout|||||||删除布局||
+Delete Named View|||||||删除命名视图||
+Deselect All|||||||取消全选||
+Disable (F3)|||||||禁用（F3）||
+Display As|||||||显示为||
+Distance to move in |||||||移动距离（沿 ）||
+Double-click: this view alone|||||||双击：仅此视图||
+Drawing|||||||图纸||
+Duplicate Layer|||||||复制图层||
+Duplicate Layout|||||||复制布局||
+Duplicate Named View|||||||复制命名视图||
+Edit (double-click)|||||||编辑（双击）||
+Edit Group|||||||编辑组||
+Edit Hatch|||||||编辑填充||
+Edit Polyline|||||||编辑多段线||
+Edit Title Block|||||||编辑标题栏||
+Expand / Collapse|||||||展开/折叠||
+Expand / Collapse All|||||||全部展开/折叠||
+Explode Hatch|||||||炸开填充||
+Filter|||||||过滤||
+Fit Viewport|||||||适配视口||
+Flow Along Surface|||||||沿曲面流动||
+Fold Sublayers|||||||折叠子图层||
+Freeze Layer|||||||冻结图层||
+General|||||||常规||
+Geometry|||||||几何||
+Gizmo|||||||Gizmo||
+Gizmo Extrude / Cut|||||||Gizmo 挤出/切割||
+Gizmo handle under the mouse (Alt)|||||||鼠标下的 Gizmo 控制柄（Alt）||
+Gizmo On / Off|||||||Gizmo 开/关||
+Grid Snap Off|||||||关闭网格捕捉||
+Grid Snap On (F9)|||||||开启网格捕捉（F9）||
+Groups|||||||组||
+Hatch Base Point|||||||填充基点||
+Hatch Boundary|||||||填充边界||
+Hide / Show Layer in Viewport|||||||在视口中隐藏/显示图层||
+Hide in Viewport|||||||在视口中隐藏||
+Import AutoCAD Aliases (.pgp)|||||||导入 AutoCAD 别名（.pgp）||
+Import Hatch Patterns|||||||导入填充图案||
+Insert Field|||||||插入字段||
+Insert Image|||||||插入图像||
+Isolate Layer|||||||隔离图层||
+Layer|||||||图层||
+Layer List|||||||图层列表||
+Layer of the Selection|||||||所选图层||
+Layer State|||||||图层状态||
+Layer States|||||||图层状态||
+Layers|||||||图层||
+Layers in this Viewport|||||||此视口中的图层||
+Layouts|||||||布局||
+Leave Edit Mode and run the tool|||||||退出编辑模式并运行工具||
+Leave the tool|||||||退出工具||
+Linetype|||||||线型||
+Linetype of the Selection|||||||所选线型||
+Link to Collection|||||||链接到集合||
+List Height|||||||列表高度||
+Lock / Unlock Layers|||||||锁定/解锁图层||
+Match Hatch|||||||匹配填充||
+Match Model Text Height|||||||匹配模型文字高度||
+Match Properties|||||||匹配属性||
+Material|||||||材质||
+Material of the Selection|||||||所选材质||
+Maximize this View|||||||最大化此视图||
+Measurements|||||||测量||
+Middle Mouse Button Action|||||||中键操作||
+Model Space|||||||模型空间||
+Move Cell|||||||移动单元格||
+Move Layer|||||||移动图层||
+Move Layer To|||||||移动图层到||
+Move to Collection|||||||移动到集合||
+Named Views|||||||命名视图||
+New Layer|||||||新建图层||
+New Layout|||||||新建布局||
+Next Layout|||||||下一个布局||
+North Arrow|||||||指北针||
+Object|||||||对象||
+Object Snap|||||||对象捕捉||
+Object Snaps|||||||对象捕捉||
+Object Snaps: hold Shift|||||||对象捕捉：按住 Shift||
+one shot|||||||单次||
+One-shot snap: start a command first, it applies to the next point picked|||||||单次捕捉：先启动命令，仅对下一个拾取点生效||
+Open Layout|||||||打开布局||
+Orbit / Pan (pan in orthographic side views)|||||||环绕/平移（正交侧视图中为平移）||
+Orbit / Pan, hold for Context Menu|||||||环绕/平移，按住显示上下文菜单||
+Orbit out of a side view (from orthographic side views)|||||||从侧视图转出（正交侧视图）||
+Outliner|||||||大纲视图||
+Outliner Key|||||||大纲视图按键||
+Page|||||||页面||
+Pan (Shader / UV editors)|||||||平移（着色器/UV 编辑器）||
+Pan Viewport|||||||平移视口||
+Pick object|||||||拾取对象||
+Pick Up Layer|||||||拾取图层||
+Polar increment|||||||极轴增量||
+Print|||||||打印||
+Print by Layer|||||||按图层打印||
+Print Settings|||||||打印设置||
+Print Width of the Selection|||||||所选打印线宽||
+Properties for Wanderer|||||||Wanderer 属性||
+Relocate Gizmo|||||||重新定位 Gizmo||
+Remove alias|||||||移除别名||
+Remove All Materials|||||||移除所有材质||
+Remove Cell|||||||移除单元格||
+Remove Imported Pattern|||||||移除导入的图案||
+Rename Layer|||||||重命名图层||
+Rename Layout|||||||重命名布局||
+Rename Named View|||||||重命名命名视图||
+Reset Gizmo|||||||重置 Gizmo||
+Reset to defaults|||||||重置为默认值||
+Restore Named View|||||||恢复命名视图||
+Restriction Toggle|||||||限制开关||
+Right click = Enter|||||||右键 = 回车||
+Run the command|||||||运行命令||
+Save Current View|||||||保存当前视图||
+Save Dimension Style|||||||保存尺寸样式||
+Scale factor along |||||||缩放系数（沿 ）||
+Scroll|||||||滚动||
+Scroll Layers|||||||滚动图层||
+Select Block Copies|||||||选择块副本||
+Select Layer Objects|||||||选择图层对象||
+Select the Title Block|||||||选择标题栏||
+Selection Filter|||||||选择过滤器||
+Selection Filters|||||||选择过滤器||
+Selection Filters: hold Shift|||||||选择过滤器：按住 Shift||
+Set Current Layer|||||||设置当前图层||
+Set Layer State|||||||设置图层状态||
+Settings...|||||||设置…||
+Shift + click: one shot (next point only)|||||||Shift + 点击：单次（仅下一点）||
+Show|||||||显示||
+Show / Hide Tab|||||||显示/隐藏标签页||
+Show Active|||||||显示活动||
+Show All Layers|||||||显示所有图层||
+Show Edges|||||||显示边||
+Show in the toolbar|||||||在工具栏中显示||
+Show Layer Colors|||||||显示图层颜色||
+Sidebar (4 views)|||||||侧栏（四视图）||
+Smash|||||||拆分||
+Snap From|||||||捕捉自||
+Snap Spacing|||||||捕捉间距||
+Snap spacing|||||||捕捉间距||
+Spacing|||||||间距||
+Squish|||||||压扁||
+SquishBack|||||||还原压扁||
+SubD|||||||SubD||
+Switch to Move / Rotate / Scale tool|||||||切换到移动/旋转/缩放工具||
+Thaw All Layers|||||||解冻所有图层||
+Title Block|||||||标题栏||
+Title Block Cell|||||||标题栏单元格||
+Title Block Template|||||||标题栏模板||
+Toggle Quick Type|||||||切换快速输入||
+Tools|||||||工具||
+Tools of this family|||||||此系列的工具||
+Track the hovered view|||||||跟随悬停视图||
+Track the mouse over the bar|||||||跟随栏上的鼠标||
+Track To|||||||跟踪到||
+Trackpad orbit -> pan (orthographic side views)|||||||触控板环绕 -> 平移（正交侧视图）||
+Trackpad orbit out of a side view (Alt or Ctrl + Shift + two fingers, see Preferences)|||||||触控板从侧视图转出（Alt 或 Ctrl+Shift+双指，见偏好设置）||
+Trim: Fence / Crossing|||||||修剪：栅栏/交叉||
+Unisolate|||||||取消隔离||
+Unisolate Layer|||||||取消隔离图层||
+Unused mouse button|||||||未使用的鼠标按键||
+Update Dimension Style|||||||更新尺寸样式||
+Update Named View|||||||更新命名视图||
+Update Viewports|||||||更新视口||
+Use a Model View|||||||使用模型视图||
+View|||||||视图||
+View Display|||||||视图显示||
+Viewport Grip|||||||视口夹点||
+Viewport Grips|||||||视口夹点||
+Viewport Scale|||||||视口比例||
+Viewport Shading|||||||视口着色||
+Viewports|||||||视口||
+Wanderer|||||||Wanderer||
+Zoom Target|||||||缩放目标||
+Zoom Window|||||||窗口缩放||
 """
 
 # alias par langue : nom anglais | alias (séparés par des espaces). Les alias anglais restent utilisables quand ils ne sont

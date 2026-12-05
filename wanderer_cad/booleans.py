@@ -443,7 +443,7 @@ class DessinBoolean(DessinBase):
 class DESSIN_OT_bool_union(DessinBoolean):
     bl_idname = "dessin.bool_union"
     bl_label = "Boolean Union"
-    bl_description = "Joins several solids into one: click the objects, then Enter (D: keep the originals, H: History, editable Boolean modifiers)"
+    bl_description = "将多个实体合并为一个：点对象，然后回车（D：保留原对象，H：历史，可编辑布尔修改器）"
     TITLE = "Boolean Union"
     KIND = 'UNION'
     STEP_TEXT = ("select the objects to join",)
@@ -452,8 +452,7 @@ class DESSIN_OT_bool_union(DessinBoolean):
 class DESSIN_OT_bool_difference(DessinBoolean):
     bl_idname = "dessin.bool_difference"
     bl_label = "Boolean Difference"
-    bl_description = ("Subtracts solids from others: click the objects to cut into, Enter, then the objects to "
-                      "subtract, Enter (D: keep the originals, H: History, editable Boolean modifiers)")
+    bl_description = ("从一个实体中减去另一个：点被减对象，回车，再点要减去的对象，回车（D：保留原对象，H：历史，可编辑布尔修改器）")
     TITLE = "Boolean Difference"
     KIND = 'DIFFERENCE'
     TWO_SETS = True
@@ -463,8 +462,7 @@ class DESSIN_OT_bool_difference(DessinBoolean):
 class DESSIN_OT_bool_intersection(DessinBoolean):
     bl_idname = "dessin.bool_intersection"
     bl_label = "Boolean Intersection"
-    bl_description = ("Keeps only the volume shared by two sets of solids: click the first set, Enter, then the "
-                      "second set, Enter (D: keep the originals, H: History, editable Boolean modifiers)")
+    bl_description = ("只保留两组实体的公共体积：点第一组，回车，再点第二组，回车（D：保留原对象，H：历史，可编辑布尔修改器）")
     TITLE = "Boolean Intersection"
     KIND = 'INTERSECT'
     TWO_SETS = True
@@ -474,8 +472,7 @@ class DESSIN_OT_bool_intersection(DessinBoolean):
 class DESSIN_OT_bool_split(DessinBoolean):
     bl_idname = "dessin.bool_split"
     bl_label = "Boolean Split"
-    bl_description = ("Splits solids with other solids into the part inside and the part outside: click the objects "
-                      "to split, Enter, then the cutting objects, Enter (the cutting objects are kept)")
+    bl_description = ("用其他实体分割实体（内部与外部）：点被分割对象，回车，再点切割对象，回车（切割对象保留）")
     TITLE = "Boolean Split"
     KIND = 'SPLIT'
     HISTORY_OK = False

@@ -416,8 +416,7 @@ def _touch_layouts(context):
 class DESSIN_OT_object_linetype(bpy.types.Operator):
     bl_idname = "dessin.object_linetype"
     bl_label = "Linetype of the Selection"
-    bl_description = ("Linetype of the selected curves, whatever their layer, like the linetype of an object in AutoCAD "
-                      "(dashes in the 3D views and on the printed layouts). By Layer: they follow their layer again")
+    bl_description = ("所选曲线的线型，与其图层无关，类似 AutoCAD 中对象的线型（3D 视图和打印布局中显示虚线）。按图层：恢复跟随图层")
     bl_options = {'REGISTER', 'UNDO'}
 
     linetype: bpy.props.EnumProperty(name="Linetype", items=OBJECT_LINETYPE_ITEMS, default='BYLAYER')

@@ -81,8 +81,7 @@ class DessinUntrimBase(DessinBase):
 class DESSIN_OT_untrim(DessinUntrimBase):
     bl_idname = "dessin.untrim"
     bl_label = "Untrim"
-    bl_description = ("Like Untrim: click an edge of a trimmed surface. A hole edge removes that hole; the outer edge gives the "
-                      "surface back its shape before it was trimmed (D: all edges at once). Stays active")
+    bl_description = ("类似 Untrim：点击被修剪曲面的边。孔洞边会移除该孔；外边使曲面恢复修剪前的形状（D：一次处理所有边）。保持激活")
     TITLE = "Untrim"
     MODES = ("This edge", "All edges")
 
@@ -118,8 +117,7 @@ class DESSIN_OT_untrim(DessinUntrimBase):
 class DESSIN_OT_untrim_holes(DessinUntrimBase):
     bl_idname = "dessin.untrim_holes"
     bl_label = "Untrim Holes"
-    bl_description = ("Like UntrimHoles: click the edge of a hole in a surface to fill it (D: all the holes of that surface). "
-                      "Stays active")
+    bl_description = ("类似 UntrimHoles：点曲面上孔洞的边将其填充（D：该曲面的所有孔）。保持激活")
     TITLE = "Untrim Holes"
     MODES = ("This hole", "All holes")
 
@@ -291,8 +289,7 @@ class _SubDCurvesOp(_ProfileOp):
 class DESSIN_OT_subd_loft(_SubDCurvesOp, bpy.types.Operator):
     bl_idname = "dessin.subd_loft"
     bl_label = "SubD Loft"
-    bl_description = ("SubD through curves in the order you clicked them, like SubDLoft (options: closed loft, through the curves, "
-                      "points per curve, cap)")
+    bl_description = ("按点击顺序通过曲线的 SubD（类似 SubDLoft，选项：闭合放样、经过曲线、每条曲线点数、封盖）")
 
     closed: bpy.props.BoolProperty(name="Closed loft", default=False, description="Joins the last curve back to the first one")
 
@@ -331,7 +328,7 @@ class DESSIN_OT_subd_loft(_SubDCurvesOp, bpy.types.Operator):
 class _Subd_sweep1Body(_SubDCurvesOp, bpy.types.Operator):
     bl_idname = "dessin.subd_sweep1"
     bl_label = "SubD Sweep 1"
-    bl_description = "SubD swept along one rail, like SubDSweep1: click the rail, then the cross-section(s), then Enter"
+    bl_description = "沿一条轨道扫掠的 SubD（类似 SubDSweep1）：点轨道，再点截面，然后回车"
 
     frame: bpy.props.EnumProperty(name="Frame", default='FREEFORM',
                                   items=(('FREEFORM', "Freeform", "The sections follow the rail with minimal twist"),
@@ -394,15 +391,14 @@ class DESSIN_OT_subd_sweep1(_Subd_sweep1Body):
 class DESSIN_OT_subd_sweep2(_Subd_sweep1Body):
     bl_idname = "dessin.subd_sweep2"
     bl_label = "SubD Sweep 2"
-    bl_description = "SubD swept along two rails, like SubDSweep2: click the two rails, then the cross-section(s), then Enter"
+    bl_description = "沿两条轨道扫掠的 SubD（类似 SubDSweep2）：点两条轨道，再点截面，然后回车"
     NRAILS = 2
 
 
 class DESSIN_OT_subd_revolve(_RevolveBody):
     bl_idname = "dessin.subd_revolve"
     bl_label = "SubD Revolve"
-    bl_description = ("SubD revolved around an axis, like Revolve with a SubD result: select the curves, Enter, two points for the axis, "
-                      "then Enter for 360° or type the angle (C: cap, D: delete input). The surface passes through the profile")
+    bl_description = ("绕轴旋转的 SubD（类似 Revolve 但结果为 SubD）：选曲线，回车，轴两点，然后回车 360° 或输入角度（C：封盖，D：删除输入）。曲面经过轮廓")
     TITLE = "SubD Revolve"
     HISTORY_OK = False
 
@@ -603,9 +599,7 @@ def edgesrf_draw_cb(op):
 class DESSIN_OT_edge_srf(_ProfileOp, bpy.types.Operator):
     bl_idname = "dessin.edge_srf"
     bl_label = "Edge Surface"
-    bl_description = ("Creates a surface from 2, 3 or 4 edges, like EdgeSrf in Rhino: click curves or edges of surfaces "
-                      "(one side of the border per click; C: the whole border). It is made after the 4th edge, "
-                      "or press Enter / Space after 2 or 3")
+    bl_description = ("由 2、3 或 4 条边生成曲面（类似 Rhino 的 EdgeSrf）：点曲线或曲面边（每次点击边界的一侧；C：整条边界）。第 4 条边后生成，或在第 2、3 条后按回车 / 空格")
     bl_options = {'REGISTER', 'UNDO'}
 
     segments: bpy.props.IntProperty(name="Segments", default=24, min=2, max=400,
@@ -824,8 +818,7 @@ class DESSIN_OT_edge_srf(_ProfileOp, bpy.types.Operator):
 class DESSIN_OT_thicken(_ProfileOp, bpy.types.Operator):
     bl_idname = "dessin.thicken"
     bl_label = "Thicken"
-    bl_description = ("Gives a thickness to surfaces, making solids: click the surfaces (or select them first), Enter / Space, "
-                      "then the thickness and the direction")
+    bl_description = ("为曲面增加厚度生成实体：点曲面（或先选好），回车 / 空格，然后设置厚度和方向")
     bl_options = {'REGISTER', 'UNDO'}
 
     thickness: bpy.props.FloatProperty(name="Thickness", default=0.02, min=1e-6, subtype='DISTANCE', unit='LENGTH')
@@ -889,8 +882,7 @@ def _is_cutter(o):
 class DESSIN_OT_split_face(bpy.types.Operator):
     bl_idname = "dessin.split_face"
     bl_label = "Split Face"
-    bl_description = ("Splits the faces of a surface along curves or polylines drawn on it, seen from the current view: "
-                      "click the surface and the curves, then Enter / Space")
+    bl_description = ("按当前视图方向，沿曲面上绘制的曲线或多段线分割面：点曲面和曲线，然后回车 / 空格")
     bl_options = {'REGISTER', 'UNDO'}
 
     cut_through: bpy.props.BoolProperty(name="Through the whole object", default=False,
@@ -1057,8 +1049,7 @@ def project_curve_paths(paths, targets, depsgraph, mode, both, view_dir):
 class DESSIN_OT_project_curve(bpy.types.Operator):
     bl_idname = "dessin.project_curve"
     bl_label = "Project Curve"
-    bl_description = ("Projects curves onto surfaces: click the curves, then the surface(s), then Enter / Space. "
-                      "The projected curves can then be used with Split Face or Trim")
+    bl_description = ("将曲线投影到曲面上：点击曲线，然后点击目标表面，最后按回车 / 空格。投射后的曲线可配合分割面或修剪使用")
     bl_options = {'REGISTER', 'UNDO'}
 
     direction: bpy.props.EnumProperty(
@@ -1223,8 +1214,7 @@ def patch_surface(P, density):
 class DESSIN_OT_patch(bpy.types.Operator):
     bl_idname = "dessin.patch"
     bl_label = "Patch"
-    bl_description = ("Fills a closed outline with a smooth surface (like a stretched membrane): click closed curves, "
-                      "or a surface with a hole (its open edges are filled), then Enter / Space")
+    bl_description = ("用光滑曲面填充闭合轮廓（类似张紧的膜）：点闭合曲线，或带孔的曲面（填充其开放边），然后回车 / 空格")
     bl_options = {'REGISTER', 'UNDO'}
 
     density: bpy.props.IntProperty(name="Density", default=24, min=8, max=80,
@@ -1351,7 +1341,7 @@ def cap_mesh(me, planar_only=True):
 class DESSIN_OT_cap(_ProfileOp, bpy.types.Operator):
     bl_idname = "dessin.cap"
     bl_label = "Cap"
-    bl_description = ("Closes the open ends of surfaces to make solids: click the objects (or select them first), Enter / Space")
+    bl_description = ("封闭曲面的开口端使其成为实体：点对象（或先选好），回车 / 空格")
     bl_options = {'REGISTER', 'UNDO'}
 
     planar_only: bpy.props.BoolProperty(name="Planar holes only", default=True,
@@ -1709,8 +1699,7 @@ def blend_draw_cb(op):
 class DESSIN_OT_blend_srf(_ProfileOp, bpy.types.Operator):
     bl_idname = "dessin.blend_srf"
     bl_label = "Blend Surface"
-    bl_description = ("Creates a smooth surface between two open edges, like Rhino: click the first edge (one side of the border; C: the whole border), "
-                      "Enter, click the second edge, Enter. Then adjust the continuity and tension of each side in the panel")
+    bl_description = ("在两条开放边之间生成光滑曲面（类似 Rhino）：点第一条边（边界的一侧；C：整条边界），回车，点第二条边，回车。然后在面板中调整两侧的连续性和张力")
     bl_options = {'REGISTER', 'UNDO'}
 
     cont_a: bpy.props.EnumProperty(name="Continuity 1", default='TANGENT',
@@ -2125,8 +2114,7 @@ def spread_displacement(me, disp, keep=()):
 class DESSIN_OT_match_srf(_ProfileOp, bpy.types.Operator):
     bl_idname = "dessin.match_srf"
     bl_label = "Match Surface"
-    bl_description = ("Moves the edge of the first clicked surface onto the facing edge of the second one (optionally keeping "
-                      "tangent continuity): click the surface to change, then the target, then Enter / Space")
+    bl_description = ("将先点曲面的边移动到第二个曲面的相对边上（可选保持相切连续）：点要修改的曲面，再点目标，然后回车 / 空格")
     bl_options = {'REGISTER', 'UNDO'}
 
     continuity: bpy.props.EnumProperty(name="Continuity", default='POSITION',
@@ -2278,8 +2266,7 @@ def rail_revolve(profile, pclosed, rail, origin, axis, cap=True, steps=96):
 class DESSIN_OT_rail_revolve(_ProfileOp, bpy.types.Operator):
     bl_idname = "dessin.rail_revolve"
     bl_label = "Rail Revolve"
-    bl_description = ("Revolves a profile around an axis while a rail curve controls the radius: click the profile, then the rail "
-                      "(then optionally a straight line for the axis), then Enter / Space")
+    bl_description = ("绕轴旋转轮廓，同时由轨道曲线控制半径：点轮廓，再点轨道（然后可选一条直线作为轴），然后回车 / 空格")
     bl_options = {'REGISTER', 'UNDO'}
 
     axis: bpy.props.EnumProperty(name="Axis", default='Z',
@@ -2341,8 +2328,7 @@ class DESSIN_OT_rail_revolve(_ProfileOp, bpy.types.Operator):
 class DESSIN_OT_shell(_ProfileOp, bpy.types.Operator):
     bl_idname = "dessin.shell"
     bl_label = "Shell"
-    bl_description = ("Hollows out solids, keeping a wall thickness: click the solids (or select them first), Enter / Space, then the "
-                      "thickness and the face(s) to remove")
+    bl_description = ("挖空实体并保留壁厚：点实体（或先选好），回车 / 空格，然后设置壁厚和要移除的面")
     bl_options = {'REGISTER', 'UNDO'}
 
     thickness: bpy.props.FloatProperty(name="Wall thickness", default=0.02, min=1e-6, subtype='DISTANCE', unit='LENGTH')
@@ -2451,8 +2437,7 @@ _ALIGN_ITEMS = lambda a, b, c: (('NONE', "None", "Do not move along this axis"),
 class DESSIN_OT_align(_ProfileOp, bpy.types.Operator):
     bl_idname = "dessin.align"
     bl_label = "Align"
-    bl_description = ("Aligns the selected objects along their bounding boxes (left / center / right, front / center / back, "
-                      "bottom / center / top) on the selection, the last clicked object or the world origin")
+    bl_description = ("按包围盒对齐所选对象（左 / 中 / 右、前 / 中 / 后、底 / 中 / 顶），基准为选择集、最后点击的对象或世界原点")
     bl_options = {'REGISTER', 'UNDO'}
 
     x_mode: bpy.props.EnumProperty(name="X", default='NONE', items=_ALIGN_ITEMS("Left", "Center", "Right"))

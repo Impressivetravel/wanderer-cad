@@ -1142,9 +1142,7 @@ def loop_target(context, area, region, mx, my, ring=False):
 class DESSIN_OT_select_loop(bpy.types.Operator):
     bl_idname = "dessin.select_loop"
     bl_label = "Select Loop"
-    bl_description = ("Double-click an edge to select its whole loop (Alt: its ring). In face mode: click a face, then double-click "
-                      "the next one to select the row of faces; in vertex mode: the chain of vertices. Shift: add (between two "
-                      "selected elements: only the part between them), Ctrl/Cmd: remove")
+    bl_description = ("双击边可选择整个环（Alt：其环链）。面模式下：点一个面，再双击下一个以选择整排面；顶点模式下：顶点链。Shift：添加（两个已选元素之间：仅中间部分），Ctrl/Cmd：移除")
     bl_options = {'REGISTER', 'UNDO'}
 
     @classmethod
@@ -1576,7 +1574,7 @@ def pick_edit_element(context, area, region, mx, my):
 class DESSIN_OT_deselect(bpy.types.Operator):
     bl_idname = "dessin.deselect"
     bl_label = "Deselect All"
-    bl_description = "Deselects everything (Esc with the Select tool)"
+    bl_description = "取消选择所有内容（选择工具下按 Esc）"
     bl_options = {'REGISTER', 'UNDO'}
 
     @classmethod
@@ -1780,9 +1778,7 @@ def _shortest_path_pick(context, area, region):
 class DESSIN_OT_selection_boite(bpy.types.Operator):
     bl_idname = "dessin.selection_boite"
     bl_label = "Select"
-    bl_description = ("Click to select, drag an empty area for a box (left to right = fully inside, right to left = touched; "
-                      "Shift: add, Ctrl/Cmd: remove), drag an object to move it in the view plane. "
-                      "Ctrl/Cmd+Shift+drag: enters Edit Mode with the visible vertices of every object in the area selected")
+    bl_description = ("点击选择；在空白处拖动框选（左→右=完全在内，右→左=接触；Shift：添加，Ctrl/Cmd：移除）；拖动对象可在视图平面内移动。Ctrl/Cmd+Shift+拖动：进入编辑模式并选中该区域所有对象的可见顶点")
     bl_options = {'REGISTER', 'UNDO'}
 
     @classmethod
@@ -2250,8 +2246,7 @@ class _SelShapeBase:
 class DESSIN_OT_selection_lasso(_SelShapeBase, bpy.types.Operator):
     bl_idname = "dessin.selection_lasso"
     bl_label = "Lasso Select"
-    bl_description = ("Drag a free-hand loop to select (drag to the right first: objects fully inside, to the left first: objects touched; "
-                      "Shift: add, Ctrl/Cmd: remove). A simple click selects one object")
+    bl_description = ("手绘套索选择（先向右拖：完全在内，先向左拖：接触；Shift：添加，Ctrl/Cmd：移除）。单击选择一个对象")
     bl_options = {'REGISTER', 'UNDO'}
 
 
@@ -2259,8 +2254,7 @@ class DESSIN_OT_selection_rect(_SelShapeBase, bpy.types.Operator):
     bl_idname = "dessin.selection_rect"
     bl_options = {'REGISTER', 'UNDO'}
     bl_label = "Select Box"
-    bl_description = ("Drag a box to select, without moving anything (drag to the right: objects fully inside, to the left: "
-                      "objects touched; Shift: add, Ctrl/Cmd: remove). A simple click selects one object")
+    bl_description = ("框选但不移动任何对象（向右拖：完全在内，向左拖：接触；Shift：添加，Ctrl/Cmd：移除）。单击选择一个对象")
 
     def modal(self, context, event):
         if event.type == 'MOUSEMOVE':
@@ -2309,8 +2303,7 @@ def draw_circle_cb(op):
 class DESSIN_OT_selection_cercle(bpy.types.Operator):
     bl_idname = "dessin.selection_cercle"
     bl_label = "Select Circle"
-    bl_description = ("Paint a selection with a circular brush: everything the circle touches is selected while you drag "
-                      "(Shift: add, Ctrl/Cmd: remove, mouse wheel: brush size). A simple click selects what is under the circle")
+    bl_description = ("用圆形笔刷选择：拖动时圆圈碰到的内容都会被选中（Shift：添加，Ctrl/Cmd：移除，滚轮：笔刷大小）。单击选择圆圈下的内容")
     bl_options = {'REGISTER', 'UNDO'}
 
     @classmethod

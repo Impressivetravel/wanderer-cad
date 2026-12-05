@@ -1066,8 +1066,7 @@ def dxf_escape_text(t):
 class DESSIN_OT_export_cad(bpy.types.Operator):
     bl_idname = "dessin.export_cad"
     bl_label = "Export DXF"
-    bl_description = ("Exports the model as a DXF (R12) drawing: lines, polylines, arcs and circles, 3D faces of the solids "
-                      "and text, with the layers and their colors")
+    bl_description = ("将模型导出为 DXF（R12）图纸：直线、多段线、圆弧和圆、实体的 3D 面与文字，附带图层及其颜色")
     bl_options = {'REGISTER'}
 
     filepath: bpy.props.StringProperty(subtype='FILE_PATH', options={'SKIP_SAVE'})
@@ -1127,8 +1126,7 @@ def menu_export_cad(self, context):
 class DESSIN_OT_import_cad(bpy.types.Operator):
     bl_idname = "dessin.import_cad"
     bl_label = "Import DXF"
-    bl_description = ("Imports a DXF drawing: lines, polylines, arcs, circles, ellipses, splines, 3D faces, text and blocks, "
-                      "with layers as layers (collections) and their colors")
+    bl_description = ("导入 DXF 图纸：直线、多段线、圆弧、圆、椭圆、样条、3D 面、文字和块，图层作为图层（集合）及其颜色")
     bl_options = {'REGISTER', 'UNDO'}
 
     filepath: bpy.props.StringProperty(subtype='FILE_PATH')

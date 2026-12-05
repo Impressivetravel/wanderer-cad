@@ -285,7 +285,7 @@ def measurements(context, o):
 class DESSIN_OT_props_layer(bpy.types.Operator):
     bl_idname = "dessin.props_layer"
     bl_label = "Layer of the Selection"
-    bl_description = "Moves the selected objects into this layer"
+    bl_description = "将所选对象移入此图层"
     bl_options = {'REGISTER', 'UNDO', 'INTERNAL'}
 
     layer: bpy.props.StringProperty(options={'SKIP_SAVE', 'HIDDEN'})
@@ -321,7 +321,7 @@ class DESSIN_MT_props_layer(bpy.types.Menu):
 class DESSIN_OT_props_color(bpy.types.Operator):
     bl_idname = "dessin.props_color"
     bl_label = "Color of the Selection"
-    bl_description = "Object color of the selected objects (shown with the Object color of the viewport shading)"
+    bl_description = "所选对象的对象颜色（在视口着色选择“对象颜色”时显示）"
     bl_options = {'REGISTER', 'UNDO', 'INTERNAL'}
 
     color: bpy.props.FloatVectorProperty(name="Color", subtype='COLOR', size=4, min=0.0, max=1.0, default=(1.0, 1.0, 1.0, 1.0))
@@ -371,7 +371,7 @@ class DESSIN_OT_props_color(bpy.types.Operator):
 class DESSIN_OT_props_material(bpy.types.Operator):
     bl_idname = "dessin.props_material"
     bl_label = "Material of the Selection"
-    bl_description = "Gives this material to the selected objects (their active material slot)"
+    bl_description = "将此材质赋予所选对象（其活动材质槽）"
     bl_options = {'REGISTER', 'UNDO', 'INTERNAL'}
 
     material: bpy.props.StringProperty(options={'SKIP_SAVE', 'HIDDEN'})
@@ -421,7 +421,7 @@ DISPLAY_ITEMS = (('BOUNDS', "Bounds", ""), ('WIRE', "Wire", ""), ('SOLID', "Soli
 class DESSIN_OT_props_display(bpy.types.Operator):
     bl_idname = "dessin.props_display"
     bl_label = "Display As"
-    bl_description = "How the selected objects are displayed in the viewport"
+    bl_description = "所选对象在视口中的显示方式"
     bl_options = {'REGISTER', 'UNDO', 'INTERNAL'}
 
     display: bpy.props.EnumProperty(name="Display As", items=DISPLAY_ITEMS, default='TEXTURED')

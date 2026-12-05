@@ -116,7 +116,7 @@ def tree_rows(context):
 class DESSIN_OT_tree_open(bpy.types.Operator):
     bl_idname = "dessin.tree_open"
     bl_label = "Expand / Collapse"
-    bl_description = "Shows or hides the content (Shift: also everything inside)"
+    bl_description = "显示或隐藏内容（Shift：连同内部内容）"
     bl_options = {'INTERNAL'}
 
     name: bpy.props.StringProperty(options={'SKIP_SAVE'})
@@ -143,8 +143,7 @@ class DESSIN_OT_tree_open(bpy.types.Operator):
 class DESSIN_OT_tree_click(bpy.types.Operator):
     bl_idname = "dessin.tree_click"
     bl_label = "Select"
-    bl_description = ("Object: selects it. Ctrl+click: add or remove. Shift+click: the whole range from the last one. "
-                      "Collection: makes it the current one (Shift / Ctrl: also selects its objects). Double-click: rename")
+    bl_description = ("对象：选择它。Ctrl+点击：添加或移除。Shift+点击：从上一个开始的整段范围。集合：设为当前（Shift / Ctrl：同时选择其对象）。双击：重命名")
     bl_options = {'INTERNAL', 'UNDO'}
 
     name: bpy.props.StringProperty(options={'SKIP_SAVE'})
@@ -232,7 +231,7 @@ class DESSIN_OT_tree_click(bpy.types.Operator):
 class DESSIN_OT_tree_hide(bpy.types.Operator):
     bl_idname = "dessin.tree_hide"
     bl_label = "Hide in Viewport"
-    bl_description = "Hides or shows this object in the viewport (like the eye of the Outliner)"
+    bl_description = "在视口中隐藏或显示此对象（类似大纲视图的眼睛图标）"
     bl_options = {'INTERNAL', 'UNDO'}
 
     name: bpy.props.StringProperty(options={'SKIP_SAVE'})
@@ -313,8 +312,7 @@ def _lc_subtree(lc):
 class DESSIN_OT_tree_flag(bpy.types.Operator):
     bl_idname = "dessin.tree_flag"
     bl_label = "Restriction Toggle"
-    bl_description = ("Click: switch. Shift+click: also everything inside (sub-collections and objects). "
-                      "Ctrl+click: isolate (only this one stays on), as in the Outliner")
+    bl_description = ("点击：切换。Shift+点击：连同内部内容（子集合和对象）。Ctrl+点击：隔离（仅此项保持开启），与大纲视图一致")
     bl_options = {'INTERNAL', 'UNDO'}
 
     name: bpy.props.StringProperty(options={'SKIP_SAVE'})
@@ -379,7 +377,7 @@ class DESSIN_OT_tree_flag(bpy.types.Operator):
 class DESSIN_OT_tree_scroll(bpy.types.Operator):
     bl_idname = "dessin.tree_scroll"
     bl_label = "Scroll"
-    bl_description = "Scrolls the list"
+    bl_description = "滚动列表"
     bl_options = {'INTERNAL'}
 
     rows: bpy.props.IntProperty(default=0, options={'SKIP_SAVE'})
@@ -401,7 +399,7 @@ class DESSIN_OT_tree_scroll(bpy.types.Operator):
 class DESSIN_OT_tree_show_selected(bpy.types.Operator):
     bl_idname = "dessin.tree_show_selected"
     bl_label = "Show Active"
-    bl_description = "Opens the collections of the active object and scrolls to it (like Show Active in the Outliner)"
+    bl_description = "展开活动对象的集合并滚动到它（类似大纲视图的“显示活动”）"
     bl_options = {'INTERNAL'}
 
     def execute(self, context):
@@ -442,7 +440,7 @@ _MENU = {"obj": ""}
 class DESSIN_OT_tree_obj(bpy.types.Operator):
     bl_idname = "dessin.tree_obj"
     bl_label = "Object"
-    bl_description = "Acts on this object, as in the Outliner"
+    bl_description = "作用于该对象，与大纲视图一致"
     bl_options = {'REGISTER', 'UNDO', 'INTERNAL'}
 
     name: bpy.props.StringProperty(options={'SKIP_SAVE', 'HIDDEN'})
@@ -506,7 +504,7 @@ class DESSIN_OT_tree_obj(bpy.types.Operator):
 class DESSIN_OT_tree_move(bpy.types.Operator):
     bl_idname = "dessin.tree_move"
     bl_label = "Move to Collection"
-    bl_description = "Moves this object to the collection (Link: also puts it there, keeping it where it is)"
+    bl_description = "将此对象移动到集合（链接：也放入其中，同时保留在当前位置）"
     bl_options = {'REGISTER', 'UNDO', 'INTERNAL'}
 
     name: bpy.props.StringProperty(options={'SKIP_SAVE', 'HIDDEN'})
@@ -622,7 +620,7 @@ def over_tree(context):
 class DESSIN_OT_tree_key(bpy.types.Operator):
     bl_idname = "dessin.tree_key"
     bl_label = "Outliner Key"
-    bl_description = "Outliner keys over the list: H hide, Alt+H show, A select all, Alt+A deselect, X / Delete delete, F2 rename, . show active"
+    bl_description = "列表上的大纲视图按键：H 隐藏，Alt+H 显示，A 全选，Alt+A 取消选择，X / Delete 删除，F2 重命名，. 显示活动"
     bl_options = {'INTERNAL', 'UNDO'}
 
     action: bpy.props.StringProperty(options={'SKIP_SAVE'})
@@ -684,7 +682,7 @@ class DESSIN_OT_tree_key(bpy.types.Operator):
 class DESSIN_OT_tree_toggle_all(bpy.types.Operator):
     bl_idname = "dessin.tree_toggle_all"
     bl_label = "Expand / Collapse All"
-    bl_description = "Opens or closes every collection of the list (Shift+A over the list, as in the Outliner)"
+    bl_description = "展开或折叠列表中的所有集合（在列表上按 Shift+A，与大纲视图一致）"
     bl_options = {'INTERNAL'}
 
     @classmethod

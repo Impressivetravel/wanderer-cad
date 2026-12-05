@@ -795,8 +795,7 @@ def quick_type_on(area):
 class DESSIN_OT_command_line(bpy.types.Operator):
     bl_idname = "dessin.command_line"
     bl_label = "Command Line"
-    bl_description = ("Type the name of a command (rectangle, move, trim, zoom...) then Enter. Tab completes, Up / Down browse the history; "
-                      "Space (or Enter) on an empty line repeats the last command")
+    bl_description = ("输入命令名（rectangle、move、trim、zoom…）后回车。Tab 补全，↑ / ↓ 浏览历史；空行按空格（或回车）重复上一命令")
     bl_options = {'INTERNAL'}
 
     char: bpy.props.StringProperty(default="", options={'SKIP_SAVE', 'HIDDEN'})   # première lettre tapée (saisie directe)
@@ -3086,8 +3085,7 @@ class DESSIN_OT_blender_key(bpy.types.Operator):
     """Quick Type allumé : Maj + lettre donne la main aux raccourcis de Blender."""
     bl_idname = "dessin.blender_key"
     bl_label = "Blender shortcut (Shift + letter with Quick Type)"
-    bl_description = ("With Quick Type on, Shift + a letter runs Blender's shortcut: Blender's own Shift + letter if it "
-                      "has one here (Shift + A, Shift + D...), otherwise the letter's shortcut (V: handle type on a curve...)")
+    bl_description = ("快速输入开启时，Shift + 字母执行 Blender 快捷键：若此处存在 Blender 自带的 Shift + 字母则用（Shift + A、Shift + D…），否则用该字母的快捷键（V：曲线控制柄类型…）")
     bl_options = {'INTERNAL'}
 
     char: bpy.props.StringProperty(default="", options={'SKIP_SAVE', 'HIDDEN'})
@@ -3113,7 +3111,7 @@ class DESSIN_OT_quick_type_toggle(bpy.types.Operator):
     """Maj+Q : active ou désactive Quick Type (même réglage que la puce « Quick Type » de la barre du bas)."""
     bl_idname = "dessin.quick_type_toggle"
     bl_label = "Toggle Quick Type"
-    bl_description = "Quick Type on / off (Shift+Q): typing a letter in the 3D viewport starts the command line with that letter"
+    bl_description = "快速输入开 / 关（Shift+Q）：在 3D 视口中输入字母即以该字母启动命令行"
     bl_options = {'INTERNAL'}
 
     @classmethod

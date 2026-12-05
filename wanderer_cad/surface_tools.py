@@ -95,16 +95,14 @@ class DessinSrfRound(DessinBase):
 class DESSIN_OT_fillet_srf(DessinSrfRound):
     bl_idname = "dessin.fillet_srf"
     bl_label = "Fillet Surface"
-    bl_description = ("Like FilletSrf: click two intersecting surfaces on the side to keep; they are trimmed, joined and "
-                      "rounded with a constant radius (type the radius before the second click)")
+    bl_description = ("类似 FilletSrf：在要保留的一侧点击两个相交曲面，它们被修剪、连接并以恒定半径圆角（第二次点击前输入半径）")
     TITLE = "Fillet Surface"
 
 
 class DESSIN_OT_chamfer_srf(DessinSrfRound):
     bl_idname = "dessin.chamfer_srf"
     bl_label = "Chamfer Surface"
-    bl_description = ("Like ChamferSrf: click two intersecting surfaces on the side to keep; they are trimmed, joined and "
-                      "chamfered (type the distance before the second click)")
+    bl_description = ("类似 ChamferSrf：在要保留的一侧点击两个相交曲面，它们被修剪、连接并倒角（第二次点击前输入距离）")
     TITLE = "Chamfer Surface"
     CHAMFER = True
     WORD = "distance"
@@ -200,8 +198,7 @@ def extend_surface(obj, chain, dist):
 class DESSIN_OT_extend_srf(DessinBase):
     bl_idname = "dessin.extend_srf"
     bl_label = "Extend Surface"
-    bl_description = ("Like ExtendSrf: click a free edge of a surface, then the extension length (mouse or typed value, Enter). "
-                      "The surface continues straight along its own direction")
+    bl_description = ("类似 ExtendSrf：点曲面的自由边，然后输入延伸长度（鼠标或输入，回车）。曲面沿自身方向直线延伸")
 
     TITLE = "Extend Surface"
     NEEDED = 2
@@ -396,8 +393,7 @@ def split_isocurve(obj, face_index, edge_index, t):
 class DESSIN_OT_split_iso(DessinBase):
     bl_idname = "dessin.split_iso"
     bl_label = "Split at Isocurve"
-    bl_description = ("Like Split with the Isocurve option: hover a surface made of quads (loft, sweep, extrusion...), "
-                      "the isocurve under the cursor lights up; D: other direction; click to split the surface in two")
+    bl_description = ("类似带 Isocurve 选项的 Split：悬停由四边面构成的曲面（放样、扫掠、挤出…），光标下的等参线高亮；D：另一方向；点击把曲面分成两半")
 
     TITLE = "Split at Isocurve"
     NEEDED = 1
@@ -691,8 +687,7 @@ def network_surface(curves, nu=32, nv=32):
 class DESSIN_OT_network_srf(_ProfileOp, bpy.types.Operator):
     bl_idname = "dessin.network_srf"
     bl_label = "Network Surface"
-    bl_description = ("Like NetworkSrf: creates a surface through a network of curves crossing in two directions "
-                      "(at least 2 + 2): click the curves, then Enter / Space")
+    bl_description = ("类似 NetworkSrf：通过两个方向相交的曲线网络（至少 2+2）生成曲面：点曲线，然后回车 / 空格")
     bl_options = {'REGISTER', 'UNDO'}
 
     segments: bpy.props.IntProperty(name="Segments", default=32, min=2, max=300,

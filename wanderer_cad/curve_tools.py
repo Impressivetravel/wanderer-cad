@@ -50,8 +50,7 @@ def _write_paths_as(obj, paths, kind, n=None, p=3):
 class DESSIN_OT_rebuild_crv(bpy.types.Operator):
     bl_idname = "dessin.rebuild_crv"
     bl_label = "Rebuild Curve"
-    bl_description = ("Like Rebuild: rebuilds the selected curves as smooth NURBS curves with a given number of control "
-                      "points and degree (the ends are kept)")
+    bl_description = ("类似 Rebuild：以指定控制点数和阶数把所选曲线重建为光滑 NURBS 曲线（保留端点）")
     bl_options = {'REGISTER', 'UNDO'}
 
     points: bpy.props.IntProperty(name="Point count", default=10, min=2, max=500)
@@ -88,8 +87,7 @@ class DESSIN_OT_rebuild_crv(bpy.types.Operator):
 class DESSIN_OT_simplify_crv(bpy.types.Operator):
     bl_idname = "dessin.simplify_crv"
     bl_label = "Simplify Curve"
-    bl_description = ("Like SimplifyCrv / Fit: removes the points that are not needed to keep the shape within the tolerance "
-                      "(nearly aligned points of polylines, dense curves turned into light polylines)")
+    bl_description = ("类似 SimplifyCrv / Fit：删除在容差内不影响形状的多余点（多段线中接近共线的点、把密集曲线转为轻量多段线）")
     bl_options = {'REGISTER', 'UNDO'}
 
     tolerance: bpy.props.FloatProperty(name="Tolerance", default=0.001, min=0.0, subtype='DISTANCE', unit='LENGTH',
@@ -177,8 +175,7 @@ def _append_beziers(obj, fits):
 class DESSIN_OT_change_degree(bpy.types.Operator):
     bl_idname = "dessin.change_degree"
     bl_label = "Change Degree"
-    bl_description = ("Like ChangeDegree: sets the degree of the selected curves; their points become control points "
-                      "(degree 1: polyline, 2 to 5: smooth NURBS curve)")
+    bl_description = ("类似 ChangeDegree：设置所选曲线的阶数；其点变为控制点（阶数 1：多段线，2–5：光滑 NURBS 曲线）")
     bl_options = {'REGISTER', 'UNDO'}
 
     degree: bpy.props.IntProperty(name="Degree", default=3, min=1, max=5)
@@ -398,8 +395,7 @@ def remove_control_point(o, si, pi):
 class DESSIN_OT_insert_point(DessinBase):
     bl_idname = "dessin.insert_point"
     bl_label = "Insert Control Point"
-    bl_description = ("Like InsertControlPoint / InsertEditPoint: click on a curve to add a point there "
-                      "(polylines and Bézier curves keep their shape). Stays active")
+    bl_description = ("类似 InsertControlPoint / InsertEditPoint：在曲线上点击以添加点（多段线和贝塞尔曲线保持形状）。保持激活")
 
     TITLE = "Insert Control Point"
     NEEDED = 1
@@ -449,7 +445,7 @@ class DESSIN_OT_insert_point(DessinBase):
 class DESSIN_OT_remove_point(DessinBase):
     bl_idname = "dessin.remove_point"
     bl_label = "Remove Control Point"
-    bl_description = "Like RemoveControlPoint: click near a control point of a curve to delete it. Stays active"
+    bl_description = "类似 RemoveControlPoint：在曲线控制点附近点击以删除该点。保持激活"
 
     TITLE = "Remove Control Point"
     NEEDED = 1
@@ -659,8 +655,7 @@ class DessinCrvEnds(DessinBase):
 class DESSIN_OT_match_crv(DessinCrvEnds):
     bl_idname = "dessin.match_crv"
     bl_label = "Match Curve"
-    bl_description = ("Like MatchCrv: click near the end of the curve to change, then near the end of the curve to match. "
-                      "D: position / tangency")
+    bl_description = ("类似 MatchCrv：在要修改曲线的端点附近点击，再在要对齐曲线的端点附近点击。D：位置 / 相切")
 
     TITLE = "Match Curve"
     HAS_MODE = True
@@ -684,8 +679,7 @@ class DESSIN_OT_match_crv(DessinCrvEnds):
 class DESSIN_OT_blend_crv(DessinCrvEnds):
     bl_idname = "dessin.blend_crv"
     bl_label = "Blend Curve"
-    bl_description = ("Like BlendCrv: click near the end of a curve, then near the end of another one: a smooth curve "
-                      "joins them, tangent to both")
+    bl_description = ("类似 BlendCrv：在一条曲线端点附近点击，再在另一条曲线端点附近点击，用与两者相切的光滑曲线连接")
 
     TITLE = "Blend Curve"
 
@@ -857,9 +851,7 @@ def curve_end_hilite(r):
 class DESSIN_OT_extend_crv(DessinBase):
     bl_idname = "dessin.extend_crv"
     bl_label = "Extend Curve"
-    bl_description = ("Like Extend: click near the end of a curve, then give its new end: move the mouse and click (the "
-                      "extension stops on the curves, edges and surfaces it meets), type a length, or press Enter to stop "
-                      "at the first one. The curve keeps its shape. Stays active")
+    bl_description = ("类似 Extend：在曲线端点附近点击，然后指定新端点：移动鼠标并点击（延伸会在遇到的曲线、边和曲面处停止），输入长度，或按回车在第一个处停止。曲线保持形状。保持激活")
 
     TITLE = "Extend Curve"
     NEEDED = 2

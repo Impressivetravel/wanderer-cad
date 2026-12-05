@@ -221,8 +221,7 @@ class SubDMixin:
 class DESSIN_OT_subd_box(SubDMixin, _BoiteBody):
     bl_idname = "dessin.subd_box"
     bl_label = "SubD Box"
-    bl_description = ("SubD box like SubDBox: first corner, opposite corner, then height. Smooth surface over a quad control cage "
-                      "(faces per side: SubD faces), editable in Edit Mode")
+    bl_description = ("SubD 长方体（类似 SubDBox）：第一角、对角，再高度。在四边控制笼上生成光滑曲面（每边面数：SubD 面），可在编辑模式修改")
     TITLE = "SubD Box"
     SOLID_NAME = "SubD Box"
 
@@ -230,7 +229,7 @@ class DESSIN_OT_subd_box(SubDMixin, _BoiteBody):
 class DESSIN_OT_subd_sphere(SubDMixin, _SphereBody):
     bl_idname = "dessin.subd_sphere"
     bl_label = "SubD Sphere"
-    bl_description = "SubD sphere like SubDSphere (quad ball): center then radius. Smooth surface over a quad control cage"
+    bl_description = "SubD 球体（四边形球，类似 SubDSphere）：中心后半径。在四边控制笼上生成光滑曲面"
     TITLE = "SubD Sphere"
     SOLID_NAME = "SubD Sphere"
 
@@ -238,7 +237,7 @@ class DESSIN_OT_subd_sphere(SubDMixin, _SphereBody):
 class DESSIN_OT_subd_cylinder(SubDMixin, _CylindreBody):
     bl_idname = "dessin.subd_cylinder"
     bl_label = "SubD Cylinder"
-    bl_description = "SubD cylinder like SubDCylinder: center, radius, then height. Smooth surface over a quad control cage"
+    bl_description = "SubD 圆柱（类似 SubDCylinder）：中心、半径，再高度。在四边控制笼上生成光滑曲面"
     TITLE = "SubD Cylinder"
     SOLID_NAME = "SubD Cylinder"
 
@@ -246,7 +245,7 @@ class DESSIN_OT_subd_cylinder(SubDMixin, _CylindreBody):
 class DESSIN_OT_subd_cone(SubDMixin, _ConeBody):
     bl_idname = "dessin.subd_cone"
     bl_label = "SubD Cone"
-    bl_description = "SubD cone like SubDCone: center, radius, then height. Smooth surface over a control cage"
+    bl_description = "SubD 圆锥（类似 SubDCone）：中心、半径，再高度。在控制笼上生成光滑曲面"
     TITLE = "SubD Cone"
     SOLID_NAME = "SubD Cone"
 
@@ -254,7 +253,7 @@ class DESSIN_OT_subd_cone(SubDMixin, _ConeBody):
 class DESSIN_OT_subd_torus(SubDMixin, _ToreBody):
     bl_idname = "dessin.subd_torus"
     bl_label = "SubD Torus"
-    bl_description = "SubD torus like SubDTorus: center, first radius, second radius. Smooth surface over a quad control cage"
+    bl_description = "SubD 圆环（类似 SubDTorus）：中心、第一半径、第二半径。在四边控制笼上生成光滑曲面"
     TITLE = "SubD Torus"
     SOLID_NAME = "SubD Torus"
 
@@ -262,7 +261,7 @@ class DESSIN_OT_subd_torus(SubDMixin, _ToreBody):
 class DESSIN_OT_subd_plane(_PlanBody):
     bl_idname = "dessin.subd_plane"
     bl_label = "SubD Plane"
-    bl_description = "SubD plane like SubDPlane: first corner then opposite corner. A grid of quads (SubD faces per side), smooth, with sharp corners"
+    bl_description = "SubD 平面（类似 SubDPlane）：第一角后对角。四边形网格（每边 SubD 面数），光滑但保持尖角"
     TITLE = "SubD Plane"
 
     def build(self, context, spec):
@@ -328,7 +327,7 @@ def _subd_targets(context):
 class DESSIN_OT_subd(bpy.types.Operator):
     bl_idname = "dessin.subd"
     bl_label = "SubD"
-    bl_description = "SubD tools like the SubD commands of Rhino"
+    bl_description = "类似 Rhino SubD 命令的 SubD 工具"
     bl_options = {'REGISTER', 'UNDO'}
 
     action: bpy.props.EnumProperty(name="Action", items=[(a, n, d) for a, n, d in SUBD_ACTIONS], default='TO_SUBD')
@@ -1087,7 +1086,7 @@ class DESSIN_OT_clone_options(bpy.types.Operator):
     """Fenêtre Clone Options de 3ds Max, après Maj + glisser un objet (réglage Shift + drag)."""
     bl_idname = "dessin.clone_options"
     bl_label = "Clone Options"
-    bl_description = "Copy or instance the dragged objects, as many times as you want (3ds Max)"
+    bl_description = "复制或实例化拖动的对象，次数不限（3ds Max）"
     bl_options = {'REGISTER', 'UNDO', 'INTERNAL'}
 
     mode: bpy.props.EnumProperty(

@@ -146,7 +146,7 @@ _LAST_TAB = {"name": None, "time": 0.0}
 class DESSIN_OT_view_restore(NamedViewOp, bpy.types.Operator):
     bl_idname = "dessin.view_restore"
     bl_label = "Restore Named View"
-    bl_description = "Restores this view in the viewport. Double-click a tab to rename it, right-click for more"
+    bl_description = "在视口中恢复此视图。双击标签可重命名，右键查看更多"
 
     def invoke(self, context, event):
         if is_layout(context.scene):
@@ -196,7 +196,7 @@ def Quaternion_(q):
 class DESSIN_OT_view_save(NamedViewOp, bpy.types.Operator):
     bl_idname = "dessin.view_save"
     bl_label = "Save Current View"
-    bl_description = "Saves the current view under a name"
+    bl_description = "以名称保存当前视图"
 
     def invoke(self, context, event):
         self.name = unique_view_name(context.scene, "View")
@@ -219,7 +219,7 @@ class DESSIN_OT_view_save(NamedViewOp, bpy.types.Operator):
 class DESSIN_OT_view_update(NamedViewOp, bpy.types.Operator):
     bl_idname = "dessin.view_update"
     bl_label = "Update Named View"
-    bl_description = "Replaces this view with the current view"
+    bl_description = "用当前视图替换此视图"
 
     def execute(self, context):
         space, rv3d, _r = view3d_targets(context)
@@ -240,7 +240,7 @@ class DESSIN_OT_view_update(NamedViewOp, bpy.types.Operator):
 class DESSIN_OT_view_duplicate(NamedViewOp, bpy.types.Operator):
     bl_idname = "dessin.view_duplicate"
     bl_label = "Duplicate Named View"
-    bl_description = "Makes a copy of this view that you can then adjust"
+    bl_description = "复制此视图，之后可再调整"
 
     def execute(self, context):
         scene = context.scene
@@ -265,7 +265,7 @@ class DESSIN_OT_view_duplicate(NamedViewOp, bpy.types.Operator):
 class DESSIN_OT_view_rename(NamedViewOp, bpy.types.Operator):
     bl_idname = "dessin.view_rename"
     bl_label = "Rename Named View"
-    bl_description = "Renames this view"
+    bl_description = "重命名此视图"
 
     new_name: bpy.props.StringProperty(name="Name")
 
@@ -295,7 +295,7 @@ class DESSIN_OT_view_rename(NamedViewOp, bpy.types.Operator):
 class DESSIN_OT_view_delete(NamedViewOp, bpy.types.Operator):
     bl_idname = "dessin.view_delete"
     bl_label = "Delete Named View"
-    bl_description = "Deletes this view (a standard view goes back to its default)"
+    bl_description = "删除此视图（标准视图恢复默认）"
 
     def execute(self, context):
         views = context.scene.dessin_views
@@ -451,7 +451,7 @@ def Vector_(v):
 class DESSIN_OT_view_pin(NamedViewOp, bpy.types.Operator):
     bl_idname = "dessin.view_pin"
     bl_label = "Show / Hide Tab"
-    bl_description = "Shows or hides this view as a tab in the viewport header"
+    bl_description = "在视口标题栏显示或隐藏此视图标签"
 
     def execute(self, context):
         scene = context.scene

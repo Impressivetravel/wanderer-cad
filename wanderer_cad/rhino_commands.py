@@ -258,8 +258,7 @@ def pipe_mesh(P, closed, radius, sides=48, cap=True):
 class DESSIN_OT_pipe(bpy.types.Operator):
     bl_idname = "dessin.pipe"
     bl_label = "Pipe"
-    bl_description = ("Like Pipe: creates a tube around the selected curves (radius, flat caps). Polylines get mitred corners, "
-                      "closed curves give a closed ring")
+    bl_description = ("类似 Pipe：围绕所选曲线生成圆管（半径、平封盖）。多段线得到斜接角，闭合曲线得到闭合环")
     bl_options = {'REGISTER', 'UNDO'}
 
     radius: bpy.props.FloatProperty(name="Radius", default=0.1, min=1e-6, subtype='DISTANCE', unit='LENGTH')
@@ -508,8 +507,7 @@ def intersect_objects(context, objs):
 class DESSIN_OT_intersect(bpy.types.Operator):
     bl_idname = "dessin.intersect"
     bl_label = "Intersect"
-    bl_description = ("Like Intersect: creates the intersection of the selected objects with each other: curves where two "
-                      "surfaces or solids cross, points where a curve crosses a surface or another curve")
+    bl_description = ("类似 Intersect：生成所选对象之间的相交：两个曲面或实体相交处为曲线，曲线与曲面或另一曲线相交处为点")
     bl_options = {'REGISTER', 'UNDO'}
 
     @classmethod
@@ -641,8 +639,7 @@ class _SliceTool(DessinBase):
 class DESSIN_OT_section(_SliceTool):
     bl_idname = "dessin.section"
     bl_label = "Section"
-    bl_description = ("Like Section: cuts the selected surfaces, solids and curves with a plane drawn as a line (two points, "
-                      "the plane is perpendicular to the construction plane) and creates the section curves")
+    bl_description = ("类似 Section：用画成直线的平面（两点，平面垂直于构造平面）切割所选曲面、实体和曲线并生成剖切曲线")
 
     TITLE = "Section"
     NEEDED = 2
@@ -684,9 +681,7 @@ CONTOUR_MAX = 2000      # nombre maximal de plans de coupe par commande
 class DESSIN_OT_contour(_SliceTool):
     bl_idname = "dessin.contour"
     bl_label = "Contour"
-    bl_description = ("Like Contour: creates evenly spaced section curves through the selected surfaces, solids and curves: "
-                      "base point, a point giving the direction perpendicular to the cutting planes, then the spacing "
-                      "(mouse or typed value, Enter)")
+    bl_description = ("类似 Contour：穿过所选曲面、实体和曲线生成等距剖切曲线：基点、一个给出垂直于切割平面方向的点，然后设置间距（鼠标或输入，回车）")
 
     TITLE = "Contour"
     NEEDED = 3
@@ -895,8 +890,7 @@ def _face_outline(obj, idx):
 class DESSIN_OT_extract_srf(_FacePickOp):
     bl_idname = "dessin.extract_srf"
     bl_label = "Extract Surface"
-    bl_description = ("Like ExtractSrf: click the faces of a solid or a polysurface to detach them as separate surfaces "
-                      "(C: copy, the object stays whole). Enter or Esc to finish")
+    bl_description = ("类似 ExtractSrf：点击实体或多重曲面的面，将其分离为独立曲面（C：复制，对象保持完整）。回车或 Esc 结束")
 
     HAS_COPY = True
 
@@ -989,8 +983,7 @@ def _nearest_feature_chain(obj, bm, cache, idx, loc):
 class DESSIN_OT_dup_edge(_FacePickOp):
     bl_idname = "dessin.dup_edge"
     bl_label = "Duplicate Edge"
-    bl_description = ("Like DupEdge: click near an edge of a surface or a solid to create a curve on it (the edge under "
-                      "the cursor lights up). Enter or Esc to finish")
+    bl_description = ("类似 DupEdge：在曲面或实体的边附近点击，在其上生成曲线（光标下的边会高亮）。回车或 Esc 结束")
 
     HAS_COPY = False
 
@@ -1090,8 +1083,7 @@ def face_border_chains(obj, bm, idx):
 class DESSIN_OT_dup_face_border(DESSIN_OT_dup_edge):
     bl_idname = "dessin.dup_face_border"
     bl_label = "Duplicate Face Border"
-    bl_description = ("Like DupFaceBorder: click a face of a surface or a solid to create a curve on its border, holes "
-                      "included (the border under the cursor lights up). Enter or Esc to finish")
+    bl_description = ("类似 DupFaceBorder：点击曲面或实体的面，在其边界上生成曲线（含孔洞，光标下的边界会高亮）。回车或 Esc 结束")
 
     def show_prompt(self):
         n = len(self.made)
@@ -1178,8 +1170,7 @@ def face_chains_of(obj, faces):
 class DESSIN_OT_dup_border(bpy.types.Operator):
     bl_idname = "dessin.dup_border"
     bl_label = "Duplicate Border"
-    bl_description = ("Like DupBorder: creates curves on the free borders of the selected surfaces and open polysurfaces. "
-                      "On a solid, select a face first (Ctrl+Shift+click, as in Rhino): its border is created")
+    bl_description = ("类似 DupBorder：在所选曲面和开放多重曲面的自由边界上生成曲线。对实体需先选面（Ctrl+Shift+点击，与 Rhino 一致），再生成其边界")
     bl_options = {'REGISTER', 'UNDO'}
 
     @classmethod
@@ -1261,8 +1252,7 @@ def merge_coplanar_faces(obj):
 class DESSIN_OT_merge_faces(bpy.types.Operator):
     bl_idname = "dessin.merge_faces"
     bl_label = "Merge All Faces"
-    bl_description = ("Like MergeAllCoplanarFaces: merges the neighbouring faces of the selected objects that lie in the "
-                      "same plane (after Booleans, PushPull or Offset Edge cuts)")
+    bl_description = ("类似 MergeAllCoplanarFaces：合并所选对象中位于同一平面的相邻面（布尔、推拉或边偏移切割之后）")
     bl_options = {'REGISTER', 'UNDO'}
 
     @classmethod
@@ -1402,9 +1392,7 @@ def unroll_mesh(obj):
 class DESSIN_OT_unroll(bpy.types.Operator):
     bl_idname = "dessin.unroll"
     bl_label = "Unroll Surface"
-    bl_description = ("Like UnrollSrf: flattens the selected developable surfaces (cylinder, cone, ruled or folded surface, "
-                      "faces of a box) onto the construction plane, keeping lengths and areas. The flat pattern is "
-                      "placed next to the object")
+    bl_description = ("类似 UnrollSrf：把所选可展曲面（圆柱、圆锥、直纹或折曲面、长方体的面）展开到构造平面，保持长度和面积。展开图放在对象旁边")
     bl_options = {'REGISTER', 'UNDO'}
 
     @classmethod
@@ -1588,8 +1576,7 @@ def rebuild_surface(obj, n_u, n_v):
 class DESSIN_OT_rebuild_srf(bpy.types.Operator):
     bl_idname = "dessin.rebuild_srf"
     bl_label = "Rebuild Surface"
-    bl_description = ("Like RebuildSrf: rebuilds the selected surfaces with a given number of points in each direction "
-                      "(lofts, sweeps, extrusions, revolutions, planes, network surfaces). The maximum deviation is reported")
+    bl_description = ("类似 RebuildSrf：以每个方向指定的点数重建所选曲面（放样、扫掠、挤出、旋转、平面、网络曲面）。会报告最大偏差")
     bl_options = {'REGISTER', 'UNDO'}
 
     count_u: bpy.props.IntProperty(name="Point count U", default=10, min=2, max=2000)
@@ -1638,8 +1625,7 @@ class DESSIN_OT_rebuild_srf(bpy.types.Operator):
 class DESSIN_OT_orient(DessinTransform):
     bl_idname = "dessin.orient"
     bl_label = "Orient"
-    bl_description = ("Like Orient (2 points): moves and rotates the selected objects so that two reference points land on "
-                      "two target points. D: also scale to the target length, C: copy")
+    bl_description = ("类似 Orient（两点）：移动并旋转所选对象，使两个参考点落在两个目标点上。D：同时按目标长度缩放；C：复制")
 
     TITLE = "Orient"
     NEEDED = 4
@@ -1716,9 +1702,7 @@ def _frame3(p1, p2, p3):
 class DESSIN_OT_orient3pt(DessinTransform):
     bl_idname = "dessin.orient3pt"
     bl_label = "Orient 3 Points"
-    bl_description = ("Like Orient3Pt: moves and rotates the selected objects from one plane to another. Three reference points "
-                      "(origin, X direction, side of the plane), then three target points. D: also scale, uniformly, so that "
-                      "the distance between the first two points matches the target. C: copy")
+    bl_description = ("类似 Orient3Pt：把所选对象从一个平面移动旋转到另一个平面。三个参考点（原点、X 方向、平面侧），再三个目标点。D：同时等比缩放，使前两点距离与目标一致。C：复制")
 
     TITLE = "Orient 3 Points"
     NEEDED = 6
