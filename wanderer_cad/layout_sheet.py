@@ -67,10 +67,10 @@ TITLE_TEMPLATES = {
     ]),
 }
 TITLE_TEMPLATE_ITEMS = (
-    ('CLASSIC', "Classic block", "A block of three rows in the bottom right corner: project, title, scale, date, sheet number"),
-    ('STRIP', "Bottom strip", "A band across the bottom of the sheet: logo, project, title, drawn by, date, scale, sheet number"),
-    ('SIDE', "Side strip", "A band along the right side of the sheet, as on architectural drawings: logo on top, room for notes, fields at the bottom"),
-    ('COMPACT', "Compact", "One small row in the bottom right corner: title, scale, sheet number"),
+    ('CLASSIC', "经典标题栏", "A block of three rows in the bottom right corner: project, title, scale, date, sheet number"),
+    ('STRIP', "底部条带", "A band across the bottom of the sheet: logo, project, title, drawn by, date, scale, sheet number"),
+    ('SIDE', "侧边条", "A band along the right side of the sheet, as on architectural drawings: logo on top, room for notes, fields at the bottom"),
+    ('COMPACT', "紧凑", "One small row in the bottom right corner: title, scale, sheet number"),
 )
 
 
@@ -845,7 +845,7 @@ class DESSIN_OT_title_preset(_LayoutOp, bpy.types.Operator):
     bl_label = "Title Block Template"
     bl_description = ("用模板替换此布局的标题栏，之后可逐格编辑。手绘的自由标题栏会被移除")
 
-    preset: bpy.props.EnumProperty(name="Template", items=TITLE_TEMPLATE_ITEMS, default='CLASSIC')
+    preset: bpy.props.EnumProperty(name="模板", items=TITLE_TEMPLATE_ITEMS, default='CLASSIC')
 
     def execute(self, context):
         sc = context.scene
@@ -908,11 +908,11 @@ class DESSIN_OT_title_cell_add(_LayoutOp, bpy.types.Operator):
     bl_label = "Add Cell"
     bl_description = ("在标题栏中添加单元格。列：所选单元格一分为二，新单元格在右侧。行：在所选单元格所在行下方新增一行（上方：在其上方）")
 
-    where: bpy.props.EnumProperty(name="Where", default='AFTER', options={'SKIP_SAVE'},
-                                  items=(('AFTER', "After", "A cell of width 1 after the selected one, in the same row"),
-                                         ('COLUMN', "Column", "Splits the selected cell in two: the new cell is on its right"),
-                                         ('ROW', "Row", "A new row of one cell under the row of the selected cell"),
-                                         ('ROW_ABOVE', "Row Above", "A new row of one cell over the row of the selected cell")))
+    where: bpy.props.EnumProperty(name="位置", default='AFTER', options={'SKIP_SAVE'},
+                                  items=(('AFTER', "之后", "A cell of width 1 after the selected one, in the same row"),
+                                         ('COLUMN', "列", "Splits the selected cell in two: the new cell is on its right"),
+                                         ('ROW', "行", "A new row of one cell under the row of the selected cell"),
+                                         ('ROW_ABOVE', "上一行", "A new row of one cell over the row of the selected cell")))
 
     def execute(self, context):
         sc = context.scene
@@ -1163,13 +1163,13 @@ class DESSIN_OT_title_cell_edit(_LayoutOp, bpy.types.Operator):
 
     index: bpy.props.IntProperty(default=-1, options={'SKIP_SAVE', 'HIDDEN'})
     kind: bpy.props.EnumProperty(name="Content", default='TEXT',
-                                 items=(('TEXT', "Text", "A caption and a text"), ('LOGO', "Logo", "The logo image, fitted in the cell")))
-    label: bpy.props.StringProperty(name="Caption", default="", description="Small caption written in the top left corner of the cell")
+                                 items=(('TEXT', "文本", "A caption and a text"), ('LOGO', "标志", "The logo image, fitted in the cell")))
+    label: bpy.props.StringProperty(name="标题文字", default="", description="Small caption written in the top left corner of the cell")
     text: bpy.props.StringProperty(name="Text", default="",
                                    description="Text of the cell. Fields are replaced automatically: <Project> <Title> <DrawnBy> <Date> "
                                                "<Sheet> <Sheets> <Rev> <Scale> <Format> <Layout> <File> <Today>")
-    size: bpy.props.FloatProperty(name="Text height", default=3.5, min=1.0, max=40.0, precision=1)
-    align: bpy.props.EnumProperty(name="Align", default='LEFT', items=(('LEFT', "Left", ""), ('CENTER', "Center", ""), ('RIGHT', "Right", "")))
+    size: bpy.props.FloatProperty(name="文字高度", default=3.5, min=1.0, max=40.0, precision=1)
+    align: bpy.props.EnumProperty(name="Align", default='LEFT', items=(('LEFT', "左", ""), ('CENTER', "居中", ""), ('RIGHT', "右", "")))
 
     def cell(self, context):
         L = context.scene.dessin_layout
@@ -1195,7 +1195,7 @@ class DESSIN_OT_title_cell_edit(_LayoutOp, bpy.types.Operator):
             col.prop(self, "text")
             col.prop(self, "size")
             col.prop(self, "align")
-            self.layout.label(text="Automatic fields: <Project> <Title> <DrawnBy> <Date> <Sheet> <Sheets>")
+            self.layout.label(text="自动字段：<Project> <Title> <DrawnBy> <Date> <Sheet> <Sheets>")
             self.layout.label(text="<Rev> <Scale> <Format> <Layout> <File> <Today>")
 
     def execute(self, context):
@@ -1289,7 +1289,7 @@ class DESSIN_UL_title_cells(bpy.types.UIList):
         row = layout.row(align=True)
         row.label(text="", icon='TRIA_RIGHT' if (item.new_row or index == 0) else 'BLANK1')
         if item.kind == 'LOGO':
-            row.label(text="Logo", icon='IMAGE_DATA')
+            row.label(text="标志", icon='IMAGE_DATA')
         else:
             row.prop(item, "label", text="", emboss=False)
             row.prop(item, "text", text="", emboss=False)
@@ -1332,7 +1332,7 @@ class DESSIN_OT_sheet_image(_LayoutOp, bpy.types.Operator):
 
     filepath: bpy.props.StringProperty(subtype='FILE_PATH', options={'SKIP_SAVE'})
     filter_glob: bpy.props.StringProperty(default=IMAGE_GLOB, options={'HIDDEN'})
-    width: bpy.props.FloatProperty(name="Width (mm)", default=60.0, min=1.0, soft_max=1000.0,
+    width: bpy.props.FloatProperty(name="宽度（mm）", default=60.0, min=1.0, soft_max=1000.0,
                                    description="Width of the image on the sheet, in millimeters")
     x: bpy.props.FloatProperty(options={'HIDDEN', 'SKIP_SAVE'}, default=-1.0)
     y: bpy.props.FloatProperty(options={'HIDDEN', 'SKIP_SAVE'}, default=-1.0)
@@ -1404,7 +1404,7 @@ class DESSIN_OT_sheet_north(_LayoutOp, bpy.types.Operator):
     bl_label = "North Arrow"
     bl_description = "布局：在图纸上放置指北针。用 Gizmo 旋转，使其指向平面图的北方"
 
-    size: bpy.props.FloatProperty(name="Diameter (mm)", default=14.0, min=4.0, soft_max=60.0)
+    size: bpy.props.FloatProperty(name="直径（mm）", default=14.0, min=4.0, soft_max=60.0)
 
     def execute(self, context):
         cu = _new_curve("North arrow", north_arrow_paths(self.size / 2.0))
@@ -1593,7 +1593,7 @@ class DESSIN_PT_layout_title(bpy.types.Panel):
             box = lay.box()
             col = box.column(align=True)
             col.label(text=f"Free title block: {len(free)} objects", icon='GREASEPENCIL')
-            col.label(text="Layer 'Title block': edit it with the usual tools")
+            col.label(text="图层 「Title block」：使用常规工具进行编辑")
             col = box.column(align=True)
             col.operator(DESSIN_OT_title_free_select.bl_idname, icon='RESTRICT_SELECT_OFF')
             col.operator(DESSIN_OT_title_copy_all.bl_idname, icon='DUPLICATE')
@@ -1601,7 +1601,7 @@ class DESSIN_PT_layout_title(bpy.types.Panel):
             col = lay.column(align=True)
             col.use_property_split = True
             col.use_property_decorate = False
-            col.label(text="Values of the fields")
+            col.label(text="字段值")
             for key in ("t_project", "t_title", "t_author", "t_date", "t_number", "t_revision", "t_scale"):
                 col.prop(L, key)
             return
@@ -1629,9 +1629,9 @@ class DESSIN_PT_layout_title(bpy.types.Panel):
         col.prop(L, "t_revision")
         col.prop(L, "t_scale")
         col.prop(L, "t_logo")
-        body.label(text="Cells (left to right, row after row)")
+        body.label(text="单元格（从左到右，逐行）")
         if not len(L.title_cells):
-            body.operator(DESSIN_OT_title_preset.bl_idname, text="Edit the Cells", icon='GREASEPENCIL').preset = 'CLASSIC'
+            body.operator(DESSIN_OT_title_preset.bl_idname, text="编辑单元格", icon='GREASEPENCIL').preset = 'CLASSIC'
         else:
             row = body.row()
             row.template_list(DESSIN_UL_title_cells.bl_idname, "", L, "title_cells", L, "title_cell_index", rows=5)
@@ -1641,8 +1641,8 @@ class DESSIN_PT_layout_title(bpy.types.Panel):
             col.operator(DESSIN_OT_title_cell_move.bl_idname, text="", icon='TRIA_UP').up = True
             col.operator(DESSIN_OT_title_cell_move.bl_idname, text="", icon='TRIA_DOWN').up = False
             row = body.row(align=True)
-            row.operator(DESSIN_OT_title_cell_add.bl_idname, text="Column", icon='ADD').where = 'COLUMN'
-            row.operator(DESSIN_OT_title_cell_add.bl_idname, text="Row", icon='ADD').where = 'ROW'
+            row.operator(DESSIN_OT_title_cell_add.bl_idname, text="列", icon='ADD').where = 'COLUMN'
+            row.operator(DESSIN_OT_title_cell_add.bl_idname, text="行", icon='ADD').where = 'ROW'
             if 0 <= L.title_cell_index < len(L.title_cells):
                 c = L.title_cells[L.title_cell_index]
                 box = body.box()
@@ -1694,19 +1694,19 @@ class DESSIN_PT_layout_annotate(bpy.types.Panel):
         sc = context.scene
         if not is_layout(sc):
             return
-        lay.label(text="Drawn on the sheet, in millimeters:")
+        lay.label(text="绘制在图纸上，单位为毫米：")
         grid = lay.grid_flow(row_major=True, columns=2, even_columns=True, even_rows=True, align=True)
         for text, op in SHEET_ANNOTATE_OPS:
             grid.operator(op, text=text)
         col = lay.column(align=True)
-        col.operator(DESSIN_OT_sheet_image.bl_idname, text="Image...", icon='IMAGE_DATA')
+        col.operator(DESSIN_OT_sheet_image.bl_idname, text="图像…", icon='IMAGE_DATA')
         col.operator_menu_enum(DESSIN_OT_sheet_field.bl_idname, "field", text="Field (automatic text)", icon='SORTALPHA')
         col.operator(DESSIN_OT_sheet_north.bl_idname, icon='ORIENTATION_GIMBAL')
         try:
             col = lay.column(align=True)
             col.use_property_split = True
             col.use_property_decorate = False
-            col.prop(sc.dessin, "taille_texte", text="Text height (mm)")
+            col.prop(sc.dessin, "taille_texte", text="文字高度（mm）")
         except (AttributeError, TypeError):
             pass
 

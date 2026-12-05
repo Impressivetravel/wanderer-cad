@@ -634,7 +634,7 @@ class DESSIN_OT_gumball_pull(GumballBase):
     bl_label = "Gizmo Extrude / Cut"
     bl_description = ("类似 Rhino 的 Gizmo 手柄。球体：沿箭头挤出曲线、平面或所选面（Shift：两侧）。短线：推拉材料，闭合平面曲线会切割沿途实体（Ctrl/Cmd：改为相加），所选平面按 PushPull 推拉。拖动，或点击后输入距离并回车")
 
-    pull: bpy.props.EnumProperty(items=(('EXTRUDE', "Extrude", ""), ('CUT', "Cut", "")), default='EXTRUDE', options={'SKIP_SAVE'})
+    pull: bpy.props.EnumProperty(items=(('EXTRUDE', "挤出", ""), ('CUT', "切割", "")), default='EXTRUDE', options={'SKIP_SAVE'})
     axis: bpy.props.IntProperty(default=0, min=0, max=2, options={'SKIP_SAVE'})
 
     NO_COPY = True
@@ -1378,8 +1378,8 @@ class DESSIN_PT_gumball(bpy.types.Panel):
             col.label(text=f"Arrows: move  ·  arcs: rotate ({stp}° steps, Shift: free)  ·  boxes: scale")
         else:
             col.label(text=f"Arrows: move  ·  arcs: rotate (free, Shift: {stp}° steps)  ·  boxes: scale")
-        col.label(text="Edit mode, face / edge selected: orange ball = extrude")
-        col.label(text="Drag, or click then type the value")
+        col.label(text="编辑模式，已选择面/边：橙色球体 = 拉伸")
+        col.label(text="拖动，或点击后输入数值")
 
 
 OSNAP_BAR = (("end", "End"), ("near", "Near"), ("point", "Point"), ("mid", "Mid"), ("cen", "Cen"), ("int", "Int"),
@@ -1410,7 +1410,7 @@ def statusbar_osnap(self, context):
         return
     one = oneshot_shown()
     row = self.layout.row(align=True)
-    row.label(text="OSnap")
+    row.label(text="对象捕捉")
     sub = row.row(align=True)
     sub.active = one or not st.osnap_disable        # F3 : cases grisées (elles restent cliquables)
     for key, label in OSNAP_BAR:

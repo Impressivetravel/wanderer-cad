@@ -692,7 +692,7 @@ class DESSIN_OT_network_srf(_ProfileOp, bpy.types.Operator):
 
     segments: bpy.props.IntProperty(name="Segments", default=32, min=2, max=300,
                                     description="Subdivisions in each direction")
-    delete_input: bpy.props.BoolProperty(name="Delete input", default=False)
+    delete_input: bpy.props.BoolProperty(name="删除输入", default=False)
 
     def invoke(self, context, event):
         return self.execute(context)

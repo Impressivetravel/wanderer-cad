@@ -741,8 +741,8 @@ class DESSIN_PT_subd(bpy.types.Panel):
         if context.mode == 'OBJECT':
             col.separator()
             row = col.row(align=True)
-            row.operator(DESSIN_OT_subd.bl_idname, text="MultiPipe").action = 'MULTIPIPE'
-            row.prop(st, "subd_radius", text="Radius")
+            row.operator(DESSIN_OT_subd.bl_idname, text="多管").action = 'MULTIPIPE'
+            row.prop(st, "subd_radius", text="半径")
 
 
 def expand_groups(context, objs):
@@ -1091,11 +1091,11 @@ class DESSIN_OT_clone_options(bpy.types.Operator):
 
     mode: bpy.props.EnumProperty(
         name="Object",
-        items=(('COPY', "Copy", "Independent copy, with its own geometry"),
-               ('INSTANCE', "Instance", "Linked copy: it shares its geometry with the original, changing one changes all "
+        items=(('COPY', "复制", "Independent copy, with its own geometry"),
+               ('INSTANCE', "实例", "Linked copy: it shares its geometry with the original, changing one changes all "
                 "(Alt+D in Blender)")),
         default='COPY')
-    count: bpy.props.IntProperty(name="Number of Copies", default=1, min=1, max=999,
+    count: bpy.props.IntProperty(name="副本数量", default=1, min=1, max=999,
                                  description="Each copy is moved again by the same amount as the first one")
     name: bpy.props.StringProperty(name="Name", default="", description="Name of the copy (the next ones are numbered)")
 

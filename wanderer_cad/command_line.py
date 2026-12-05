@@ -63,12 +63,12 @@ class DESSIN_MT_auto_cplane(bpy.types.Menu):
     def draw(self, context):
         lay = self.layout
         st = context.scene.dessin
-        lay.prop(st, "auto_cplane", text="Auto CPlane")
-        lay.prop(st, "auto_cplane_hover", text="Face under the cursor (draw on objects)")
-        lay.prop(st, "auto_cplane_sticky", text="Sticky (keep the plane of the last planar selection)")
+        lay.prop(st, "auto_cplane", text="自动构造平面")
+        lay.prop(st, "auto_cplane_hover", text="光标下的面（在对象上绘制）")
+        lay.prop(st, "auto_cplane_sticky", text="粘性（保持上次平面选择的平面）")
         lay.separator()
-        lay.operator(DESSIN_OT_cplane_named.bl_idname, text="World Top (back to the ground plane)").name = 'Top'
-        lay.operator(DESSIN_OT_cplane_named.bl_idname, text="Previous plane", icon='LOOP_BACK').name = 'UNDO'
+        lay.operator(DESSIN_OT_cplane_named.bl_idname, text="世界顶面（返回地面平面）").name = 'Top'
+        lay.operator(DESSIN_OT_cplane_named.bl_idname, text="上一个平面", icon='LOOP_BACK').name = 'UNDO'
 
 
 class DESSIN_OT_cplane_named(bpy.types.Operator):
@@ -2349,7 +2349,7 @@ class DESSIN_OT_grid_snap_step(bpy.types.Operator):
     bl_label = "Snap Spacing"
     bl_options = {'INTERNAL'}
 
-    value: bpy.props.FloatProperty(name="Snap Spacing", default=1.0, min=1e-6, precision=4,
+    value: bpy.props.FloatProperty(name="捕捉间距", default=1.0, min=1e-6, precision=4,
                                    description="Spacing of the Grid Snap points, in the unit of the scene")
     ask: bpy.props.BoolProperty(default=False, options={'SKIP_SAVE'})
 
@@ -3237,11 +3237,11 @@ def _update_cmd_line(self=None, context=None):
 
 
 MENU_BUTTON_ITEMS = (
-    ('DEFAULT', "Keep current keymap", "Do not change how the context menu is opened"),
-    ('RIGHT', "Right mouse button", "Open the context menu with the right mouse button"),
-    ('MIDDLE', "Middle mouse button", "Open the context menu with the middle mouse button"),
-    ('ALT_RIGHT', "Alt + Right mouse button", "Open the context menu with Alt + right mouse button"),
-    ('RIGHT_CLICK', "Right mouse button, on click (orbit stays on drag)",
+    ('DEFAULT', "保持当前键位映射", "Do not change how the context menu is opened"),
+    ('RIGHT', "鼠标右键", "Open the context menu with the right mouse button"),
+    ('MIDDLE', "鼠标中键", "Open the context menu with the middle mouse button"),
+    ('ALT_RIGHT', "Alt + 鼠标右键", "Open the context menu with Alt + right mouse button"),
+    ('RIGHT_CLICK', "鼠标右键，点击时（拖动仍环绕）",
      "The right button orbits when you drag; a click released without moving opens the context menu. Needs Orbit button = Right mouse button"))
 
 

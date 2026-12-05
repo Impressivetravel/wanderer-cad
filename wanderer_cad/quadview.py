@@ -47,10 +47,10 @@ QUAD_HEADER = 'TL'          # celle qui garde l'en-tête et la barre d'outils : 
 QUAD_SIDEBAR = 'TR'         # celle qui garde le panneau latéral (N) : en haut à droite
 QUAD_TOL = 14               # pixels : jeu entre deux zones voisines (leurs bords se touchent à 1 ou 2 px près)
 QUAD_DISPLAY_ITEMS = (
-    ('WIREFRAME', "Wireframe", "Only the edges"),
-    ('SOLID', "Shaded", "Shaded surfaces (Blender's Solid display)"),
-    ('MATERIAL', "Textures", "Materials and textures (Blender's Material Preview)"),
-    ('RENDERED', "Rendered", "The render engine, with the lights of the scene"),
+    ('WIREFRAME', "线框", "Only the edges"),
+    ('SOLID', "着色", "Shaded surfaces (Blender's Solid display)"),
+    ('MATERIAL', "纹理", "Materials and textures (Blender's Material Preview)"),
+    ('RENDERED', "渲染", "The render engine, with the lights of the scene"),
 )
 QUAD_COL_MAX = 0.25          # la colonne de la barre d'outils fait au plus ce quart de la largeur des 4 vues
 QUAD_STRIP_MAX = 0.2         # la bande de l'en-tête fait au plus ce cinquième de la hauteur des 4 vues
@@ -1248,10 +1248,10 @@ class DESSIN_OT_quad_view(bpy.types.Operator):
     bl_options = {'REGISTER'}
 
     mode: bpy.props.EnumProperty(name="Mode", default='TOGGLE', options={'SKIP_SAVE'},
-                                 items=(('TOGGLE', "Toggle", "Four views, or back to one"),
-                                        ('QUAD', "4 Views", "Split the view into four views"),
-                                        ('SINGLE', "Single View", "Back to one view")))
-    here: bpy.props.BoolProperty(name="This view", default=False, options={'SKIP_SAVE'},
+                                 items=(('TOGGLE', "切换", "Four views, or back to one"),
+                                        ('QUAD', "四视图", "Split the view into four views"),
+                                        ('SINGLE', "单视图", "Back to one view")))
+    here: bpy.props.BoolProperty(name="此视图", default=False, options={'SKIP_SAVE'},
                                  description="Back to one view: keep the view under the mouse (otherwise the one you were in)")
 
     @classmethod

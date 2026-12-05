@@ -628,18 +628,18 @@ class DESSIN_MT_ctx_material(bpy.types.Menu):
 
     def draw(self, context):
         layout = self.layout
-        layout.operator("object.material_slot_copy", text="Copy Material to Selected", icon='COPYDOWN')
+        layout.operator("object.material_slot_copy", text="复制材质到所选", icon='COPYDOWN')
         layout.separator()
-        layout.operator("material.copy", text="Copy Material", icon='COPYDOWN')
-        layout.operator("material.paste", text="Paste Material", icon='PASTEDOWN')
+        layout.operator("material.copy", text="复制材质", icon='COPYDOWN')
+        layout.operator("material.paste", text="粘贴材质", icon='PASTEDOWN')
         layout.separator()
-        layout.operator("object.material_slot_remove_unused", text="Remove Unused Slots", icon='X')
-        layout.operator(DESSIN_OT_material_remove_all.bl_idname, text="Remove All Materials", icon='TRASH')
+        layout.operator("object.material_slot_remove_unused", text="删除未使用的材质槽", icon='X')
+        layout.operator(DESSIN_OT_material_remove_all.bl_idname, text="删除所有材质", icon='TRASH')
 
 
-DISPLAY_AS_ITEMS = (('BOUNDS', "Bounds", "Show only the bounding box"), ('WIRE', "Wire", "Show the object as a wireframe"),
+DISPLAY_AS_ITEMS = (('BOUNDS', "包围盒", "Show only the bounding box"), ('WIRE', "线框", "Show the object as a wireframe"),
                     ('SOLID', "Solid", "Show the object as a solid, without its textures"),
-                    ('TEXTURED', "Textured", "Show the object with its textures (Blender default)"))
+                    ('TEXTURED', "纹理", "Show the object with its textures (Blender default)"))
 
 
 class DESSIN_OT_display_as(bpy.types.Operator):
@@ -683,26 +683,26 @@ class DESSIN_MT_ctx_select(bpy.types.Menu):
     def draw(self, context):
         layout = self.layout
         if context.mode == 'EDIT_MESH':
-            layout.operator("mesh.select_linked", text="Linked", icon='LINKED')
-            layout.operator("mesh.select_linked_pick", text="Linked Under Cursor").deselect = False
+            layout.operator("mesh.select_linked", text="关联", icon='LINKED')
+            layout.operator("mesh.select_linked_pick", text="选择光标下的相连元素").deselect = False
             layout.separator()
-            layout.operator("object.material_slot_select", text="Select Material Slot")
-            layout.operator("object.material_slot_deselect", text="Deselect Material Slot")
+            layout.operator("object.material_slot_select", text="选择材质槽")
+            layout.operator("object.material_slot_deselect", text="取消选择材质槽")
             layout.separator()
-            layout.operator("mesh.select_similar", text="Similar...")
-            layout.operator("mesh.select_all", text="Invert Selection").action = 'INVERT'
+            layout.operator("mesh.select_similar", text="相似…")
+            layout.operator("mesh.select_all", text="反转选择").action = 'INVERT'
             return
-        layout.operator("object.select_linked", text="Same Material").type = 'MATERIAL'
-        layout.operator("object.select_linked", text="Same Object Data (instances)").type = 'OBDATA'
-        layout.operator("object.select_linked", text="Same Collection Instance").type = 'DUPGROUP'
+        layout.operator("object.select_linked", text="相同材质").type = 'MATERIAL'
+        layout.operator("object.select_linked", text="相同对象数据（实例）").type = 'OBDATA'
+        layout.operator("object.select_linked", text="相同集合实例").type = 'DUPGROUP'
         layout.separator()
-        layout.operator("object.select_grouped", text="Same Type").type = 'TYPE'
-        layout.operator("object.select_grouped", text="Same Collection").type = 'COLLECTION'
-        layout.operator("object.select_grouped", text="Same Parent").type = 'SIBLINGS'
-        layout.operator("object.select_grouped", text="Children").type = 'CHILDREN_RECURSIVE'
-        layout.operator("object.select_grouped", text="Parent").type = 'PARENT'
+        layout.operator("object.select_grouped", text="相同类型").type = 'TYPE'
+        layout.operator("object.select_grouped", text="相同集合").type = 'COLLECTION'
+        layout.operator("object.select_grouped", text="相同父对象").type = 'SIBLINGS'
+        layout.operator("object.select_grouped", text="子对象").type = 'CHILDREN_RECURSIVE'
+        layout.operator("object.select_grouped", text="父对象").type = 'PARENT'
         layout.separator()
-        layout.operator("object.select_all", text="Invert Selection").action = 'INVERT'
+        layout.operator("object.select_all", text="反转选择").action = 'INVERT'
 
 
 class DESSIN_OT_track_to(bpy.types.Operator):
@@ -868,21 +868,21 @@ class DESSIN_MT_ctx_polyline(bpy.types.Menu):
 
     def draw(self, context):
         layout = self.layout
-        layout.operator("object.editmode_toggle", text="Edit Polyline", icon='EDITMODE_HLT')
+        layout.operator("object.editmode_toggle", text="编辑多段线", icon='EDITMODE_HLT')
         layout.separator()
-        layout.operator(DESSIN_OT_poly_edit.bl_idname, text="Close").action = 'CLOSE'
-        layout.operator(DESSIN_OT_poly_edit.bl_idname, text="Open").action = 'OPEN'
+        layout.operator(DESSIN_OT_poly_edit.bl_idname, text="关闭").action = 'CLOSE'
+        layout.operator(DESSIN_OT_poly_edit.bl_idname, text="打开").action = 'OPEN'
         layout.separator()
-        layout.operator(DESSIN_OT_join.bl_idname, text="Join")
-        layout.operator(DESSIN_OT_poly_edit.bl_idname, text="Reverse").action = 'REVERSE'
-        layout.operator(DESSIN_OT_poly_edit.bl_idname, text="Width").action = 'WIDTH'
+        layout.operator(DESSIN_OT_join.bl_idname, text="合并")
+        layout.operator(DESSIN_OT_poly_edit.bl_idname, text="反向").action = 'REVERSE'
+        layout.operator(DESSIN_OT_poly_edit.bl_idname, text="宽度").action = 'WIDTH'
         layout.separator()
-        layout.operator(DESSIN_OT_poly_edit.bl_idname, text="Curve Fit").action = 'CURVE_FIT'
-        layout.operator(DESSIN_OT_poly_edit.bl_idname, text="Spline Fit").action = 'SPLINE_FIT'
-        layout.operator(DESSIN_OT_poly_edit.bl_idname, text="Decurve").action = 'DECURVE'
+        layout.operator(DESSIN_OT_poly_edit.bl_idname, text="曲线拟合").action = 'CURVE_FIT'
+        layout.operator(DESSIN_OT_poly_edit.bl_idname, text="样条拟合").action = 'SPLINE_FIT'
+        layout.operator(DESSIN_OT_poly_edit.bl_idname, text="转为多段线").action = 'DECURVE'
         layout.separator()
-        layout.operator("dessin.simplify_crv", text="Simplify Curve")          # issue #43
-        layout.operator(DESSIN_OT_poly_edit.bl_idname, text="Toggle Spline Type").action = 'TOGGLE_TYPE'
+        layout.operator("dessin.simplify_crv", text="简化曲线")          # issue #43
+        layout.operator(DESSIN_OT_poly_edit.bl_idname, text="切换样条类型").action = 'TOGGLE_TYPE'
 
 
 # ---- Lock / Unlock All / Unlock Selected (Rhino ; Freeze / Unfreeze dans 3ds Max) ----
@@ -1181,8 +1181,8 @@ def ctx_extra_items(layout, context):
     # ordre : Select, Display As, Material, puis Lock / Unlock
     layout.menu(DESSIN_MT_ctx_select.bl_idname, icon='RESTRICT_SELECT_OFF')
     if context.mode == 'OBJECT' and any(o.type in {'CAMERA', 'LIGHT'} for o in context.selected_objects):
-        layout.operator(DESSIN_OT_track_to.bl_idname, text="Track To (aim at active object)", icon='TRACKER')
-        layout.operator(DESSIN_OT_track_to.bl_idname, text="Clear Track To", icon='X').clear = True
+        layout.operator(DESSIN_OT_track_to.bl_idname, text="跟踪至（对准活动对象）", icon='TRACKER')
+        layout.operator(DESSIN_OT_track_to.bl_idname, text="清除跟踪约束", icon='X').clear = True
     if context.mode == 'OBJECT':
         if context.selected_objects and not any(o.get("cad_clip") for o in context.selected_objects):
             # Display As : Bounds / Wire / Solid / Textured (pas sur un plan de coupe : son affichage est fixé)
@@ -1281,7 +1281,7 @@ class DESSIN_MT_ctx_viewport_shading(bpy.types.Menu):
                             ('MATERIAL', 'SHADING_TEXTURE'), ('RENDERED', 'SHADING_RENDERED')):
             layout.prop_enum(sh, "type", ident, icon=icon)
         layout.separator()
-        layout.prop(sh, "show_xray_wireframe" if sh.type == 'WIREFRAME' else "show_xray", text="X-Ray")
+        layout.prop(sh, "show_xray_wireframe" if sh.type == 'WIREFRAME' else "show_xray", text="X 光")
         try:
             layout.separator()
             layout.popover("VIEW3D_PT_shading", text="Shading Options")

@@ -53,8 +53,8 @@ class DESSIN_OT_rebuild_crv(bpy.types.Operator):
     bl_description = ("类似 Rebuild：以指定控制点数和阶数把所选曲线重建为光滑 NURBS 曲线（保留端点）")
     bl_options = {'REGISTER', 'UNDO'}
 
-    points: bpy.props.IntProperty(name="Point count", default=10, min=2, max=500)
-    degree: bpy.props.IntProperty(name="Degree", default=3, min=1, max=5)
+    points: bpy.props.IntProperty(name="点数", default=10, min=2, max=500)
+    degree: bpy.props.IntProperty(name="阶数", default=3, min=1, max=5)
 
     @classmethod
     def poll(cls, context):
@@ -94,9 +94,9 @@ class DESSIN_OT_simplify_crv(bpy.types.Operator):
                                        description="Largest distance allowed between the old and the new curve")
     output: bpy.props.EnumProperty(
         name="Result", default='KEEP',
-        items=(('KEEP', "Same type", "A smooth curve stays a smooth Bezier curve, a polyline stays a polyline"),
-               ('BEZIER', "Bezier", "Smooth Bezier curve with as few points as the tolerance allows"),
-               ('POLY', "Polyline", "Polyline with as few points as the tolerance allows")),
+        items=(('KEEP', "相同类型", "A smooth curve stays a smooth Bezier curve, a polyline stays a polyline"),
+               ('BEZIER', "贝塞尔", "Smooth Bezier curve with as few points as the tolerance allows"),
+               ('POLY', "多段线", "Polyline with as few points as the tolerance allows")),
         description="Type of the simplified curve (issue #43: the offset of a smooth curve can be turned back into a Bezier curve)")
 
     @classmethod
@@ -178,7 +178,7 @@ class DESSIN_OT_change_degree(bpy.types.Operator):
     bl_description = ("类似 ChangeDegree：设置所选曲线的阶数；其点变为控制点（阶数 1：多段线，2–5：光滑 NURBS 曲线）")
     bl_options = {'REGISTER', 'UNDO'}
 
-    degree: bpy.props.IntProperty(name="Degree", default=3, min=1, max=5)
+    degree: bpy.props.IntProperty(name="阶数", default=3, min=1, max=5)
 
     @classmethod
     def poll(cls, context):

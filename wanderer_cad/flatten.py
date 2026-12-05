@@ -498,7 +498,7 @@ class DESSIN_OT_smash(_FlattenBase, bpy.types.Operator):
     bl_idname = "dessin.smash"
     bl_label = "Smash"
     bl_description = ("类似 Smash：展开所选曲面，即使它们展开会有变形。简单快速：在曲率很大的曲面上长度和面积只是近似。展开图会保留与曲面的关联，供 SquishBack 使用")
-    stretch: bpy.props.BoolProperty(name="Stretch colors", default=True,
+    stretch: bpy.props.BoolProperty(name="拉伸着色", default=True,
                                     description="Colors the pattern by stretch (blue: compressed, red: stretched). "
                                                 "Seen with Viewport Shading, Solid, Color: Attribute")
 
@@ -517,7 +517,7 @@ class DESSIN_OT_squish(_FlattenBase, bpy.types.Operator):
                                          description="Resistance to compression (Custom material)")
     shear: bpy.props.FloatProperty(name="Shear", default=3.0, min=0.1, max=1000.0,
                                    description="Resistance to shear (Custom material)")
-    stretch: bpy.props.BoolProperty(name="Stretch colors", default=True,
+    stretch: bpy.props.BoolProperty(name="拉伸着色", default=True,
                                     description="Colors the pattern by stretch (blue: compressed, red: stretched). "
                                                 "Seen with Viewport Shading, Solid, Color: Attribute")
 

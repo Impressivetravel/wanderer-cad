@@ -153,9 +153,9 @@ class DESSIN_OT_show_edges(bpy.types.Operator):
     bl_description = ("类似 ShowEdges：高亮所选曲面和实体的裸边（开放边界，品红）和非流形边（橙色）（未选：全部）。再次运行可隐藏")
     bl_options = {'REGISTER'}
 
-    mode: bpy.props.EnumProperty(name="Edges", items=(('NAKED', "Naked edges", "Open borders: edges used by a single face"),
-                                                     ('NONMANIFOLD', "Non-manifold edges", "Edges shared by more than two faces"),
-                                                     ('ALL', "All edges", "Every edge, naked ones in magenta")),
+    mode: bpy.props.EnumProperty(name="Edges", items=(('NAKED', "裸边", "Open borders: edges used by a single face"),
+                                                     ('NONMANIFOLD', "非流形边", "Edges shared by more than two faces"),
+                                                     ('ALL', "所有边", "Every edge, naked ones in magenta")),
                                  default='NAKED', options={'SKIP_SAVE'})
     off: bpy.props.BoolProperty(default=False, options={'SKIP_SAVE', 'HIDDEN'})
 
@@ -542,7 +542,7 @@ class DESSIN_OT_trim_mode(bpy.types.Operator):
     bl_description = "选择拖动修剪时的切割方式：围栏线或交叉框"
     bl_options = {'INTERNAL'}
 
-    mode: bpy.props.EnumProperty(items=(('FENCE', "Fence", ""), ('CROSSING', "Crossing", "")), default='FENCE', options={'SKIP_SAVE'})
+    mode: bpy.props.EnumProperty(items=(('FENCE', "围栏", ""), ('CROSSING', "交叉", "")), default='FENCE', options={'SKIP_SAVE'})
 
     @classmethod
     def poll(cls, context):

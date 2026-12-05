@@ -894,11 +894,11 @@ def draw_hatch_editor(layout, context, obj, compact=False):
     if len(hs) > 1:
         col.label(text=tr_label(f"{len(hs)} hatches selected: all change"), icon='INFO')
     row = layout.row(align=True)
-    row.operator(DESSIN_OT_hatch_base.bl_idname, text="Base Point")
-    row.operator(DESSIN_OT_hatch_match.bl_idname, text="Match")
+    row.operator(DESSIN_OT_hatch_base.bl_idname, text="基点")
+    row.operator(DESSIN_OT_hatch_match.bl_idname, text="匹配")
     row = layout.row(align=True)
-    row.operator(DESSIN_OT_hatch_boundary.bl_idname, text="Boundary")
-    row.operator(DESSIN_OT_hatch_explode.bl_idname, text="Explode")
+    row.operator(DESSIN_OT_hatch_boundary.bl_idname, text="边界")
+    row.operator(DESSIN_OT_hatch_explode.bl_idname, text="分解")
 
 
 class DESSIN_OT_hatch_edit(bpy.types.Operator):
@@ -928,7 +928,7 @@ class DESSIN_OT_hatch_edit(bpy.types.Operator):
         ob = self._target(context)
         lay = self.layout
         if ob is None:
-            lay.label(text="Select a hatch")
+            lay.label(text="选择图案填充")
             return
         lay.label(text=ob.name, icon='MOD_LATTICE')
         draw_hatch_editor(lay, context, ob)
@@ -940,7 +940,7 @@ class DESSIN_OT_hatch_edit(bpy.types.Operator):
 class DESSIN_OT_hatch_dblclick(bpy.types.Operator):
     bl_idname = "dessin.hatch_dblclick"
     bl_label = "Edit (double-click)"
-    bl_description = ("双击填充可编辑其图案、比例和旋转；双击块可在原位置编辑（块编辑）")
+    bl_description = ("双击填充可编辑其图案、比例和旋转；双击图块可在原位置编辑（图块编辑）")
     bl_options = {'INTERNAL'}
 
     @classmethod

@@ -2159,18 +2159,18 @@ def draw_cotation_style(layout, st, compact=False):
         col.prop(st, "decimales")
         return
     col.separator()
-    col.label(text="Text")
+    col.label(text="文本")
     col.prop(st, "taille_texte")
     col.prop(st, "ecart_texte")
     col.prop(st, "position_texte", text="")
     col.separator()
-    col.label(text="Lines and arrowheads")
+    col.label(text="线条与箭头")
     col.prop(st, "decalage")
     col.prop(st, "prolongement")
     col.prop(st, "fleche_style", text="")
     col.prop(st, "fleche_taille")
     col.separator()
-    col.label(text="Units and format")
+    col.label(text="单位与格式")
     col.prop(st, "unite_cote", text="")
     col.prop(st, "decimales")
     col.prop(st, "supprimer_zeros")
@@ -2190,7 +2190,7 @@ class DESSIN_PT_cotation(bpy.types.Panel):
         st = context.scene.dessin
         lay = self.layout
         box = lay.box()
-        box.label(text="Styles")
+        box.label(text="样式")
         row = box.row()
         row.template_list("DESSIN_UL_dimstyles", "", st, "dim_styles", st, "dim_style_index", rows=3)
         col = row.column(align=True)
@@ -2213,7 +2213,7 @@ class DESSIN_PT_hatch(bpy.types.Panel):
     def draw(self, context):
         st = context.scene.dessin
         lay = self.layout
-        lay.label(text="New hatches")         # (les hachures sélectionnées : onglet Properties)
+        lay.label(text="新建图案填充")         # (les hachures sélectionnées : onglet Properties)
         row = lay.row()
         row.template_icon_view(st, "hatch_pattern", show_labels=True, scale=5.0, scale_popup=4.0)
         col = row.column(align=True)
@@ -2222,13 +2222,13 @@ class DESSIN_PT_hatch(bpy.types.Panel):
         col.prop(st, "hatch_rotation")
         col.prop(st, "hatch_spacing")
         row = lay.row(align=True)
-        row.operator("dessin.hatch_import", text="Import .pat", icon='IMPORT')
+        row.operator("dessin.hatch_import", text="导入 .pat", icon='IMPORT')
         if st.hatch_pattern.startswith("PAT"):
             row.operator("dessin.hatch_pattern_remove", text="", icon='X')
         lay.prop(st, "hatch_boundary")
         row = lay.row(align=True)
-        row.operator(DESSIN_OT_hatch.bl_idname, text="Hatch")
-        row.operator(DESSIN_OT_hatch_region.bl_idname, text="By Point")
+        row.operator(DESSIN_OT_hatch.bl_idname, text="图案填充")
+        row.operator(DESSIN_OT_hatch_region.bl_idname, text="按点")
 
 
 def _late_imports():

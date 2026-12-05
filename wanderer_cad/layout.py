@@ -50,17 +50,17 @@ PAPER_ITEMS = [(k, n, "") for k, n, _w, _h in le.PAPERS] + [('CUSTOM', "Custom",
 SCALE_ITEMS = ([(k, n, "") for k, n, _d in le.SCALES] + [('CUSTOM', "Custom", "Scale typed below")]
                + [(k, n, "") for k, n, _d in le.SCALES_IMPERIAL])
 VIEW_ITEMS = (
-    ('TOP', "Top", ""), ('FRONT', "Front", ""), ('RIGHT', "Right", ""), ('LEFT', "Left", ""), ('BACK', "Back", ""),
-    ('BOTTOM', "Bottom", ""),
-    ('ISO_SW', "Isometric SW", "Isometric view from the south-west"), ('ISO_SE', "Isometric SE", "Isometric view from the south-east"),
-    ('ISO_NE', "Isometric NE", "Isometric view from the north-east"), ('ISO_NW', "Isometric NW", "Isometric view from the north-west"),
-    ('CUSTOM', "Model view", "A view copied from the model: the current 3D view or a named view"),
+    ('TOP', "顶视图", ""), ('FRONT', "前视图", ""), ('RIGHT', "右视图", ""), ('LEFT', "左视图", ""), ('BACK', "后视图", ""),
+    ('BOTTOM', "底视图", ""),
+    ('ISO_SW', "西南等轴测", "Isometric view from the south-west"), ('ISO_SE', "东南等轴测", "Isometric view from the south-east"),
+    ('ISO_NE', "东北等轴测", "Isometric view from the north-east"), ('ISO_NW', "西北等轴测", "Isometric view from the north-west"),
+    ('CUSTOM', "模型视图", "A view copied from the model: the current 3D view or a named view"),
 )
 VIEW_LABELS = {k: n for k, n, _d in VIEW_ITEMS}
 DISPLAY_ITEMS = (
-    ('WIREFRAME', "Wireframe", "Every edge of the model, nothing hidden (fastest)"),
-    ('HIDDEN', "Hidden", "Only what is visible from this view"),
-    ('HIDDEN_DASHED', "Hidden, dashed", "What is visible, plus the hidden edges as dashed lines"),
+    ('WIREFRAME', "线框", "Every edge of the model, nothing hidden (fastest)"),
+    ('HIDDEN', "隐藏线", "Only what is visible from this view"),
+    ('HIDDEN_DASHED', "隐藏线（虚线）", "What is visible, plus the hidden edges as dashed lines"),
 )
 
 
@@ -463,49 +463,49 @@ def _detail_preset_update(self, context):
 
 
 TITLE_POS_ITEMS = (
-    ('BR', "Bottom right", "A block in the bottom right corner of the frame"),
-    ('BL', "Bottom left", "A block in the bottom left corner of the frame"),
-    ('TR', "Top right", "A block in the top right corner of the frame"),
-    ('TL', "Top left", "A block in the top left corner of the frame"),
-    ('BOTTOM', "Bottom strip", "A band across the whole width of the frame, at the bottom"),
-    ('RIGHT', "Right strip", "A band along the whole height of the frame, on the right"),
+    ('BR', "右下", "A block in the bottom right corner of the frame"),
+    ('BL', "左下", "A block in the bottom left corner of the frame"),
+    ('TR', "右上", "A block in the top right corner of the frame"),
+    ('TL', "左上", "A block in the top left corner of the frame"),
+    ('BOTTOM', "底部条带", "A band across the whole width of the frame, at the bottom"),
+    ('RIGHT', "右侧条带", "A band along the whole height of the frame, on the right"),
 )
 LABEL_STYLE_ITEMS = (
-    ('SIMPLE', "Name and scale", "One line under the viewport: the view name, then the scale"),
-    ('TITLE', "Drawing title", "A numbered drawing title: the number in a circle, the name above a line and the scale below it"),
+    ('SIMPLE', "名称和比例", "One line under the viewport: the view name, then the scale"),
+    ('TITLE', "图纸标题", "A numbered drawing title: the number in a circle, the name above a line and the scale below it"),
 )
 
 
 class DESSIN_PG_title_cell(bpy.types.PropertyGroup):
     """Une case du cartouche. Les cases se suivent de gauche à droite ; « new_row » commence une nouvelle rangée."""
     kind: bpy.props.EnumProperty(name="Content", default='TEXT', update=_layout_update,
-                                 items=(('TEXT', "Text", "A caption and a text (fields like <Scale> are filled in automatically)"),
-                                        ('LOGO', "Logo", "The logo image chosen above, fitted in the cell")))
-    label: bpy.props.StringProperty(name="Caption", default="", update=_layout_update,
+                                 items=(('TEXT', "文本", "A caption and a text (fields like <Scale> are filled in automatically)"),
+                                        ('LOGO', "标志", "The logo image chosen above, fitted in the cell")))
+    label: bpy.props.StringProperty(name="标题文字", default="", update=_layout_update,
                                     description="Small caption written in the top left corner of the cell (PROJECT, DATE...)")
     text: bpy.props.StringProperty(name="Text", default="", update=_layout_update,
                                    description="Text of the cell. Fields are replaced automatically: <Project> <Title> <DrawnBy> <Date> "
                                                "<Sheet> <Sheets> <Rev> <Scale> <Format> <Layout> <File> <Today>")
-    new_row: bpy.props.BoolProperty(name="Starts a new row", default=False, update=_layout_update,
+    new_row: bpy.props.BoolProperty(name="开始新行", default=False, update=_layout_update,
                                     description="This cell starts a new row of the title block (otherwise it sits to the right of the previous one)")
     width: bpy.props.FloatProperty(name="Width", default=1.0, min=0.05, soft_max=10.0, precision=2, update=_layout_update,
                                    description="Width of the cell compared with the other cells of its row (2 = twice as wide as a cell of 1)")
-    height: bpy.props.FloatProperty(name="Row height", default=10.0, min=0.0, soft_max=60.0, precision=1, update=_layout_update,
+    height: bpy.props.FloatProperty(name="行高", default=10.0, min=0.0, soft_max=60.0, precision=1, update=_layout_update,
                                     description="Height of the row, in millimeters (the tallest cell of the row wins; 0: the row takes the room left)")
-    size: bpy.props.FloatProperty(name="Text height", default=3.5, min=1.0, max=40.0, precision=1, update=_layout_update,
+    size: bpy.props.FloatProperty(name="文字高度", default=3.5, min=1.0, max=40.0, precision=1, update=_layout_update,
                                   description="Height of the text, in millimeters (it shrinks by itself when the text is too long for the cell)")
     align: bpy.props.EnumProperty(name="Align", default='LEFT', update=_layout_update,
-                                  items=(('LEFT', "Left", ""), ('CENTER', "Center", ""), ('RIGHT', "Right", "")))
+                                  items=(('LEFT', "左", ""), ('CENTER', "居中", ""), ('RIGHT', "右", "")))
 
 
 class DESSIN_PG_layout(bpy.types.PropertyGroup):
     is_layout: bpy.props.BoolProperty(default=False)
-    model: bpy.props.PointerProperty(type=bpy.types.Scene, name="Model", description="Scene shown by the viewports of this layout")
+    model: bpy.props.PointerProperty(type=bpy.types.Scene, name="模型", description="Scene shown by the viewports of this layout")
     order: bpy.props.IntProperty(default=0)
     paper: bpy.props.EnumProperty(name="Paper", items=PAPER_ITEMS, default='A3', update=_layout_update,
                                   description="Paper size of the sheet")
     orientation: bpy.props.EnumProperty(name="Orientation", default='LANDSCAPE', update=_layout_update,
-                                        items=(('LANDSCAPE', "Landscape", ""), ('PORTRAIT', "Portrait", "")))
+                                        items=(('LANDSCAPE', "横向", ""), ('PORTRAIT', "纵向", "")))
     custom_w: bpy.props.FloatProperty(name="Width", default=420.0, min=10.0, soft_max=2000.0, update=_layout_update,
                                       description="Width of a custom sheet, in millimeters")
     custom_h: bpy.props.FloatProperty(name="Height", default=297.0, min=10.0, soft_max=2000.0, update=_layout_update,
@@ -514,17 +514,17 @@ class DESSIN_PG_layout(bpy.types.PropertyGroup):
                                     description="Distance between the edge of the paper and the frame, in millimeters")
     show_frame: bpy.props.BoolProperty(name="Frame", default=True, update=_layout_update,
                                        description="Draws the frame of the sheet (printed)")
-    show_title: bpy.props.BoolProperty(name="Title block", default=True, update=_layout_update,
+    show_title: bpy.props.BoolProperty(name="标题栏", default=True, update=_layout_update,
                                        description="Draws a title block in the bottom right corner of the frame, filled with the fields below")
     t_project: bpy.props.StringProperty(name="Project", default="", update=_layout_update)
     t_title: bpy.props.StringProperty(name="Title", default="", update=_layout_update)
-    t_author: bpy.props.StringProperty(name="Drawn by", default="", update=_layout_update)
+    t_author: bpy.props.StringProperty(name="绘制者", default="", update=_layout_update)
     t_date: bpy.props.StringProperty(name="Date", default="", update=_layout_update)
-    t_number: bpy.props.StringProperty(name="Sheet", default="01", update=_layout_update, description="Sheet number")
-    t_revision: bpy.props.StringProperty(name="Revision", default="", update=_layout_update)
+    t_number: bpy.props.StringProperty(name="图号", default="01", update=_layout_update, description="Sheet number")
+    t_revision: bpy.props.StringProperty(name="版本", default="", update=_layout_update)
     t_scale: bpy.props.StringProperty(name="Scale", default="", update=_layout_update,
                                       description="Scale written in the title block (empty: the scale of the viewports, or 'As noted' when they differ)")
-    t_logo: bpy.props.StringProperty(name="Logo", default="", subtype='FILE_PATH', update=_layout_update,
+    t_logo: bpy.props.StringProperty(name="标志", default="", subtype='FILE_PATH', update=_layout_update,
                                      description="Image file shown in the Logo cell of the title block (PNG with transparency, JPEG...)")
     title_pos: bpy.props.EnumProperty(name="Position", items=TITLE_POS_ITEMS, default='BR', update=_layout_update,
                                       description="Where the title block sits in the frame")
@@ -532,30 +532,30 @@ class DESSIN_PG_layout(bpy.types.PropertyGroup):
                                      description="Width of the title block, in millimeters (a bottom strip takes the whole width of the frame)")
     title_cells: bpy.props.CollectionProperty(type=DESSIN_PG_title_cell)
     title_cell_index: bpy.props.IntProperty(default=0)
-    label_style: bpy.props.EnumProperty(name="Viewport labels", items=LABEL_STYLE_ITEMS, default='SIMPLE', update=_layout_labels_update,
+    label_style: bpy.props.EnumProperty(name="视口标签", items=LABEL_STYLE_ITEMS, default='SIMPLE', update=_layout_labels_update,
                                         description="How the label of each viewport is written")
-    label_size: bpy.props.FloatProperty(name="Label height", default=3.0, min=1.0, max=20.0, update=_layout_labels_update,
+    label_size: bpy.props.FloatProperty(name="标签高度", default=3.0, min=1.0, max=20.0, update=_layout_labels_update,
                                         description="Height of the label written under each viewport (view name and scale), in millimeters")
-    lw_visible: bpy.props.FloatProperty(name="Visible edges", default=0.35, min=0.01, max=2.0, step=5, precision=2,
+    lw_visible: bpy.props.FloatProperty(name="可见边", default=0.35, min=0.01, max=2.0, step=5, precision=2,
                                         update=_layout_lw_update, description="Printed line width of the visible edges, in millimeters")
-    lw_hidden: bpy.props.FloatProperty(name="Hidden edges", default=0.18, min=0.01, max=2.0, step=5, precision=2,
+    lw_hidden: bpy.props.FloatProperty(name="隐藏边", default=0.18, min=0.01, max=2.0, step=5, precision=2,
                                        update=_layout_lw_update, description="Printed line width of the hidden (dashed) edges, in millimeters")
     lw_annot: bpy.props.FloatProperty(name="Annotations", default=0.18, min=0.01, max=2.0, step=5, precision=2,
                                       update=_layout_lw_update,
                                       description="Printed line width of dimensions, hatches and of everything drawn on the sheet, in millimeters")
     lw_frame: bpy.props.FloatProperty(name="Frame", default=0.5, min=0.01, max=2.0, step=5, precision=2,
                                       update=_layout_lw_update, description="Printed line width of the sheet frame and title block, in millimeters")
-    lw_border: bpy.props.FloatProperty(name="Viewport borders", default=0.18, min=0.01, max=2.0, step=5, precision=2,
+    lw_border: bpy.props.FloatProperty(name="视口边框", default=0.18, min=0.01, max=2.0, step=5, precision=2,
                                        update=_layout_lw_update, description="Printed line width of the viewport borders, in millimeters")
-    show_lineweights: bpy.props.BoolProperty(name="Show line widths", default=False, update=_layout_lw_update,
+    show_lineweights: bpy.props.BoolProperty(name="显示线宽", default=False, update=_layout_lw_update,
                                              description="Displays the lines with their printed width (zoom in to see it). Off: thin lines, like a CAD screen")
     print_color: bpy.props.EnumProperty(name="Colors", default='BLACK',
-                                        items=(('BLACK', "Black", "Everything is printed in black, except the layers that have "
+                                        items=(('BLACK', "黑色", "Everything is printed in black, except the layers that have "
                                                                   "their own print color (Print Settings of the Layers)"),
-                                               ('COLOR', "Layer colors", "Lines keep the color of their object / layer (white becomes "
+                                               ('COLOR', "图层颜色", "Lines keep the color of their object / layer (white becomes "
                                                                          "black), or the print color of their layer"),
-                                               ('GRAY', "Grayscale", "The layer colors, printed in shades of gray")))
-    auto_update: bpy.props.BoolProperty(name="Update when opened", default=True,
+                                               ('GRAY', "灰度", "The layer colors, printed in shades of gray")))
+    auto_update: bpy.props.BoolProperty(name="打开时更新", default=True,
                                         description="The viewports are redrawn from the model each time the layout is opened after the model changed. "
                                                     "Turn it off for very heavy models and use Update Viewports")
     new_view: bpy.props.EnumProperty(name="View", items=VIEW_ITEMS[:-1], default='TOP',
@@ -564,7 +564,7 @@ class DESSIN_PG_layout(bpy.types.PropertyGroup):
 
 class DESSIN_PG_detail(bpy.types.PropertyGroup):
     is_detail: bpy.props.BoolProperty(default=False)
-    model: bpy.props.PointerProperty(type=bpy.types.Scene, name="Model", update=_detail_update,
+    model: bpy.props.PointerProperty(type=bpy.types.Scene, name="模型", update=_detail_update,
                                      description="Scene shown by this viewport (empty: the model of the layout)")
     view: bpy.props.EnumProperty(name="View", items=VIEW_ITEMS, default='TOP', update=_detail_update,
                                  description="Direction the model is seen from")
@@ -573,7 +573,7 @@ class DESSIN_PG_detail(bpy.types.PropertyGroup):
                                   description="Perspective view (the scale is exact only in the plane of the target)")
     cam_dist: bpy.props.FloatProperty(default=10.0, min=1e-6)
     view_label: bpy.props.StringProperty(default="")
-    scale: bpy.props.FloatProperty(name="Scale 1 :", default=10.0, min=1e-6, soft_min=0.01, soft_max=10000.0, precision=3,
+    scale: bpy.props.FloatProperty(name="比例 1 :", default=10.0, min=1e-6, soft_min=0.01, soft_max=10000.0, precision=3,
                                    update=_detail_scale_update,
                                    description="Scale denominator: 20 means 1:20 (1 mm on paper = 20 mm of the model); 0.5 means 2:1")
     scale_preset: bpy.props.EnumProperty(name="Scale", items=SCALE_ITEMS, default='S1_10', update=_detail_preset_update,
@@ -588,26 +588,26 @@ class DESSIN_PG_detail(bpy.types.PropertyGroup):
                                    description="Locks the scale and the framing of the viewport: Fit, Pan and the scale list do nothing")
     display: bpy.props.EnumProperty(name="Display", items=DISPLAY_ITEMS, default='HIDDEN', update=_detail_update,
                                     description="How the model is drawn in the viewport")
-    show_annotations: bpy.props.BoolProperty(name="Model annotations", default=True, update=_detail_update,
+    show_annotations: bpy.props.BoolProperty(name="模型标注", default=True, update=_detail_update,
                                              description="Shows the dimensions, texts and hatches of the model in the viewport")
-    tangent_edges: bpy.props.BoolProperty(name="Tangent edges", default=False, update=_detail_update,
+    tangent_edges: bpy.props.BoolProperty(name="相切边", default=False, update=_detail_update,
                                           description="Also draws the edges between smooth surfaces")
-    sharp_angle: bpy.props.FloatProperty(name="Sharp edge angle", default=math.radians(25.0), min=0.0, max=math.pi, subtype='ANGLE',
+    sharp_angle: bpy.props.FloatProperty(name="锐边角度", default=math.radians(25.0), min=0.0, max=math.pi, subtype='ANGLE',
                                          update=_detail_update, description="Edges between faces that make a larger angle are drawn")
     show_border: bpy.props.BoolProperty(name="Border", default=True, update=_detail_update,
                                         description="Prints the rectangle of the viewport (it stays visible on screen, lighter, to select the viewport)")
     show_label: bpy.props.BoolProperty(name="Label", default=True, update=_detail_update,
                                        description="Writes the view name and the scale under the viewport")
-    label: bpy.props.StringProperty(name="Caption", default="", update=_detail_update,
+    label: bpy.props.StringProperty(name="标题文字", default="", update=_detail_update,
                                     description="Text written under the viewport before the scale (empty: the name of the view)")
     hidden_layers: bpy.props.StringProperty(default="", update=_detail_update)
     number: bpy.props.StringProperty(name="Number", default="", update=_detail_update,
                                      description="Number written in the circle of the drawing title (empty: numbered automatically, "
                                                  "or the letter of a detail view)")
-    show_scalebar: bpy.props.BoolProperty(name="Scale bar", default=False, update=_detail_update,
+    show_scalebar: bpy.props.BoolProperty(name="比例尺", default=False, update=_detail_update,
                                           description="Draws a graphic scale under the viewport; it follows the scale of the viewport")
     callout_of: bpy.props.IntProperty(default=0)          # vue de détail : identifiant de la fenêtre d'origine (0 : aucune)
-    callout_tag: bpy.props.StringProperty(name="Letter", default="", update=_detail_update,
+    callout_tag: bpy.props.StringProperty(name="标记字母", default="", update=_detail_update,
                                           description="Letter of this detail view, written on the viewport it comes from")
 
 
@@ -2389,15 +2389,15 @@ class DESSIN_OT_layout_new(bpy.types.Operator):
     name: bpy.props.StringProperty(name="Name", default="Layout")
     paper: bpy.props.EnumProperty(name="Paper", items=PAPER_ITEMS, default='A3')
     orientation: bpy.props.EnumProperty(name="Orientation", default='LANDSCAPE',
-                                        items=(('LANDSCAPE', "Landscape", ""), ('PORTRAIT', "Portrait", "")))
-    custom_w: bpy.props.FloatProperty(name="Width (mm)", default=420.0, min=10.0)
-    custom_h: bpy.props.FloatProperty(name="Height (mm)", default=297.0, min=10.0)
-    margin: bpy.props.FloatProperty(name="Margin (mm)", default=10.0, min=0.0, soft_max=40.0)
-    title_block: bpy.props.BoolProperty(name="Title block", default=True)
+                                        items=(('LANDSCAPE', "横向", ""), ('PORTRAIT', "纵向", "")))
+    custom_w: bpy.props.FloatProperty(name="宽度（mm）", default=420.0, min=10.0)
+    custom_h: bpy.props.FloatProperty(name="高度（mm）", default=297.0, min=10.0)
+    margin: bpy.props.FloatProperty(name="边距（mm）", default=10.0, min=0.0, soft_max=40.0)
+    title_block: bpy.props.BoolProperty(name="标题栏", default=True)
     initial: bpy.props.EnumProperty(name="Viewports", default='FOUR',
-                                    items=(('NONE', "None", "Empty sheet: draw the viewports yourself"),
-                                           ('ONE', "1 view", "One viewport: the Top view"),
-                                           ('FOUR', "4 views", "Top, Front, Right and an isometric view, aligned, at the same scale")))
+                                    items=(('NONE', "无", "Empty sheet: draw the viewports yourself"),
+                                           ('ONE', "1 个视图", "One viewport: the Top view"),
+                                           ('FOUR', "4 个视图", "Top, Front, Right and an isometric view, aligned, at the same scale")))
 
     def invoke(self, context, event):
         self.name = unique_layout_name("Layout 1")          # Layout 1, Layout 2, Layout 3...
@@ -2511,7 +2511,7 @@ class DESSIN_OT_layout_rename(bpy.types.Operator):
         return context.window_manager.invoke_props_dialog(self, width=260)
 
     def draw(self, context):
-        self.layout.prop(self, "new_name", text="Name")
+        self.layout.prop(self, "new_name", text="名称")
 
     def execute(self, context):
         sc = _layout_by_name(self.name)
@@ -2834,7 +2834,7 @@ class DESSIN_OT_detail_fit(bpy.types.Operator):
     bl_description = ("在所选视口中框选整个模型：居中并选择能容纳的最大标准比例（保持比例：仅居中）")
     bl_options = {'REGISTER', 'UNDO'}
 
-    keep_scale: bpy.props.BoolProperty(name="Keep scale", default=False, options={'SKIP_SAVE'})
+    keep_scale: bpy.props.BoolProperty(name="保持比例", default=False, options={'SKIP_SAVE'})
 
     @classmethod
     def poll(cls, context):
@@ -3140,7 +3140,7 @@ class DESSIN_OT_detail_text_match(bpy.types.Operator):
     bl_description = ("设置模型尺寸的文字高度，使其按所选视口比例、以此处输入的高度打印（模型尺寸会重建）")
     bl_options = {'REGISTER', 'UNDO'}
 
-    height: bpy.props.FloatProperty(name="Height on paper (mm)", default=2.5, min=0.5, max=50.0)
+    height: bpy.props.FloatProperty(name="图纸高度（mm）", default=2.5, min=0.5, max=50.0)
 
     @classmethod
     def poll(cls, context):
@@ -3194,7 +3194,7 @@ def _export_name(scene, ext, all_layouts=False):
 class _LayoutExport:
     bl_options = {'REGISTER'}
     filepath: bpy.props.StringProperty(subtype='FILE_PATH', options={'SKIP_SAVE'})
-    all_layouts: bpy.props.BoolProperty(name="All layouts", default=False,
+    all_layouts: bpy.props.BoolProperty(name="所有布局", default=False,
                                         description="Exports every layout of the file instead of the current one")
     check_existing: bpy.props.BoolProperty(default=True, options={'HIDDEN'})
     EXT = ".pdf"
@@ -3262,7 +3262,7 @@ class DESSIN_OT_layout_export_pdf(_LayoutExport, bpy.types.Operator):
     bl_description = ("按精确纸张尺寸输出矢量 PDF，每个布局一页：以 100% 打印（不缩放适配），图纸即为实际比例")
     EXT = ".pdf"
     filter_glob: bpy.props.StringProperty(default="*.pdf", options={'HIDDEN'})
-    open_after: bpy.props.BoolProperty(name="Open the PDF", default=True, description="Opens the file once written (to check it or print it)")
+    open_after: bpy.props.BoolProperty(name="打开 PDF", default=True, description="Opens the file once written (to check it or print it)")
 
     def write(self, path, pages):
         title = os.path.splitext(os.path.basename(path))[0]
@@ -3627,7 +3627,7 @@ class DESSIN_MT_viewport_scale(bpy.types.Menu):
         lay = self.layout
         obj = active_detail(context)
         if obj is None:
-            lay.label(text="Select a viewport first")
+            lay.label(text="请先选择一个视口")
             return
         d = obj.dessin_detail
         lay.enabled = True
@@ -3639,11 +3639,11 @@ class DESSIN_MT_viewport_scale(bpy.types.Menu):
             col.operator(DESSIN_OT_detail_scale.bl_idname, text=name, icon='RADIOBUT_ON' if on else 'RADIOBUT_OFF').text = name
         col.separator()
         col.operator_context = 'INVOKE_DEFAULT'
-        col.operator(DESSIN_OT_detail_scale.bl_idname, text="Custom...")
-        col.operator(DESSIN_OT_detail_fit.bl_idname, text="Fit")
+        col.operator(DESSIN_OT_detail_scale.bl_idname, text="自定义…")
+        col.operator(DESSIN_OT_detail_fit.bl_idname, text="适应")
         lay.separator()
-        lay.prop(d, "locked", text="Display Locked")
-        lay.operator(DESSIN_OT_detail_pan.bl_idname, text="Activate (pan inside)")
+        lay.prop(d, "locked", text="显示锁定")
+        lay.operator(DESSIN_OT_detail_pan.bl_idname, text="激活（在内部平移）")
 
 
 class DESSIN_OT_viewport_paper(bpy.types.Operator):
@@ -3727,9 +3727,9 @@ def menu_layouts(layout, context):
     cur = context.scene
     for s in layouts():
         layout.operator(DESSIN_OT_layout_open.bl_idname, text=s.name, icon='DOT' if s == cur else 'FILE').name = s.name
-    layout.operator(DESSIN_OT_layout_new.bl_idname, text="New Layout...", icon='ADD')
+    layout.operator(DESSIN_OT_layout_new.bl_idname, text="新建布局…", icon='ADD')
     if is_layout(cur):
-        layout.operator(DESSIN_OT_layout_close.bl_idname, text="Back to the Model", icon='LOOP_BACK')
+        layout.operator(DESSIN_OT_layout_close.bl_idname, text="返回模型", icon='LOOP_BACK')
 
 
 def draw_page_settings(lay, L, fields=True):
@@ -3768,10 +3768,10 @@ class DESSIN_PT_layout(bpy.types.Panel):
         lay = self.layout
         cur = context.scene
         ls = layouts()
-        lay.operator(DESSIN_OT_layout_new.bl_idname, text="New Layout", icon='ADD')
+        lay.operator(DESSIN_OT_layout_new.bl_idname, text="新建布局", icon='ADD')
         if not ls:
-            lay.label(text="A layout is a paper sheet with")
-            lay.label(text="views of the model at scale.")
+            lay.label(text="布局是一张图纸，")
+            lay.label(text="上面按比例显示模型的视图。")
             return
         box = lay.box()
         for s in ls:
@@ -3781,7 +3781,7 @@ class DESSIN_PT_layout(bpy.types.Panel):
             row.operator(DESSIN_OT_layout_rename.bl_idname, text="", icon='GREASEPENCIL').name = s.name
             row.operator(DESSIN_OT_layout_delete.bl_idname, text="", icon='TRASH').name = s.name
         if is_layout(cur):
-            lay.operator(DESSIN_OT_layout_close.bl_idname, text="Back to the Model", icon='LOOP_BACK')
+            lay.operator(DESSIN_OT_layout_close.bl_idname, text="返回模型", icon='LOOP_BACK')
 
 
 class DESSIN_PT_layout_page(bpy.types.Panel):
@@ -3826,17 +3826,17 @@ class DESSIN_PT_layout_detail(bpy.types.Panel):
             return
         L = sc.dessin_layout
         row = lay.row(align=True)
-        row.operator(DESSIN_OT_layout_detail.bl_idname, text="Draw a Viewport", icon='ADD')
+        row.operator(DESSIN_OT_layout_detail.bl_idname, text="绘制视口", icon='ADD')
         row.prop(L, "new_view", text="")
-        lay.operator("dessin.detail_callout", text="Detail View (enlarged)", icon='ZOOM_SELECTED')
+        lay.operator("dessin.detail_callout", text="细节视图（放大）", icon='ZOOM_SELECTED')
         row = lay.row(align=True)
-        row.operator(DESSIN_OT_detail_update.bl_idname, text="Update", icon='FILE_REFRESH')
-        row.operator(DESSIN_OT_detail_pan.bl_idname, text="Pan", icon='VIEW_PAN')
-        row.operator(DESSIN_OT_detail_fit.bl_idname, text="Fit", icon='FULLSCREEN_ENTER')
+        row.operator(DESSIN_OT_detail_update.bl_idname, text="更新", icon='FILE_REFRESH')
+        row.operator(DESSIN_OT_detail_pan.bl_idname, text="平移", icon='VIEW_PAN')
+        row.operator(DESSIN_OT_detail_fit.bl_idname, text="适应", icon='FULLSCREEN_ENTER')
         obj = active_detail(context)
         if obj is None:
-            lay.label(text="Click the border of a viewport", icon='INFO')
-            lay.label(text="to see its settings here.")
+            lay.label(text="点击视口边框，", icon='INFO')
+            lay.label(text="即可在此查看其设置。")
             return
         d = obj.dessin_detail
         box = lay.box()
@@ -3855,7 +3855,7 @@ class DESSIN_PT_layout_detail(bpy.types.Panel):
         # (la liste suit les unités du modèle : métriques, ou échelles d'architecte en pieds et pouces)
         row = col.row(align=True)
         row.alignment = 'RIGHT'
-        row.label(text="Scale")
+        row.label(text="缩放")
         row.menu(DESSIN_MT_viewport_scale.bl_idname, text=le.fmt_scale(d.scale, detail_imperial(obj)))
         if d.scale_preset == 'CUSTOM':
             col.prop(d, "scale")
@@ -3911,7 +3911,7 @@ class DESSIN_PT_layout_layers(bpy.types.Panel):
         if model is None:
             return
         hidden = set(detail_hidden(obj.dessin_detail))
-        lay.label(text="Hide model layers in this viewport only:")
+        lay.label(text="仅在此视口中隐藏模型图层：")
         col = lay.column(align=True)
 
         def walk(c, depth):
@@ -3926,7 +3926,7 @@ class DESSIN_PT_layout_layers(bpy.types.Panel):
                     walk(ch, depth + 1)
         walk(model.collection, 0)
         if not len(model.collection.children):
-            lay.label(text="The model has no layer")
+            lay.label(text="模型没有图层")
 
 
 class DESSIN_PT_layout_print(bpy.types.Panel):
@@ -3949,7 +3949,7 @@ class DESSIN_PT_layout_print(bpy.types.Panel):
             col = lay.column(align=True)
             col.use_property_split = True
             col.use_property_decorate = False
-            col.label(text="Line widths (mm)")
+            col.label(text="线宽（mm）")
             col.prop(L, "lw_visible")
             col.prop(L, "lw_hidden")
             col.prop(L, "lw_annot")
@@ -3957,7 +3957,7 @@ class DESSIN_PT_layout_print(bpy.types.Panel):
             col.prop(L, "lw_frame")
             col.prop(L, "show_lineweights")
             col.prop(L, "print_color")
-            lay.label(text="Per layer: Print by Layer, below", icon='INFO')
+            lay.label(text="按图层：在下方选择“按图层打印”", icon='INFO')
         col = lay.column(align=True)
         col.operator(DESSIN_OT_layout_export_pdf.bl_idname, icon='FILE')
         row = col.row(align=True)
@@ -3983,15 +3983,15 @@ class DESSIN_PT_layout_print_layers(bpy.types.Panel):
         sc = context.scene
         if not is_layout(sc):
             return
-        lay.label(text="Printed, print color and line width of each layer:")
+        lay.label(text="各图层的打印状态、打印颜色和线宽：")
         model = layout_model(sc)
         if model is not None:
-            lay.label(text="Layers of the model", icon='OUTLINER_COLLECTION')
+            lay.label(text="模型的图层", icon='OUTLINER_COLLECTION')
             draw_layer_print_table(lay, model.collection)
-        lay.label(text="Layers of this sheet", icon='FILE')
+        lay.label(text="此图纸的图层", icon='FILE')
         draw_layer_print_table(lay, sc.collection)
         draw_object_print_width(lay, context)
-        lay.label(text="Not printed: shown in light gray on the sheet", icon='INFO')
+        lay.label(text="未打印：在图纸上显示为浅灰色", icon='INFO')
 
 
 LAYOUT_CLASSES = (

@@ -248,13 +248,13 @@ def subd_object_from_cage(context, name, V, F, origin, interpolate=True):
 
 
 class _SubDCurvesOp(_ProfileOp):
-    interpolate: bpy.props.BoolProperty(name="Through the curves", default=True,
+    interpolate: bpy.props.BoolProperty(name="穿过曲线", default=True,
                                         description="The smooth surface passes through smooth curves (circles, arcs, Bezier). "
                                                     "A polyline is always used as the control polygon, like its corners in Rhino")
-    points: bpy.props.IntProperty(name="Points per curve", default=0, min=0, soft_max=64,
+    points: bpy.props.IntProperty(name="每条曲线点数", default=0, min=0, soft_max=64,
                                   description="Control points taken on each curve (0: automatic — a polyline keeps its corners)")
-    cap: bpy.props.BoolProperty(name="Cap ends", default=True, description="Closes the ends when the curves are closed (solid)")
-    delete_input: bpy.props.BoolProperty(name="Delete input", default=False)
+    cap: bpy.props.BoolProperty(name="封盖两端", default=True, description="Closes the ends when the curves are closed (solid)")
+    delete_input: bpy.props.BoolProperty(name="删除输入", default=False)
     bl_options = {'REGISTER', 'UNDO'}
 
     def smooth_input(self, profs):
@@ -291,7 +291,7 @@ class DESSIN_OT_subd_loft(_SubDCurvesOp, bpy.types.Operator):
     bl_label = "SubD Loft"
     bl_description = ("按点击顺序通过曲线的 SubD（类似 SubDLoft，选项：闭合放样、经过曲线、每条曲线点数、封盖）")
 
-    closed: bpy.props.BoolProperty(name="Closed loft", default=False, description="Joins the last curve back to the first one")
+    closed: bpy.props.BoolProperty(name="闭合放样", default=False, description="Joins the last curve back to the first one")
 
     def invoke(self, context, event):
         _objs, profs = self.profiles(context)
@@ -331,8 +331,8 @@ class _Subd_sweep1Body(_SubDCurvesOp, bpy.types.Operator):
     bl_description = "沿一条轨道扫掠的 SubD（类似 SubDSweep1）：点轨道，再点截面，然后回车"
 
     frame: bpy.props.EnumProperty(name="Frame", default='FREEFORM',
-                                  items=(('FREEFORM', "Freeform", "The sections follow the rail with minimal twist"),
-                                         ('UPRIGHT', "Keep Z up (roadlike)", "The sections stay upright along the rail")))
+                                  items=(('FREEFORM', "自由", "The sections follow the rail with minimal twist"),
+                                         ('UPRIGHT', "保持 Z 向上（道路式）", "The sections stay upright along the rail")))
     NRAILS = 1
 
     def invoke(self, context, event):
@@ -604,7 +604,7 @@ class DESSIN_OT_edge_srf(_ProfileOp, bpy.types.Operator):
 
     segments: bpy.props.IntProperty(name="Segments", default=24, min=2, max=400,
                                     description="Number of subdivisions along the first edge (edges of surfaces keep their own points)")
-    delete_input: bpy.props.BoolProperty(name="Delete input curves", default=False,
+    delete_input: bpy.props.BoolProperty(name="删除输入曲线", default=False,
                                          description="Deletes the curves used (surfaces whose edges were used are kept)")
 
     # ---- choix des bords, un clic par bord ----
@@ -823,12 +823,12 @@ class DESSIN_OT_thicken(_ProfileOp, bpy.types.Operator):
 
     thickness: bpy.props.FloatProperty(name="Thickness", default=0.02, min=1e-6, subtype='DISTANCE', unit='LENGTH')
     direction: bpy.props.EnumProperty(name="Direction", default='NORMAL',
-                                      items=(('NORMAL', "Along the normal", ""),
-                                             ('OPPOSITE', "Opposite to the normal", ""),
-                                             ('BOTH', "Both sides (centered)", "")))
-    delete_input: bpy.props.BoolProperty(name="Delete input", default=True)
+                                      items=(('NORMAL', "沿法线", ""),
+                                             ('OPPOSITE', "沿法线反向", ""),
+                                             ('BOTH', "两侧（居中）", "")))
+    delete_input: bpy.props.BoolProperty(name="删除输入", default=True)
     history: bpy.props.BoolProperty(
-        name="History (editable modifier)", default=False,
+        name="历史（可编辑修改器）", default=False,
         description="Keeps the surface and adds a Solidify modifier: the thickness can be changed later in the Modifiers tab")
 
     def invoke(self, context, event):
@@ -885,11 +885,11 @@ class DESSIN_OT_split_face(bpy.types.Operator):
     bl_description = ("按当前视图方向，沿曲面上绘制的曲线或多段线分割面：点曲面和曲线，然后回车 / 空格")
     bl_options = {'REGISTER', 'UNDO'}
 
-    cut_through: bpy.props.BoolProperty(name="Through the whole object", default=False,
+    cut_through: bpy.props.BoolProperty(name="贯穿整个对象", default=False,
                                         description="Also cut the faces hidden behind the first one")
-    separate: bpy.props.BoolProperty(name="Separate the pieces", default=False,
+    separate: bpy.props.BoolProperty(name="分离各部分", default=False,
                                      description="Make the area inside the curves a separate object")
-    delete_curves: bpy.props.BoolProperty(name="Delete the curves", default=False)
+    delete_curves: bpy.props.BoolProperty(name="删除曲线", default=False)
 
     @staticmethod
     def _view(context):
@@ -1054,12 +1054,12 @@ class DESSIN_OT_project_curve(bpy.types.Operator):
 
     direction: bpy.props.EnumProperty(
         name="Direction", default='AUTO',
-        items=(('AUTO', "Perpendicular to the curve's plane", "Falls back to straight down for non-planar curves"),
-               ('Z', "Along Z (down)", ""), ('X', "Along X", ""), ('Y', "Along Y", ""),
-               ('VIEW', "Current view", "")))
-    both_ways: bpy.props.BoolProperty(name="Both ways", default=True,
+        items=(('AUTO', "垂直于曲线所在平面", "Falls back to straight down for non-planar curves"),
+               ('Z', "沿 Z（向下）", ""), ('X', "沿 X", ""), ('Y', "沿 Y", ""),
+               ('VIEW', "当前视图", "")))
+    both_ways: bpy.props.BoolProperty(name="双向", default=True,
                                       description="Also look behind the curve, not only in the projection direction")
-    delete_input: bpy.props.BoolProperty(name="Delete the original curves", default=False)
+    delete_input: bpy.props.BoolProperty(name="删除原始曲线", default=False)
 
     def _split(self, context):
         sel = ordered_selection(context, ('MESH', 'CURVE'))
@@ -1219,7 +1219,7 @@ class DESSIN_OT_patch(bpy.types.Operator):
 
     density: bpy.props.IntProperty(name="Density", default=24, min=8, max=80,
                                    description="Number of divisions across the outline: more = finer surface")
-    delete_input: bpy.props.BoolProperty(name="Delete input", default=False)
+    delete_input: bpy.props.BoolProperty(name="删除输入", default=False)
 
     def _loops(self, context):
         dg = context.evaluated_depsgraph_get()
@@ -1344,7 +1344,7 @@ class DESSIN_OT_cap(_ProfileOp, bpy.types.Operator):
     bl_description = ("封闭曲面的开口端使其成为实体：点对象（或先选好），回车 / 空格")
     bl_options = {'REGISTER', 'UNDO'}
 
-    planar_only: bpy.props.BoolProperty(name="Planar holes only", default=True,
+    planar_only: bpy.props.BoolProperty(name="仅平面孔洞", default=True,
                                         description="Only caps holes whose edge is flat (off: fills any hole with triangles)")
 
     def invoke(self, context, event):
@@ -1702,22 +1702,22 @@ class DESSIN_OT_blend_srf(_ProfileOp, bpy.types.Operator):
     bl_description = ("在两条开放边之间生成光滑曲面（类似 Rhino）：点第一条边（边界的一侧；C：整条边界），回车，点第二条边，回车。然后在面板中调整两侧的连续性和张力")
     bl_options = {'REGISTER', 'UNDO'}
 
-    cont_a: bpy.props.EnumProperty(name="Continuity 1", default='TANGENT',
-                                   items=(('POSITION', "Position", "The surface touches the first edge"),
-                                          ('TANGENT', "Tangency", "Leaves the first surface along its own direction"),
-                                          ('CURVATURE', "Curvature (approximate)", "Smoother start: tangency with a flat curvature profile")))
-    cont_b: bpy.props.EnumProperty(name="Continuity 2", default='TANGENT',
-                                   items=(('POSITION', "Position", "The surface touches the second edge"),
-                                          ('TANGENT', "Tangency", "Reaches the second surface along its own direction"),
-                                          ('CURVATURE', "Curvature (approximate)", "Smoother end: tangency with a flat curvature profile")))
-    tension_a: bpy.props.FloatProperty(name="Tension 1", default=1.0, min=0.0, soft_max=3.0,
+    cont_a: bpy.props.EnumProperty(name="连续性 1", default='TANGENT',
+                                   items=(('POSITION', "位置", "The surface touches the first edge"),
+                                          ('TANGENT', "相切", "Leaves the first surface along its own direction"),
+                                          ('CURVATURE', "曲率（近似）", "Smoother start: tangency with a flat curvature profile")))
+    cont_b: bpy.props.EnumProperty(name="连续性 2", default='TANGENT',
+                                   items=(('POSITION', "位置", "The surface touches the second edge"),
+                                          ('TANGENT', "相切", "Reaches the second surface along its own direction"),
+                                          ('CURVATURE', "曲率（近似）", "Smoother end: tangency with a flat curvature profile")))
+    tension_a: bpy.props.FloatProperty(name="张力 1", default=1.0, min=0.0, soft_max=3.0,
                                        description="Length of the tangent on the first side (1: the distance between the edges)")
-    tension_b: bpy.props.FloatProperty(name="Tension 2", default=1.0, min=0.0, soft_max=3.0,
+    tension_b: bpy.props.FloatProperty(name="张力 2", default=1.0, min=0.0, soft_max=3.0,
                                        description="Length of the tangent on the second side")
-    lock: bpy.props.BoolProperty(name="Lock tensions", default=True, description="Tension 2 follows tension 1")
+    lock: bpy.props.BoolProperty(name="锁定张力", default=True, description="Tension 2 follows tension 1")
     segments: bpy.props.IntProperty(name="Segments", default=24, min=4, max=400)
-    steps: bpy.props.IntProperty(name="Rows", default=12, min=2, max=100, description="Subdivisions across the blend")
-    delete_input: bpy.props.BoolProperty(name="Delete input", default=False)
+    steps: bpy.props.IntProperty(name="行数", default=12, min=2, max=100, description="Subdivisions across the blend")
+    delete_input: bpy.props.BoolProperty(name="删除输入", default=False)
 
     # ---- sélection interactive des bords ----
     def invoke(self, context, event):
@@ -1908,10 +1908,10 @@ class DESSIN_OT_blend_srf(_ProfileOp, bpy.types.Operator):
         col.prop(self, "cont_a", text="1")
         col.prop(self, "cont_b", text="2")
         col.prop(self, "lock")
-        col.prop(self, "tension_a", text="Tension 1")
+        col.prop(self, "tension_a", text="张力 1")
         sub = col.column()
         sub.enabled = not self.lock
-        sub.prop(self, "tension_b", text="Tension 2")
+        sub.prop(self, "tension_b", text="张力 2")
         col.prop(self, "segments")
         col.prop(self, "steps")
         col.prop(self, "delete_input")
@@ -2117,15 +2117,15 @@ class DESSIN_OT_match_srf(_ProfileOp, bpy.types.Operator):
     bl_description = ("将先点曲面的边移动到第二个曲面的相对边上（可选保持相切连续）：点要修改的曲面，再点目标，然后回车 / 空格")
     bl_options = {'REGISTER', 'UNDO'}
 
-    continuity: bpy.props.EnumProperty(name="Continuity", default='POSITION',
-                                       items=(('POSITION', "Position", "The edge touches the target edge"),
-                                              ('TANGENT', "Tangent", "The next row of points also follows the target surface")))
+    continuity: bpy.props.EnumProperty(name="连续性", default='POSITION',
+                                       items=(('POSITION', "位置", "The edge touches the target edge"),
+                                              ('TANGENT', "相切", "The next row of points also follows the target surface")))
     match: bpy.props.EnumProperty(name="Match", default='EDGE',
-                                  items=(('EDGE', "Whole edge", "The edge goes onto the whole target edge, end to end, "
+                                  items=(('EDGE', "整条边", "The edge goes onto the whole target edge, end to end, "
                                                                 "keeping the spacing of its points"),
-                                         ('CLOSEST', "Closest points", "Each point of the edge goes to the closest point "
+                                         ('CLOSEST', "最近点", "Each point of the edge goes to the closest point "
                                                                        "of the target edge")))
-    smooth: bpy.props.BoolProperty(name="Smooth into the surface", default=True,
+    smooth: bpy.props.BoolProperty(name="平滑融入曲面", default=True,
                                    description="The rest of the surface follows the moved edge smoothly; the far side "
                                                "stays in place. Off: only the edge (and the tangent row) move")
 
@@ -2270,13 +2270,13 @@ class DESSIN_OT_rail_revolve(_ProfileOp, bpy.types.Operator):
     bl_options = {'REGISTER', 'UNDO'}
 
     axis: bpy.props.EnumProperty(name="Axis", default='Z',
-                                 items=(('Z', "Z axis", "Vertical axis through the centre of the rail"),
-                                        ('X', "X axis", "Axis along X through the centre of the rail"),
-                                        ('Y', "Y axis", "Axis along Y through the centre of the rail"),
-                                        ('LINE', "Third curve", "A straight third curve gives the axis")))
+                                 items=(('Z', "Z 轴", "Vertical axis through the centre of the rail"),
+                                        ('X', "X 轴", "Axis along X through the centre of the rail"),
+                                        ('Y', "Y 轴", "Axis along Y through the centre of the rail"),
+                                        ('LINE', "第三条曲线", "A straight third curve gives the axis")))
     steps: bpy.props.IntProperty(name="Segments", default=96, min=8, max=720)
-    cap: bpy.props.BoolProperty(name="Cap ends", default=True)
-    delete_input: bpy.props.BoolProperty(name="Delete input", default=False)
+    cap: bpy.props.BoolProperty(name="封盖两端", default=True)
+    delete_input: bpy.props.BoolProperty(name="删除输入", default=False)
 
     def invoke(self, context, event):
         objs, profs = self.profiles(context)
@@ -2331,17 +2331,17 @@ class DESSIN_OT_shell(_ProfileOp, bpy.types.Operator):
     bl_description = ("挖空实体并保留壁厚：点实体（或先选好），回车 / 空格，然后设置壁厚和要移除的面")
     bl_options = {'REGISTER', 'UNDO'}
 
-    thickness: bpy.props.FloatProperty(name="Wall thickness", default=0.02, min=1e-6, subtype='DISTANCE', unit='LENGTH')
+    thickness: bpy.props.FloatProperty(name="壁厚", default=0.02, min=1e-6, subtype='DISTANCE', unit='LENGTH')
     side: bpy.props.EnumProperty(name="Wall", default='INSIDE',
-                                 items=(('INSIDE', "Inside", "The outer shape stays the same"),
-                                        ('OUTSIDE', "Outside", "The inner shape stays the same")))
-    open_face: bpy.props.EnumProperty(name="Open face", default='TOP',
-                                      items=(('NONE', "None (closed cavity)", "Hollow without any opening"),
-                                             ('TOP', "Top", "Removes the top face"),
-                                             ('BOTTOM', "Bottom", "Removes the bottom face"),
-                                             ('LARGEST', "Largest face", "Removes the face with the largest area"),
-                                             ('SELECTED', "Selected faces", "Removes the faces selected in Edit Mode")))
-    delete_input: bpy.props.BoolProperty(name="Delete input", default=True)
+                                 items=(('INSIDE', "内侧", "The outer shape stays the same"),
+                                        ('OUTSIDE', "外侧", "The inner shape stays the same")))
+    open_face: bpy.props.EnumProperty(name="开口面", default='TOP',
+                                      items=(('NONE', "无（封闭空腔）", "Hollow without any opening"),
+                                             ('TOP', "顶部", "Removes the top face"),
+                                             ('BOTTOM', "底部", "Removes the bottom face"),
+                                             ('LARGEST', "最大面", "Removes the face with the largest area"),
+                                             ('SELECTED', "所选面", "Removes the faces selected in Edit Mode")))
+    delete_input: bpy.props.BoolProperty(name="删除输入", default=True)
 
     def invoke(self, context, event):
         if not [o for o in context.selected_objects if o.type == 'MESH' and len(o.data.polygons)]:
@@ -2443,10 +2443,10 @@ class DESSIN_OT_align(_ProfileOp, bpy.types.Operator):
     x_mode: bpy.props.EnumProperty(name="X", default='NONE', items=_ALIGN_ITEMS("Left", "Center", "Right"))
     y_mode: bpy.props.EnumProperty(name="Y", default='NONE', items=_ALIGN_ITEMS("Front", "Center", "Back"))
     z_mode: bpy.props.EnumProperty(name="Z", default='NONE', items=_ALIGN_ITEMS("Bottom", "Center", "Top"))
-    reference: bpy.props.EnumProperty(name="Align to", default='SELECTION',
-                                      items=(('SELECTION', "Selection", "Bounding box of all the selected objects"),
-                                             ('ACTIVE', "Last clicked object", "The last clicked object stays in place"),
-                                             ('WORLD', "World origin", "Align on the world axes")))
+    reference: bpy.props.EnumProperty(name="对齐到", default='SELECTION',
+                                      items=(('SELECTION', "所选内容", "Bounding box of all the selected objects"),
+                                             ('ACTIVE', "最后点击的对象", "The last clicked object stays in place"),
+                                             ('WORLD', "世界原点", "Align on the world axes")))
 
     def invoke(self, context, event):
         if not context.selected_objects:
@@ -2456,7 +2456,7 @@ class DESSIN_OT_align(_ProfileOp, bpy.types.Operator):
 
     def draw(self, context):
         col = self.layout.column()
-        col.label(text="Align along:")
+        col.label(text="沿以下方向对齐：")
         for prop in ("x_mode", "y_mode", "z_mode"):
             row = col.row()
             row.prop(self, prop, expand=True)

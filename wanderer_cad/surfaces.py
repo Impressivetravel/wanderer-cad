@@ -1682,14 +1682,14 @@ class DESSIN_OT_loft(_ProfileOp, bpy.types.Operator):
     bl_options = {'REGISTER', 'UNDO'}
 
     style: bpy.props.EnumProperty(name="Style", default='SMOOTH',
-                                  items=(('SMOOTH', "Normal (smooth)", "Smooth surface through the sections"),
-                                         ('STRAIGHT', "Straight sections", "Straight ruled surface between sections")))
-    closed: bpy.props.BoolProperty(name="Closed loft", default=False,
+                                  items=(('SMOOTH', "法线（平滑）", "Smooth surface through the sections"),
+                                         ('STRAIGHT', "直线段", "Straight ruled surface between sections")))
+    closed: bpy.props.BoolProperty(name="闭合放样", default=False,
                                    description="Joins the last section back to the first one")
-    cap: bpy.props.BoolProperty(name="Cap ends", default=True, description="Closes the ends when the curves are closed (solid)")
-    points: bpy.props.IntProperty(name="Refit points", default=0, min=0, soft_max=200,
+    cap: bpy.props.BoolProperty(name="封盖两端", default=True, description="Closes the ends when the curves are closed (solid)")
+    points: bpy.props.IntProperty(name="重新拟合点", default=0, min=0, soft_max=200,
                                   description="Number of points per section (0: automatic)")
-    delete_input: bpy.props.BoolProperty(name="Delete input", default=False)
+    delete_input: bpy.props.BoolProperty(name="删除输入", default=False)
 
     def invoke(self, context, event):
         objs, profs = self.profiles(context)
@@ -1721,12 +1721,12 @@ class _SweepBase(_ProfileOp):
     NRAILS = 1
 
     frame: bpy.props.EnumProperty(name="Frame", default='FREEFORM',
-                                  items=(('FREEFORM', "Freeform", "The sections follow the rail with minimal twist"),
-                                         ('UPRIGHT', "Keep Z up (roadlike)", "The sections stay upright along the rail")))
-    miter: bpy.props.BoolProperty(name="Miter corners", default=True,
+                                  items=(('FREEFORM', "自由", "The sections follow the rail with minimal twist"),
+                                         ('UPRIGHT', "保持 Z 向上（道路式）", "The sections stay upright along the rail")))
+    miter: bpy.props.BoolProperty(name="斜接角", default=True,
                                   description="Keeps the thickness constant at the corners of a polyline rail")
-    cap: bpy.props.BoolProperty(name="Cap ends", default=True, description="Closes the ends when the sections are closed (solid)")
-    delete_input: bpy.props.BoolProperty(name="Delete input", default=False)
+    cap: bpy.props.BoolProperty(name="封盖两端", default=True, description="Closes the ends when the sections are closed (solid)")
+    delete_input: bpy.props.BoolProperty(name="删除输入", default=False)
     bl_options = {'REGISTER', 'UNDO'}
 
     def invoke(self, context, event):
@@ -1794,8 +1794,8 @@ class DESSIN_OT_extrude_path(_ProfileOp, bpy.types.Operator):
     bl_description = ("沿路径曲线挤出轮廓（轮廓保持方向）：先点路径，再点轮廓；回车")
     bl_options = {'REGISTER', 'UNDO'}
 
-    cap: bpy.props.BoolProperty(name="Cap ends", default=True, description="Closes the ends when the profile is closed (solid)")
-    delete_input: bpy.props.BoolProperty(name="Delete input", default=False)
+    cap: bpy.props.BoolProperty(name="封盖两端", default=True, description="Closes the ends when the profile is closed (solid)")
+    delete_input: bpy.props.BoolProperty(name="删除输入", default=False)
 
     def invoke(self, context, event):
         objs, profs = self.profiles(context)
@@ -1991,7 +1991,7 @@ class DESSIN_OT_planar_srf(_ProfileOp, bpy.types.Operator):
     bl_description = ("由闭合平面曲线生成平面曲面（内部曲线成为孔）：点曲线（或先选好），然后回车 / 空格")
     bl_options = {'REGISTER', 'UNDO'}
 
-    delete_input: bpy.props.BoolProperty(name="Delete input", default=False)
+    delete_input: bpy.props.BoolProperty(name="删除输入", default=False)
 
     def invoke(self, context, event):
         return self.execute(context)

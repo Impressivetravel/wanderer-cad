@@ -707,7 +707,7 @@ class DESSIN_AP_prefs(bpy.types.AddonPreferences):
         description="命令栏文字和胶囊背景的大小（如果在屏幕上显得太大，可调低）")
     mode_icons: bpy.props.BoolProperty(
         name="模式栏：仅显示图标", default=False, update=_update_cmd_line,
-        description="始终以图标显示 3D 视口右下角的模式按钮（网格捕捉、正交、极轴、对象捕捉、智能追踪、Gizmo、自动工作平面、快速输入），即使视口很宽。关闭：显示名称，仅在视口变窄时变为图标")
+        description="始终以图标显示 3D 视口右下角的模式按钮（网格捕捉、正交、极轴、对象捕捉、智能追踪、Gizmo、自动构造平面、快速输入），即使视口很宽。关闭：显示名称，仅在视口变窄时变为图标")
     cmd_key: bpy.props.EnumProperty(
         name="打开按键", items=CMD_KEY_ITEMS, default='SPACE', update=_update_cmd_line,
         description="在 3D 视口中打开命令行的按键")

@@ -203,7 +203,7 @@ class DESSIN_OT_view_save(NamedViewOp, bpy.types.Operator):
         return context.window_manager.invoke_props_dialog(self, width=260)
 
     def draw(self, context):
-        self.layout.prop(self, "name", text="Name")
+        self.layout.prop(self, "name", text="名称")
 
     def execute(self, context):
         space, rv3d, _r = view3d_targets(context)
@@ -274,7 +274,7 @@ class DESSIN_OT_view_rename(NamedViewOp, bpy.types.Operator):
         return context.window_manager.invoke_props_dialog(self, width=260)
 
     def draw(self, context):
-        self.layout.prop(self, "new_name", text="Name")
+        self.layout.prop(self, "new_name", text="名称")
 
     def execute(self, context):
         scene = context.scene
@@ -326,7 +326,7 @@ class DESSIN_MT_named_views(bpy.types.Menu):
                 layout.operator(DESSIN_OT_view_restore.bl_idname, text=name).name = name
         layout.separator()
         if not is_layout(context.scene):
-            layout.operator(DESSIN_OT_view_save.bl_idname, text="New Viewport...", icon='ADD')
+            layout.operator(DESSIN_OT_view_save.bl_idname, text="新建视口…", icon='ADD')
         menu_layouts(layout, context)
 
 
@@ -493,13 +493,13 @@ def named_view_button_menu(self, context):
         return
     layout = self.layout
     is_user = find_view(context.scene, name, base=False) is not None
-    layout.operator(DESSIN_OT_view_duplicate.bl_idname, text="Duplicate View", icon='DUPLICATE').name = name
-    layout.operator(DESSIN_OT_view_rename.bl_idname, text="Rename View...", icon='GREASEPENCIL').name = name
+    layout.operator(DESSIN_OT_view_duplicate.bl_idname, text="复制视图", icon='DUPLICATE').name = name
+    layout.operator(DESSIN_OT_view_rename.bl_idname, text="重命名视图…", icon='GREASEPENCIL').name = name
     if is_user:
-        layout.operator(DESSIN_OT_view_delete.bl_idname, text="Delete View", icon='X').name = name
+        layout.operator(DESSIN_OT_view_delete.bl_idname, text="删除视图", icon='X').name = name
     else:
-        layout.operator(DESSIN_OT_view_delete.bl_idname, text="Reset View", icon='LOOP_BACK').name = name
-    layout.operator(DESSIN_OT_view_pin.bl_idname, text="Hide Tab", icon='HIDE_ON').name = name
+        layout.operator(DESSIN_OT_view_delete.bl_idname, text="重置视图", icon='LOOP_BACK').name = name
+    layout.operator(DESSIN_OT_view_pin.bl_idname, text="隐藏标签页", icon='HIDE_ON').name = name
     layout.separator()
 
 

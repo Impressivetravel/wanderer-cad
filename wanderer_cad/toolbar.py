@@ -24,7 +24,7 @@ class DESSIN_TT_deplacer(bpy.types.WorkSpaceTool):
     bl_cursor = 'NONE'
 
     def draw_settings(context, layout, tool):
-        layout.label(text="Select the objects first  ·  Shift: orthogonal  ·  C: copy  ·  distance + Enter")
+        layout.label(text="先选择对象  ·  Shift：正交  ·  C：复制  ·  距离 + 回车")
 
 
 class DESSIN_TT_copier(bpy.types.WorkSpaceTool):
@@ -44,7 +44,7 @@ class DESSIN_TT_copier(bpy.types.WorkSpaceTool):
     bl_cursor = 'NONE'
 
     def draw_settings(context, layout, tool):
-        layout.label(text="Base point then as many destinations as you want  ·  Shift: orthogonal  ·  distance + Enter  ·  Esc: finish")
+        layout.label(text="基点，然后任意数量的目标点  ·  Shift：正交  ·  距离 + 回车  ·  Esc：结束")
 
 
 class DESSIN_TT_selection_boite(bpy.types.WorkSpaceTool):
@@ -67,7 +67,7 @@ class DESSIN_TT_selection_boite(bpy.types.WorkSpaceTool):
     )
 
     def draw_settings(context, layout, tool):
-        layout.label(text="Esc: deselect  ·  Double-click an edge: select the loop (Alt: ring; face mode: row of faces), a hatch or a block: edit it  ·  Drag an object: move  ·  drag empty space: box (left → right: inside, right → left: touched)  ·  Shift: add  ·  Ctrl/Cmd: remove  ·  Ctrl/Cmd+Shift: vertex / edge / face")
+        layout.label(text="Esc：取消选择  ·  双击边：选择循环边（Alt：环形边；面模式：一排面）；双击图案填充或图块：编辑  ·  拖动对象：移动  ·  拖动空白：框选（左→右：完全在内，右→左：接触）  ·  Shift：添加  ·  Ctrl/Cmd：移除  ·  Ctrl/Cmd+Shift：顶点 / 边 / 面")
 
 
 class DESSIN_TT_selection_lasso(bpy.types.WorkSpaceTool):
@@ -86,7 +86,7 @@ class DESSIN_TT_selection_lasso(bpy.types.WorkSpaceTool):
     )
 
     def draw_settings(context, layout, tool):
-        layout.label(text="Esc: deselect  ·  Drag a free loop: start to the right = fully inside, to the left = touched (dashed)  ·  Shift: add  ·  Ctrl/Cmd: remove")
+        layout.label(text="Esc：取消选择  ·  拖动手绘套索：向右开始 = 完全在内，向左 = 接触（虚线）  ·  Shift：添加  ·  Ctrl/Cmd：移除")
 
 
 class DESSIN_TT_selection_rect(bpy.types.WorkSpaceTool):
@@ -105,7 +105,7 @@ class DESSIN_TT_selection_rect(bpy.types.WorkSpaceTool):
     )
 
     def draw_settings(context, layout, tool):
-        layout.label(text="Esc: deselect  ·  Drag a box: left → right = fully inside, right → left = touched (dashed)  ·  Shift: add  ·  Ctrl/Cmd: remove")
+        layout.label(text="Esc：取消选择  ·  拖动框选：左→右 = 完全在内，右→左 = 接触（虚线）  ·  Shift：添加  ·  Ctrl/Cmd：移除")
 
 
 class DESSIN_TT_selection_cercle(bpy.types.WorkSpaceTool):
@@ -123,7 +123,7 @@ class DESSIN_TT_selection_cercle(bpy.types.WorkSpaceTool):
     draw_cursor = staticmethod(circle_draw_cursor)
 
     def draw_settings(context, layout, tool):
-        layout.label(text="Esc: deselect  ·  Drag to paint the selection  ·  Wheel: brush size  ·  Shift: add  ·  Ctrl/Cmd: remove")
+        layout.label(text="Esc：取消选择  ·  拖动涂抹选择  ·  滚轮：笔刷大小  ·  Shift：添加  ·  Ctrl/Cmd：移除")
 
 
 _SELECT_TOOL_IDS = (DESSIN_TT_selection_boite.bl_idname, DESSIN_TT_selection_lasso.bl_idname,
@@ -148,7 +148,7 @@ class DESSIN_TT_polyligne(bpy.types.WorkSpaceTool):
 
     def draw_settings(context, layout, tool):
         layout.prop(context.scene.dessin, "sortie_formes", text="")
-        layout.label(text="Click: successive points  ·  click the first point: close  ·  Enter: finish  ·  Backspace: undo last point  ·  Shift: orthogonal")
+        layout.label(text="点击：连续取点  ·  点击首点：闭合  ·  回车：完成  ·  Backspace：撤销最后一点  ·  Shift：正交")
 
 
 class DESSIN_TT_plan(bpy.types.WorkSpaceTool):
@@ -168,7 +168,7 @@ class DESSIN_TT_plan(bpy.types.WorkSpaceTool):
     bl_cursor = 'NONE'
 
     def draw_settings(context, layout, tool):
-        layout.label(text="Click the first corner then the opposite corner  ·  C: from center  ·  width, Tab, height + Enter")
+        layout.label(text="点击第一个角点，再点击对角点  ·  C：从中心  ·  宽, Tab, 高 + 回车")
 
 
 class DESSIN_TT_rotation(bpy.types.WorkSpaceTool):
@@ -189,7 +189,7 @@ class DESSIN_TT_rotation(bpy.types.WorkSpaceTool):
     bl_cursor = 'NONE'
 
     def draw_settings(context, layout, tool):
-        layout.label(text="Select the objects first  ·  Shift: 15° steps  ·  C: copy  ·  angle + Enter")
+        layout.label(text="先选择对象  ·  Shift：15° 步进  ·  C：复制  ·  角度 + 回车")
 
 
 class DESSIN_TT_echelle(bpy.types.WorkSpaceTool):
@@ -210,7 +210,7 @@ class DESSIN_TT_echelle(bpy.types.WorkSpaceTool):
     bl_cursor = 'NONE'
 
     def draw_settings(context, layout, tool):
-        layout.label(text="Select the objects first  ·  D: 3D / 2D / 1D  ·  C: copy  ·  factor + Enter")
+        layout.label(text="先选择对象  ·  D：3D / 2D / 1D  ·  C：复制  ·  比例 + 回车")
 
 
 DESSIN_TT_echelle_2d = None   # définis plus bas (après _draw_tool_cls)
@@ -429,7 +429,7 @@ DESSIN_TT_cotation = _draw_tool_cls(
 
 def _cotation_settings(context, layout, tool):
     st = context.scene.dessin
-    layout.label(text="Two points, then the dimension line  ·  D: mode  ·  X/Y/Z: axis")
+    layout.label(text="两点，然后画尺寸线  ·  D：模式  ·  X/Y/Z：轴")
     layout.prop(st, "couleur", text="")
     layout.prop(st, "taille_texte")
     layout.prop(st, "decimales")
@@ -675,7 +675,7 @@ DESSIN_TT_trim.bl_keymap += (("dessin.tool_exit", {"type": 'RET', "value": 'PRES
 
 def _trim_tool_settings(context, layout, tool):
     layout.prop(context.scene.dessin, "trim_mode", expand=True)
-    layout.label(text="F: fence line  ·  C: crossing box  ·  click a part to trim it")
+    layout.label(text="F：围栏线  ·  C：交叉框  ·  点击要修剪的部分")
 
 
 DESSIN_TT_trim.draw_settings = _trim_tool_settings
@@ -869,12 +869,12 @@ for _t in (DESSIN_TT_simplify_crv, DESSIN_TT_change_degree, DESSIN_TT_remove_poi
     _t._in_group = True       # Rebuild / Simplify / Change Degree, et Insert / Remove Point : menus déroulants
 DESSIN_TT_block = _draw_tool_cls(
     "DESSIN_TT_block", "dessin.block_tool", "dessin.block", "Block",
-    "类似 Block：选择对象后点基点；它们成为一个块，所有副本一起更新",
+    "类似 Block：选择对象后点基点；它们成为一个图块，所有副本一起更新",
     "先选对象，再点基点")
 DESSIN_TT_block_insert = _draw_tool_cls(
     "DESSIN_TT_block_insert", "dessin.block_insert_tool", "dessin.block_insert", "Insert Block",
-    "类似 Insert：点所选块的插入点（D：下一个块）",
-    "点插入点 · D：下一个块 · Esc：退出")
+    "类似 Insert：点所选图块的插入点（D：下一个图块）",
+    "点插入点 · D：下一个图块 · Esc：退出")
 DESSIN_TT_block_insert._in_group = True       # menu déroulant de Block
 
 
@@ -1016,7 +1016,7 @@ def _offset_surface_settings(context, layout, tool):
     layout.prop(st, "offset_surf_solid")
     layout.prop(st, "offset_surf_both")
     layout.prop(st, "offset_surf_delete")
-    layout.label(text="Arrow: click to flip  ·  Enter / Space: validate")
+    layout.label(text="箭头：点击翻转  ·  回车 / 空格：确认")
 
 
 DESSIN_TT_offset_surface.draw_settings = _offset_surface_settings

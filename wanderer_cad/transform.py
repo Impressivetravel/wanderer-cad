@@ -1206,11 +1206,11 @@ class DESSIN_OT_echelle_taille(bpy.types.Operator):
     orig_x: bpy.props.FloatProperty(options={'HIDDEN', 'SKIP_SAVE'})
     orig_y: bpy.props.FloatProperty(options={'HIDDEN', 'SKIP_SAVE'})
     orig_z: bpy.props.FloatProperty(options={'HIDDEN', 'SKIP_SAVE'})
-    keep_ratio: bpy.props.BoolProperty(name="Keep proportions", default=True)
-    anchor: bpy.props.EnumProperty(name="Scale from", items=(
-        ('CENTER', "Center", "Scale around the center of the bounding box"),
-        ('BASE', "Base center", "Scale around the center of the bottom face (the base stays in place)"),
-        ('MIN', "Min corner", "Scale around the lowest corner of the bounding box")), default='CENTER')
+    keep_ratio: bpy.props.BoolProperty(name="保持比例", default=True)
+    anchor: bpy.props.EnumProperty(name="缩放基准", items=(
+        ('CENTER', "居中", "Scale around the center of the bounding box"),
+        ('BASE', "底面中心", "Scale around the center of the bottom face (the base stays in place)"),
+        ('MIN', "最小角点", "Scale around the lowest corner of the bounding box")), default='CENTER')
 
     @classmethod
     def poll(cls, context):
@@ -1228,7 +1228,7 @@ class DESSIN_OT_echelle_taille(bpy.types.Operator):
 
     def draw(self, context):
         col = self.layout.column(align=True)
-        col.label(text="Final overall size (bounding box)")
+        col.label(text="最终整体尺寸（包围盒）")
         col.prop(self, "size_x")
         col.prop(self, "size_y")
         col.prop(self, "size_z")

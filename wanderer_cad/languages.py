@@ -6,7 +6,7 @@ LINEA, CIRCULO, DESPLAZA en espagnol...). En chinois, japonais et coréen, AutoC
 anglais : seuls les noms affichés sont traduits, les alias anglais restent. Les invites des commandes restent en anglais."""
 
 LANGUAGE_ITEMS = (
-    ('AUTO', "Follow Blender's language", "Same language as Blender's interface (Preferences > Interface > Translation); "
+    ('AUTO', "跟随 Blender 语言", "Same language as Blender's interface (Preferences > Interface > Translation); "
                                            "English if Blender's language is not one of the add-on's languages"),
     ('EN', "English", "Tool names, commands and prompts in English"),
     ('FR', "Français", "Tool names, commands and prompts in French (the English names stay usable in the command line)"),
@@ -181,7 +181,7 @@ Extend Curve|Kurve verlängern|Alargar curva|Estendi curva|Estender curva|Удл
 Layout|Layout|Presentación|Layout|Layout|Лист|Pafta|布局|レイアウト|배치
 Viewport|Ansichtsfenster|Ventana gráfica|Finestra|Viewport|Видовой экран|Görünüm penceresi|视口|ビューポート|뷰포트
 Detail View|Detailansicht|Vista de detalle|Vista di dettaglio|Vista de detalhe|Выносной вид|Detay görünümü|局部详图|詳細ビュー|상세 뷰
-Auto CPlane|Auto-KEbene|PlanoC automático|PianoC automatico|PlanoC automático|Авто КПлоск|Otomatik çalışma düzlemi|自动工作平面|自動作業平面|자동 작업평면
+Auto CPlane|Auto-KEbene|PlanoC automático|PianoC automatico|PlanoC automático|Авто КПлоск|Otomatik çalışma düzlemi|自动构造平面|自動作業平面|자동 작업평면
 Grid Snap|Rasterfang|Forzar rejilla|Snap griglia|Snap à grade|Привязка к сетке|Izgara yakalama|网格捕捉|グリッドスナップ|그리드 스냅
 Polar|Polar|Polar|Polare|Polar|Полярное|Kutupsal|极轴|極トラッキング|극좌표
 OSnap|Objektfang|Referencia|Snap oggetto|Snap ao objeto|Объектная привязка|Nesne yakalama|对象捕捉|オブジェクトスナップ|객체 스냅
@@ -189,17 +189,17 @@ Quick Type|Schnelleingabe|Escritura rápida|Digitazione rapida|Digitação rápi
 Type a command|Befehl eingeben|Escriba un comando|Digita un comando|Digite um comando|Введите команду|Komut yazın|输入命令|コマンドを入力|명령 입력
 repeat|wiederholen|repetir|ripeti|repetir|повторить|tekrarla|重复|繰り返し|반복
 PushPull|Drücken/Ziehen|Empujar/tirar|Spingi/tira|Empurrar/puxar|Тянуть/толкать|İt/çek|推拉|プッシュプル|밀기/끌기
-CPlane|KEbene|PlanoC|PianoC|PlanoC|КПлоск|Çalışma düzlemi|工作平面|作業平面|작업평면
-CPlane 3 Points|KEbene 3 Punkte|PlanoC 3 puntos|PianoC 3 punti|PlanoC 3 pontos|КПлоск 3 точки|Çalışma düzlemi 3 nokta|工作平面：三点|作業平面：3点|작업평면 3점
-CPlane Vertical|KEbene vertikal|PlanoC vertical|PianoC verticale|PlanoC vertical|КПлоск вертикально|Çalışma düzlemi dikey|工作平面：垂直|作業平面：垂直|작업평면 수직
-CPlane View|KEbene Ansicht|PlanoC vista|PianoC vista|PlanoC vista|КПлоск по виду|Çalışma düzlemi görünüm|工作平面：视图|作業平面：ビュー|작업평면 뷰
-CPlane Top|KEbene oben|PlanoC superior|PianoC superiore|PlanoC superior|КПлоск сверху|Çalışma düzlemi üst|工作平面：顶|作業平面：上|작업평면 위
-CPlane Front|KEbene vorne|PlanoC frontal|PianoC frontale|PlanoC frontal|КПлоск спереди|Çalışma düzlemi ön|工作平面：前|作業平面：正面|작업평면 정면
-CPlane Right|KEbene rechts|PlanoC derecha|PianoC destra|PlanoC direita|КПлоск справа|Çalışma düzlemi sağ|工作平面：右|作業平面：右|작업평면 오른쪽
-CPlane Back|KEbene hinten|PlanoC posterior|PianoC posteriore|PlanoC posterior|КПлоск сзади|Çalışma düzlemi arka|工作平面：后|作業平面：背面|작업평면 뒤
-CPlane Left|KEbene links|PlanoC izquierda|PianoC sinistra|PlanoC esquerda|КПлоск слева|Çalışma düzlemi sol|工作平面：左|作業平面：左|작업평면 왼쪽
-CPlane Bottom|KEbene unten|PlanoC inferior|PianoC inferiore|PlanoC inferior|КПлоск снизу|Çalışma düzlemi alt|工作平面：底|作業平面：下|작업평면 아래
-CPlane Elevation|KEbene Höhe|Elevación de PlanoC|Elevazione PianoC|Elevação do PlanoC|Уровень КПлоск|Çalışma düzlemi yüksekliği|工作平面高度|作業平面の高さ|작업평면 높이
+CPlane|KEbene|PlanoC|PianoC|PlanoC|КПлоск|Çalışma düzlemi|构造平面|作業平面|작업평면
+CPlane 3 Points|KEbene 3 Punkte|PlanoC 3 puntos|PianoC 3 punti|PlanoC 3 pontos|КПлоск 3 точки|Çalışma düzlemi 3 nokta|构造平面：三点|作業平面：3点|작업평면 3점
+CPlane Vertical|KEbene vertikal|PlanoC vertical|PianoC verticale|PlanoC vertical|КПлоск вертикально|Çalışma düzlemi dikey|构造平面：垂直|作業平面：垂直|작업평면 수직
+CPlane View|KEbene Ansicht|PlanoC vista|PianoC vista|PlanoC vista|КПлоск по виду|Çalışma düzlemi görünüm|构造平面：视图|作業平面：ビュー|작업평면 뷰
+CPlane Top|KEbene oben|PlanoC superior|PianoC superiore|PlanoC superior|КПлоск сверху|Çalışma düzlemi üst|构造平面：顶|作業平面：上|작업평면 위
+CPlane Front|KEbene vorne|PlanoC frontal|PianoC frontale|PlanoC frontal|КПлоск спереди|Çalışma düzlemi ön|构造平面：前|作業平面：正面|작업평면 정면
+CPlane Right|KEbene rechts|PlanoC derecha|PianoC destra|PlanoC direita|КПлоск справа|Çalışma düzlemi sağ|构造平面：右|作業平面：右|작업평면 오른쪽
+CPlane Back|KEbene hinten|PlanoC posterior|PianoC posteriore|PlanoC posterior|КПлоск сзади|Çalışma düzlemi arka|构造平面：后|作業平面：背面|작업평면 뒤
+CPlane Left|KEbene links|PlanoC izquierda|PianoC sinistra|PlanoC esquerda|КПлоск слева|Çalışma düzlemi sol|构造平面：左|作業平面：左|작업평면 왼쪽
+CPlane Bottom|KEbene unten|PlanoC inferior|PianoC inferiore|PlanoC inferior|КПлоск снизу|Çalışma düzlemi alt|构造平面：底|作業平面：下|작업평면 아래
+CPlane Elevation|KEbene Höhe|Elevación de PlanoC|Elevazione PianoC|Elevação do PlanoC|Уровень КПлоск|Çalışma düzlemi yüksekliği|构造平面高度|作業平面の高さ|작업평면 높이
 Undo|Rückgängig|Deshacer|Annulla|Desfazer|Отменить|Geri al|撤销|元に戻す|실행 취소
 Redo|Wiederherstellen|Rehacer|Ripeti|Refazer|Повторить|Yinele|重做|やり直し|다시 실행
 Delete|Löschen|Borrar|Cancella|Apagar|Стереть|Sil|删除|削除|삭제
@@ -262,7 +262,7 @@ Apply Layer Colors|||||||应用图层颜色||
 Apply preset|||||||应用预设||
 Back to Select|||||||返回选择||
 Blender shortcut (Shift + letter with Quick Type)|||||||Blender 快捷键（快速输入时 Shift + 字母）||
-Blocks|||||||块||
+Blocks|||||||图块||
 Boundary|||||||边界||
 Break|||||||打断||
 Change Object Layer|||||||更改对象图层||
@@ -270,7 +270,7 @@ Circle|||||||圆||
 Clear all shortcuts|||||||清除所有快捷键||
 Clipping Planes|||||||裁剪平面||
 Clone Options|||||||克隆选项||
-Close Block Edit|||||||关闭块编辑||
+Close Block Edit|||||||关闭图块编辑||
 Close Group|||||||关闭组||
 Color of the Selection|||||||所选颜色||
 Column Width|||||||列宽||
@@ -283,7 +283,7 @@ Convert to Free Drawing|||||||转换为自由绘图||
 Copy to All Layouts|||||||复制到所有布局||
 Custom...|||||||自定义…||
 Delete All Dimensions|||||||删除所有尺寸||
-Delete Block|||||||删除块||
+Delete Block|||||||删除图块||
 Delete Dimension Style|||||||删除尺寸样式||
 Delete Empty Layers|||||||删除空图层||
 Delete Layer|||||||删除图层||
@@ -405,7 +405,7 @@ Save Dimension Style|||||||保存尺寸样式||
 Scale factor along |||||||缩放系数（沿 ）||
 Scroll|||||||滚动||
 Scroll Layers|||||||滚动图层||
-Select Block Copies|||||||选择块副本||
+Select Block Copies|||||||选择图块副本||
 Select Layer Objects|||||||选择图层对象||
 Select the Title Block|||||||选择标题栏||
 Selection Filter|||||||选择过滤器||

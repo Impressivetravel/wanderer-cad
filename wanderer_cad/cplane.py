@@ -326,8 +326,8 @@ class DESSIN_OT_cplane(bpy.types.Operator):
     bl_options = {'REGISTER'}
 
     mode: bpy.props.EnumProperty(name="Mode", default='OBJECT',
-                                 items=(('OBJECT', "Object", "Click a face"), ('3PT', "3 Points", "Origin, X axis, Y axis"),
-                                        ('VERT', "Vertical", "Two points: a plane standing on the line, perpendicular to the current plane")))
+                                 items=(('OBJECT', "对象", "Click a face"), ('3PT', "三点", "Origin, X axis, Y axis"),
+                                        ('VERT', "垂直", "Two points: a plane standing on the line, perpendicular to the current plane")))
 
     @classmethod
     def poll(cls, context):

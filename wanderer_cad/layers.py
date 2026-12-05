@@ -100,8 +100,8 @@ def _layer_linetype_update(self, context):
 
 
 class DESSIN_PG_layer(bpy.types.PropertyGroup):
-    folded: bpy.props.BoolProperty(name="Folded", default=False, description="Hides the sublayers in the list")
-    use_color: bpy.props.BoolProperty(name="Layer color", default=False, update=_layer_use_color_update,
+    folded: bpy.props.BoolProperty(name="折叠", default=False, description="Hides the sublayers in the list")
+    use_color: bpy.props.BoolProperty(name="图层颜色", default=False, update=_layer_use_color_update,
                                       description="Objects of this layer take the layer color")
     color: bpy.props.FloatVectorProperty(name="Color", subtype='COLOR', size=3, min=0.0, max=1.0, default=(0.8, 0.8, 0.8),
                                          update=_layer_color_update, description="Color of the layer")
@@ -109,16 +109,16 @@ class DESSIN_PG_layer(bpy.types.PropertyGroup):
                                  description="The objects of this layer are printed (PDF, SVG, DXF of the layouts). Off: the layer "
                                              "stays visible on screen, in light gray on the sheets, but is not printed, like "
                                              "Plot / No Plot in AutoCAD. Its sublayers follow")
-    linetype: bpy.props.EnumProperty(name="Linetype", items=LINETYPE_ITEMS, default='CONTINUOUS', update=_layer_linetype_update,
+    linetype: bpy.props.EnumProperty(name="线型", items=LINETYPE_ITEMS, default='CONTINUOUS', update=_layer_linetype_update,
                                      description="Linetype of the curves and lines of this layer (dashes in the 3D views and "
                                                  "on the printed layouts), like the linetype of a layer in AutoCAD")
-    print_width: bpy.props.EnumProperty(name="Print width", items=PRINT_WIDTH_ITEMS, default='DEFAULT', update=_layer_print_update,
+    print_width: bpy.props.EnumProperty(name="打印线宽", items=PRINT_WIDTH_ITEMS, default='DEFAULT', update=_layer_print_update,
                                         description="Printed line width of the objects of this layer. Default: the line widths of "
                                                     "the layout. A sublayer left on Default follows its parent layer")
-    use_print_color: bpy.props.BoolProperty(name="Own print color", default=False, update=_layer_print_update,
+    use_print_color: bpy.props.BoolProperty(name="自定义打印颜色", default=False, update=_layer_print_update,
                                             description="The objects of this layer are printed in their own print color, whatever "
                                                         "the color mode of the layout (click to go back to the color mode)")
-    print_color: bpy.props.FloatVectorProperty(name="Print color", subtype='COLOR', size=3, min=0.0, max=1.0, default=(0.0, 0.0, 0.0),
+    print_color: bpy.props.FloatVectorProperty(name="打印颜色", subtype='COLOR', size=3, min=0.0, max=1.0, default=(0.0, 0.0, 0.0),
                                                update=_layer_print_color_update,
                                                description="Color the objects of this layer are printed in (choosing one turns it on). "
                                                            "Without it, the layout decides: black, layer colors or grayscale")
@@ -467,9 +467,9 @@ class DESSIN_OT_layer_set(bpy.types.Operator):
     bl_options = {'REGISTER', 'UNDO'}
 
     layer: bpy.props.StringProperty(options={'SKIP_SAVE', 'HIDDEN'})
-    what: bpy.props.EnumProperty(items=(('EXCLUDE', "Exclude", ""), ('HIDE', "Hide", ""), ('SELECTABLE', "Selectable", ""),
-                                        ('VIEWPORT', "Viewport", ""), ('RENDER', "Render", ""),
-                                        ('HOLDOUT', "Holdout", ""), ('INDIRECT', "Indirect only", "")))
+    what: bpy.props.EnumProperty(items=(('EXCLUDE', "排除", ""), ('HIDE', "隐藏", ""), ('SELECTABLE', "可选择", ""),
+                                        ('VIEWPORT', "视口", ""), ('RENDER', "渲染", ""),
+                                        ('HOLDOUT', "遮罩", ""), ('INDIRECT', "仅间接光", "")))
     value: bpy.props.BoolProperty(default=True)
 
     def execute(self, context):
@@ -564,7 +564,7 @@ class DESSIN_OT_layer_object(bpy.types.Operator):
     bl_options = {'INTERNAL', 'UNDO'}     # sélection, calque courant, déplacement de calque : annulables
 
     name: bpy.props.StringProperty()
-    action: bpy.props.EnumProperty(items=(('SELECT', "Select", ""), ('HIDE', "Hide", "")), default='SELECT')
+    action: bpy.props.EnumProperty(items=(('SELECT', "选择", ""), ('HIDE', "隐藏", "")), default='SELECT')
 
     def invoke(self, context, event):
         o = bpy.data.objects.get(self.name)
@@ -646,8 +646,8 @@ class DESSIN_OT_layer_fold(bpy.types.Operator):
     bl_options = {'INTERNAL'}
 
     layer: bpy.props.StringProperty(options={'SKIP_SAVE', 'HIDDEN'})
-    action: bpy.props.EnumProperty(items=(('TOGGLE', "Toggle", ""), ('EXPAND_ALL', "Unfold all", ""), ('COLLAPSE_ALL', "Fold all", ""),
-                                          ('EXPAND_CHILDREN', "Unfold layer and sublayers", "")), default='TOGGLE')
+    action: bpy.props.EnumProperty(items=(('TOGGLE', "切换", ""), ('EXPAND_ALL', "全部展开", ""), ('COLLAPSE_ALL', "全部折叠", ""),
+                                          ('EXPAND_CHILDREN', "展开图层及其子图层", "")), default='TOGGLE')
 
     def execute(self, context):
         rows = layer_rows(context)[1:]
@@ -709,7 +709,7 @@ class DESSIN_MT_layer_move_to(bpy.types.Menu):
         if src is None:
             return
         banned = {src.name} | {c.name for c in src.children_recursive}
-        o = lay.operator(DESSIN_OT_layer_reparent.bl_idname, text="Scene (top level)", icon='SCENE_DATA')
+        o = lay.operator(DESSIN_OT_layer_reparent.bl_idname, text="场景（顶层）", icon='SCENE_DATA')
         o.layer = src.name
         o.target = ""
         for depth, lc in layer_rows(context)[1:]:
@@ -734,7 +734,7 @@ class DESSIN_OT_layer_state(bpy.types.Operator):
     bl_description = "以名称保存所有图层的可见性和锁定设置，可恢复或删除该状态"
     bl_options = {'REGISTER', 'UNDO'}
 
-    action: bpy.props.EnumProperty(items=(('SAVE', "Save", ""), ('APPLY', "Restore", ""), ('DELETE', "Delete", ""), ('UPDATE', "Update", "")))
+    action: bpy.props.EnumProperty(items=(('SAVE', "保存", ""), ('APPLY', "恢复", ""), ('DELETE', "删除", ""), ('UPDATE', "更新", "")))
     index: bpy.props.IntProperty(default=-1, options={'SKIP_SAVE'})
 
     def execute(self, context):
@@ -829,7 +829,7 @@ class DESSIN_OT_layer_move(bpy.types.Operator):
 
     layer: bpy.props.StringProperty(options={'SKIP_SAVE', 'HIDDEN'})
 
-    direction: bpy.props.EnumProperty(items=(('UP', "Up", ""), ('DOWN', "Down", ""), ('IN', "In", ""), ('OUT', "Out", "")))
+    direction: bpy.props.EnumProperty(items=(('UP', "上移", ""), ('DOWN', "下移", ""), ('IN', "向内", ""), ('OUT', "向外", "")))
 
     @classmethod
     def poll(cls, context):
@@ -907,7 +907,7 @@ class DESSIN_OT_layer_new(bpy.types.Operator):
 
     layer: bpy.props.StringProperty(options={'SKIP_SAVE', 'HIDDEN'})
 
-    sub: bpy.props.BoolProperty(name="Sublayer", default=False)
+    sub: bpy.props.BoolProperty(name="子图层", default=False)
     name: bpy.props.StringProperty(name="Name", default="")
 
     def execute(self, context):
@@ -1011,7 +1011,7 @@ class DESSIN_OT_layer_select(bpy.types.Operator):
     bl_options = {'REGISTER', 'UNDO'}
 
     layer: bpy.props.StringProperty(options={'SKIP_SAVE', 'HIDDEN'})
-    extend: bpy.props.BoolProperty(name="Add to selection", default=False)
+    extend: bpy.props.BoolProperty(name="添加到选择", default=False)
     deselect: bpy.props.BoolProperty(default=False)
 
     @classmethod
@@ -1346,7 +1346,7 @@ def layer_button_menu(self, context):
     multi = len(targets) > 1
     lay.label(text=(f"{len(targets)} layers" if multi else "Layer: " + col.name), icon='OUTLINER_COLLECTION')
     if not multi and context.mode == 'OBJECT' and context.selected_objects:
-        o_ = lay.operator(DESSIN_OT_layer_move_selection.bl_idname, text="Change Object Layer", icon='EXPORT')
+        o_ = lay.operator(DESSIN_OT_layer_move_selection.bl_idname, text="更改对象图层", icon='EXPORT')
         o_.layer = col.name
 
     def item(text, idn, icon='NONE', **kw):
@@ -1381,7 +1381,7 @@ def layer_button_menu(self, context):
     item("Deselect Objects", DESSIN_OT_layer_select.bl_idname, 'REMOVE', deselect=True)
     lay.separator()
     item("Isolate", DESSIN_OT_layer_isolate.bl_idname, 'HIDE_OFF')
-    lay.operator(DESSIN_OT_layer_show_all.bl_idname, text="Show All Layers", icon='HIDE_OFF')
+    lay.operator(DESSIN_OT_layer_show_all.bl_idname, text="显示所有图层", icon='HIDE_OFF')
     flag("Hide", "Show", 'HIDE', 'HIDE_ON', 'HIDE_OFF')
     flag("Exclude from View Layer", "Include in View Layer", 'EXCLUDE', 'CHECKBOX_DEHLT', 'CHECKBOX_HLT')
     flag("Make Selectable", "Make Unselectable (Lock)", 'SELECTABLE', 'RESTRICT_SELECT_OFF', 'RESTRICT_SELECT_ON')
@@ -1392,7 +1392,7 @@ def layer_button_menu(self, context):
     flag("Set Indirect Only", "Clear Indirect Only", 'INDIRECT', 'INDIRECT_ONLY_ON', 'INDIRECT_ONLY_OFF')
     lay.separator()
     item("Lock Other Layers", DESSIN_OT_layer_lock_all.bl_idname, 'LOCKED', lock=True)
-    o = lay.operator(DESSIN_OT_layer_lock_all.bl_idname, text="Unlock All Layers", icon='UNLOCKED')
+    o = lay.operator(DESSIN_OT_layer_lock_all.bl_idname, text="解锁所有图层", icon='UNLOCKED')
     o.lock = False
     lay.separator()
     for d, txt, ic in (('UP', "Move Up", 'TRIA_UP'), ('DOWN', "Move Down", 'TRIA_DOWN'),
@@ -1401,7 +1401,7 @@ def layer_button_menu(self, context):
     lay.separator()
     item("Delete Layer (keep contents)", DESSIN_OT_layer_delete.bl_idname, 'TRASH')
     item("Delete Layer and Contents", DESSIN_OT_layer_delete_all.bl_idname, 'X')
-    lay.operator(DESSIN_OT_layer_purge.bl_idname, text="Delete Empty Layers", icon='BRUSH_DATA')
+    lay.operator(DESSIN_OT_layer_purge.bl_idname, text="删除空图层", icon='BRUSH_DATA')
     lay.prop_menu_enum(col, "color_tag", text="Set Color Tag", icon='COLOR')
     lay.separator()                       # (en tête du menu de Blender, comme le menu de l'Outliner)
 
@@ -1516,7 +1516,7 @@ class DESSIN_PT_layers_filter(bpy.types.Panel):
     def draw(self, context):
         lay = self.layout
         st = context.scene.dessin
-        lay.label(text="Restriction Toggles")
+        lay.label(text="限制开关")
         r = lay.row(align=True)
         r.prop(st, "layer_col_exclude", text="", icon='CHECKBOX_HLT', toggle=True)
         r.prop(st, "layer_col_select", text="", icon='RESTRICT_SELECT_OFF', toggle=True)
@@ -1530,25 +1530,25 @@ class DESSIN_PT_layers_filter(bpy.types.Panel):
         lay.prop(st, "layer_sort_color")
         lay.prop(st, "layer_sync_select")
         lay.separator()
-        lay.label(text="Search")
+        lay.label(text="搜索")
         lay.prop(st, "layer_search", text="", icon='VIEWZOOM')
         c = lay.column()
         c.active = bool(st.layer_search)
         c.prop(st, "layer_search_exact")
         c.prop(st, "layer_search_case")
         lay.separator()
-        lay.label(text="Filter")
+        lay.label(text="筛选")
         lay.prop(st, "layer_show_objects", icon='OBJECT_DATA')
         lay.separator()
-        lay.label(text="Colors")
+        lay.label(text="颜色")
         r = lay.row(align=True)
         r.operator(DESSIN_OT_layer_colors_view.bl_idname, icon='COLOR')
         r.operator(DESSIN_OT_layer_refresh_colors.bl_idname, text="", icon='FILE_REFRESH')
         lay.separator()
         r = lay.row(align=True)
-        o = r.operator(DESSIN_OT_layer_fold.bl_idname, text="Unfold All", icon='TRIA_DOWN')
+        o = r.operator(DESSIN_OT_layer_fold.bl_idname, text="全部展开", icon='TRIA_DOWN')
         o.action = 'EXPAND_ALL'
-        o = r.operator(DESSIN_OT_layer_fold.bl_idname, text="Fold All", icon='TRIA_RIGHT')
+        o = r.operator(DESSIN_OT_layer_fold.bl_idname, text="全部折叠", icon='TRIA_RIGHT')
         o.action = 'COLLAPSE_ALL'
 
 
@@ -1732,7 +1732,7 @@ class DESSIN_OT_layer_scroll(bpy.types.Operator):
     bl_options = {'INTERNAL'}
 
     rows: bpy.props.IntProperty(default=0, options={'SKIP_SAVE'})
-    to: bpy.props.EnumProperty(items=(('BY', "By", ""), ('TOP', "Top", ""), ('BOTTOM', "Bottom", "")), default='BY',
+    to: bpy.props.EnumProperty(items=(('BY', "按", ""), ('TOP', "顶部", ""), ('BOTTOM', "底部", "")), default='BY',
                                options={'SKIP_SAVE'})
 
     def execute(self, context):
@@ -1833,8 +1833,8 @@ class DESSIN_PT_layers(bpy.types.Panel):
             for md, tx in (('ABOVE', "Above"), ('INSIDE', "Inside"), ('BELOW', "Below")):
                 o = r.operator(DESSIN_OT_layer_carry.bl_idname, text=tx, depress=_LAYERCOL["carry_mode"] == md)
                 o.mode = md
-            cb.label(text="Click the layer where it goes")
-            o = cb.operator(DESSIN_OT_layer_carry.bl_idname, text="Cancel", icon='X')
+            cb.label(text="点击它要移入的图层")
+            o = cb.operator(DESSIN_OT_layer_carry.bl_idname, text="取消", icon='X')
             o.layer = ""
         entries, cut = layer_list_entries(context)
         box = lay.box()
@@ -1923,7 +1923,7 @@ class DESSIN_PT_layers(bpy.types.Panel):
             is_cur = lc == cur
             if kind == "scene":
                 row = col.row(align=False)
-                op = row.operator(DESSIN_OT_layer_current.bl_idname, text="Scene (top level)", emboss=is_cur)
+                op = row.operator(DESSIN_OT_layer_current.bl_idname, text="场景（顶层）", emboss=is_cur)
                 op.name = lc.name
                 op.select = False
                 continue
@@ -1969,9 +1969,9 @@ class DESSIN_PT_layers(bpy.types.Panel):
         for d, ic in (('UP', 'TRIA_UP'), ('DOWN', 'TRIA_DOWN'), ('IN', 'TRIA_RIGHT'), ('OUT', 'TRIA_LEFT')):
             o = r.operator(DESSIN_OT_layer_move.bl_idname, text="", icon=ic)
             o.direction = d
-        o = r.operator(DESSIN_OT_layer_new.bl_idname, text="New", icon='ADD')
+        o = r.operator(DESSIN_OT_layer_new.bl_idname, text="新建", icon='ADD')
         o.sub = False
-        o = r.operator(DESSIN_OT_layer_new.bl_idname, text="Sublayer", icon='OUTLINER_COLLECTION')
+        o = r.operator(DESSIN_OT_layer_new.bl_idname, text="子图层", icon='OUTLINER_COLLECTION')
         o.sub = True
         r.operator(DESSIN_OT_layer_delete.bl_idname, text="", icon='TRASH')
 
@@ -2004,7 +2004,7 @@ class DESSIN_PT_layers_states(bpy.types.Panel):
             o.action = 'DELETE'
             o.index = i
         if not len(st.layer_states):
-            lay.label(text="Save the visibility and locks of all layers, restore them in one click", icon='INFO')
+            lay.label(text="保存所有图层的可见性和锁定状态，一键恢复", icon='INFO')
 
 
 # --------------------------------------------------------------------------
@@ -2051,7 +2051,7 @@ def draw_layer_print_table(layout, root, limit=250):
 
     walk(root, 0, True)
     if not count[0]:
-        layout.label(text="No layer yet")
+        layout.label(text="尚无图层")
     elif count[0] >= limit:
         layout.label(text=f"Showing the first {limit} layers", icon='INFO')
     return count[0]
@@ -2072,7 +2072,7 @@ def selection_print_width(context):
 def draw_object_print_width(layout, context):
     row = layout.row(align=True)
     row.enabled = bool(getattr(context, "selected_objects", None))
-    row.label(text="Selected objects")
+    row.label(text="所选对象")
     row.operator_menu_enum(DESSIN_OT_object_print_width.bl_idname, "width", text=selection_print_width(context))
     row.operator_menu_enum(DESSIN_OT_object_linetype.bl_idname, "linetype", text=selection_linetype(context))
 
@@ -2083,7 +2083,7 @@ class DESSIN_OT_object_print_width(bpy.types.Operator):
     bl_description = ("所选对象的打印线宽，与其图层无关，类似 AutoCAD 中对象的线宽。按图层：恢复跟随图层的打印线宽")
     bl_options = {'REGISTER', 'UNDO'}
 
-    width: bpy.props.EnumProperty(name="Print width", items=OBJECT_WIDTH_ITEMS, default='DEFAULT')
+    width: bpy.props.EnumProperty(name="打印线宽", items=OBJECT_WIDTH_ITEMS, default='DEFAULT')
 
     @classmethod
     def poll(cls, context):
@@ -2124,11 +2124,11 @@ class DESSIN_PT_layers_print(bpy.types.Panel):
 
     def draw(self, context):
         lay = self.layout
-        lay.label(text="Printed, print color, line width and linetype of each layer:")
+        lay.label(text="各图层的打印状态、打印颜色、线宽和线型：")
         draw_layer_print_table(lay, context.scene.collection)
         draw_object_print_width(lay, context)
-        lay.prop(context.scene.dessin, "linetype_scale", text="Linetype scale in the views (1:N)")
-        lay.label(text="Used by the PDF, SVG and DXF of the layouts", icon='INFO')
+        lay.prop(context.scene.dessin, "linetype_scale", text="视图中的线型比例（1:N）")
+        lay.label(text="用于布局的 PDF、SVG 和 DXF", icon='INFO')
 
 
 LAYER_PRINT_CLASSES = (DESSIN_OT_object_print_width, DESSIN_PT_layers_print)

@@ -328,8 +328,8 @@ class DESSIN_OT_clip_edit(bpy.types.Operator):
     bl_options = {'REGISTER', 'UNDO'}
 
     name: bpy.props.StringProperty()
-    action: bpy.props.EnumProperty(items=(('TOGGLE', "Toggle", ""), ('FLIP', "Flip", ""), ('DELETE', "Delete", ""),
-                                          ('SELECT', "Select", "")))
+    action: bpy.props.EnumProperty(items=(('TOGGLE', "切换", ""), ('FLIP', "翻转", ""), ('DELETE', "删除", ""),
+                                          ('SELECT', "选择", "")))
 
     def execute(self, context):
         o = bpy.data.objects.get(self.name)
@@ -461,12 +461,12 @@ class DESSIN_PT_clip(bpy.types.Panel):
         objs = clip_objects(scene=context.scene)
         if objs and clip_blocked_shading(context.space_data):
             box = col.box()
-            box.label(text="Not applied in Material Preview / Rendered", icon='ERROR')
-            box.label(text="Switch the viewport to Solid or Wireframe")
+            box.label(text="未在材质预览/渲染中应用", icon='ERROR')
+            box.label(text="切换视口为实体或线框")
         if objs and _CLIP["error"]:
             col.label(text="Clipping could not be enabled: " + _CLIP["error"][:60], icon='ERROR')
         if not objs:
-            col.label(text="No clipping plane yet (Clipping Plane tool)")
+            col.label(text="尚无裁剪平面（裁剪平面工具）")
             return
         for i, o in enumerate(objs):
             on = bool(o.get("cad_clip_on", 1))
@@ -697,9 +697,9 @@ class DESSIN_PT_selfilter(bpy.types.Panel):
             op.kind = key
         col.separator()
         if solo is not None:
-            col.label(text="Only this type until the next selection", icon='INFO')
-        col.operator("dessin.sel_filter", text="Select everything again", icon='RESTRICT_SELECT_OFF').kind = "ALL"
-        col.label(text="Hold Shift here: all off, click one to keep only it")
+            col.label(text="仅此类型，直至下次选择", icon='INFO')
+        col.operator("dessin.sel_filter", text="重新选择全部", icon='RESTRICT_SELECT_OFF').kind = "ALL"
+        col.label(text="在此按住 Shift：全部关闭，点击一项仅保留该项")
 
 
 def _overkill_chain(pts, cyc, tol, collinear):
@@ -736,8 +736,8 @@ class DESSIN_OT_overkill(bpy.types.Operator):
     bl_options = {'REGISTER', 'UNDO'}
 
     tolerance: bpy.props.FloatProperty(name="Tolerance", default=1e-4, min=1e-9, max=1.0, precision=6, subtype='DISTANCE')
-    collinear: bpy.props.BoolProperty(name="Remove points on a straight line", default=True)
-    duplicates: bpy.props.BoolProperty(name="Delete identical objects", default=True)
+    collinear: bpy.props.BoolProperty(name="删除直线上的点", default=True)
+    duplicates: bpy.props.BoolProperty(name="删除相同对象", default=True)
 
     @classmethod
     def poll(cls, context):

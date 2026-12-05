@@ -262,10 +262,10 @@ class DESSIN_OT_pipe(bpy.types.Operator):
     bl_options = {'REGISTER', 'UNDO'}
 
     radius: bpy.props.FloatProperty(name="Radius", default=0.1, min=1e-6, subtype='DISTANCE', unit='LENGTH')
-    cap: bpy.props.BoolProperty(name="Cap ends", default=True, description="Closes the ends of open curves (solid)")
-    delete_input: bpy.props.BoolProperty(name="Delete input", default=False)
+    cap: bpy.props.BoolProperty(name="封盖两端", default=True, description="Closes the ends of open curves (solid)")
+    delete_input: bpy.props.BoolProperty(name="删除输入", default=False)
     history: bpy.props.BoolProperty(
-        name="History (editable radius)", default=False,
+        name="历史（可编辑半径）", default=False,
         description="Creates a curve with a thickness instead of a mesh: the radius can be changed later "
                     "(Data tab of the curve > Geometry > Bevel > Depth)")
 
@@ -1579,8 +1579,8 @@ class DESSIN_OT_rebuild_srf(bpy.types.Operator):
     bl_description = ("类似 RebuildSrf：以每个方向指定的点数重建所选曲面（放样、扫掠、挤出、旋转、平面、网络曲面）。会报告最大偏差")
     bl_options = {'REGISTER', 'UNDO'}
 
-    count_u: bpy.props.IntProperty(name="Point count U", default=10, min=2, max=2000)
-    count_v: bpy.props.IntProperty(name="Point count V", default=10, min=2, max=2000)
+    count_u: bpy.props.IntProperty(name="U 方向点数", default=10, min=2, max=2000)
+    count_v: bpy.props.IntProperty(name="V 方向点数", default=10, min=2, max=2000)
 
     @classmethod
     def poll(cls, context):

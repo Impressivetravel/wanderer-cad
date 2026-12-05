@@ -282,31 +282,31 @@ class DESSIN_OT_make2d(bpy.types.Operator):
     view: bpy.props.EnumProperty(name="View", items=make2d_view_items)
     projection: bpy.props.EnumProperty(
         name="Projection", default='VIEW',
-        items=(('VIEW', "View", "Parallel projection seen from the chosen view"),
-               ('PERSP', "Perspective (current view)", "The current view as you see it, with its perspective"),
-               ('THIRD', "Third angle projection", "Front, with Top above and Right on the right"),
-               ('FIRST', "First angle projection", "Front, with Top below and Right on the left")))
+        items=(('VIEW', "视图", "Parallel projection seen from the chosen view"),
+               ('PERSP', "透视（当前视图）", "The current view as you see it, with its perspective"),
+               ('THIRD', "第三角投影", "Front, with Top above and Right on the right"),
+               ('FIRST', "第一角投影", "Front, with Top below and Right on the left")))
     eye: bpy.props.FloatVectorProperty(size=3, options={'HIDDEN', 'SKIP_SAVE'})
     eye_rot: bpy.props.FloatVectorProperty(size=4, default=(1.0, 0.0, 0.0, 0.0), options={'HIDDEN', 'SKIP_SAVE'})
     has_eye: bpy.props.BoolProperty(default=False, options={'HIDDEN', 'SKIP_SAVE'})
     sublayers: bpy.props.BoolProperty(
-        name="Sublayers", default=True,
+        name="子图层", default=True,
         description="Puts the result on sublayers Visible, Silhouette (thicker) and Hidden (dashed), with their own "
                     "print widths, like Make2D in Rhino")
     tangent_edges: bpy.props.BoolProperty(
-        name="Tangent edges", default=False,
+        name="相切边", default=False,
         description="Also draws the edges between smooth surfaces (can add many lines on finely tessellated meshes)")
-    hidden_lines: bpy.props.BoolProperty(name="Hidden lines", default=False,
+    hidden_lines: bpy.props.BoolProperty(name="隐藏线", default=False,
                                          description="Also creates the hidden lines (sublayer Hidden, dashed)")
-    viewport_rect: bpy.props.BoolProperty(name="Viewport rectangle", default=False,
+    viewport_rect: bpy.props.BoolProperty(name="视口矩形", default=False,
                                           description="Adds a rectangle around each drawing")
-    group_output: bpy.props.BoolProperty(name="Group output", default=False,
+    group_output: bpy.props.BoolProperty(name="组合输出", default=False,
                                          description="Parents the results of each view to an Empty so they move together")
-    place_beside: bpy.props.BoolProperty(name="Place beside the objects", default=True,
+    place_beside: bpy.props.BoolProperty(name="放置在对象旁边", default=True,
                                          description="Puts the drawing flat on the ground (XY), to the right of the objects. Off: at the world origin")
-    sharp_angle: bpy.props.FloatProperty(name="Sharp edge angle", default=math.radians(25.0), min=0.0, max=math.pi,
+    sharp_angle: bpy.props.FloatProperty(name="锐边角度", default=math.radians(25.0), min=0.0, max=math.pi,
                                          subtype='ANGLE', description="Edges between faces that make a larger angle are drawn")
-    collection_name: bpy.props.StringProperty(name="Collection name", default="Make2D")
+    collection_name: bpy.props.StringProperty(name="集合名称", default="Make2D")
 
     @classmethod
     def poll(cls, context):
@@ -341,14 +341,14 @@ class DESSIN_OT_make2d(bpy.types.Operator):
 
     def draw(self, context):
         layout = self.layout
-        layout.label(text="View")
+        layout.label(text="视图")
         r = layout.row()
         r.enabled = self.projection == 'VIEW'
         r.prop(self, "view", text="")
-        layout.label(text="Projection")
+        layout.label(text="投影")
         col = layout.column(align=True)
         col.prop(self, "projection", expand=True)
-        layout.label(text="Options")
+        layout.label(text="选项")
         col = layout.column(align=True)
         col.prop(self, "tangent_edges")
         col.prop(self, "hidden_lines")
@@ -357,12 +357,12 @@ class DESSIN_OT_make2d(bpy.types.Operator):
         col.prop(self, "group_output")
         col.prop(self, "place_beside")
         col.prop(self, "sharp_angle")
-        layout.label(text="Collection name")
+        layout.label(text="集合名称")
         layout.prop(self, "collection_name", text="")
         if self.projection in {'THIRD', 'FIRST'}:
-            layout.label(text="Top / Front / Right are used (the view above is ignored)", icon='INFO')
+            layout.label(text="使用顶 / 前 / 右视图（忽略上方视图）", icon='INFO')
         elif self.projection == 'PERSP':
-            layout.label(text="The current view, with its perspective", icon='INFO')
+            layout.label(text="当前视图及其透视", icon='INFO')
 
     def execute(self, context):
         scene = context.scene

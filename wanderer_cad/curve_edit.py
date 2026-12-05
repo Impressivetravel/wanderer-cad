@@ -308,10 +308,10 @@ class DESSIN_OT_divide(bpy.types.Operator):
     bl_description = ("沿所选曲线或轮廓按固定间隔放置点标记（一个对象）：指定段数或段长")
     bl_options = {'REGISTER', 'UNDO'}
 
-    mode: bpy.props.EnumProperty(name="By", items=(('COUNT', "Number of segments", ""), ('LENGTH', "Segment length", "")), default='COUNT')
+    mode: bpy.props.EnumProperty(name="按", items=(('COUNT', "分段数", ""), ('LENGTH', "分段长度", "")), default='COUNT')
     count: bpy.props.IntProperty(name="Segments", default=5, min=2, max=500)
     length: bpy.props.FloatProperty(name="Length", default=0.1, min=1e-5, subtype='DISTANCE')
-    ends: bpy.props.BoolProperty(name="Include end points", default=True)
+    ends: bpy.props.BoolProperty(name="包含端点", default=True)
 
     @classmethod
     def poll(cls, context):
