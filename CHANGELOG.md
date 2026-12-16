@@ -18,11 +18,11 @@ After updating, **restart Blender** (or disable and re-enable Wanderer): Blender
 - **Flow Along Curve** lays objects along a curve and bends them with it; **Array Along Curve** copies them along a curve, evenly spaced. Both follow the curve when you edit it.
 - **Cage Edit**: a cage of control points around the objects; move the points to deform them.
 - **Merge Points** and **Reduce Mesh** clean heavy or broken imports (always applied).
-- Flow Along Surface can follow its target surface (History).
 
 ## Parametric shapes
 
 - Rectangles, circles, arcs, regular polygons and ellipses drawn with Wanderer **keep their dimensions**: change width, height, radius or sides in **Properties > Shape** and the shape redraws.
+- **Driving dimensions**: type a new value in a dimension placed on a parametric shape, and the shape changes to match.
 - What depends on them follows: an extrusion with History, an Offset with History and the dimensions placed on their points. As with Rhino's History, the shape becomes a plain curve as soon as you edit it another way (Trim, Join, moved points).
 
 ## Properties and modifiers
@@ -59,8 +59,37 @@ After updating, **restart Blender** (or disable and re-enable Wanderer): Blender
 - **Tooltips** (tools, commands, settings, tool instructions) now follow the add-on language in all eleven languages, like the tool names. Changing language does not need a restart.
 - **Simplified Chinese**: every tool name and a large part of the tooltips come from the translation by **@wesd6r** ([#55](https://github.com/Impressivetravel/wanderer-cad/pull/55)), now switchable with the other languages. Thank you!
 
-## Fixes
+## Fixes and improvements
 
-- Very zoomed-out perspective views no longer stop the drawing tools with "matrix does not have an inverse".
+**Errors and crashes**
+- Very zoomed-out perspective views no longer stop the drawing tools with "matrix does not have an inverse" ([#56](https://github.com/Impressivetravel/wanderer-cad/issues/56)).
+- Closing or merging a viewport while a command runs (leaving the 4 views, for example) no longer risks a crash.
+- Disabling the add-on from a script or while changing files no longer crashes Blender; timers left waiting are stopped, so the OSnap bar no longer comes back in the status bar after disabling, and group selection no longer runs endlessly.
+
+**Drawing and editing**
+- SmartTrack: only points you hover give tracking lines, as in Rhino and AutoCAD. Points already placed no longer pull the cursor onto every previous vertex; Ortho and Polar still work from the last point.
+- Fillet / Chamfer on a polyline: corners are rounded in drawing order; a corner without enough room stays sharp instead of silently getting a smaller radius.
+- Offset of a smooth curve stays a Bézier curve (not a dense polyline), fitted to the true curve within 0.002 % of its size.
+- Explode on an object whose shape comes from modifiers (History, Array, Mirror, SubD) now warns you to freeze them first, instead of exploding the base mesh and losing what was shown.
+- PushPull works on objects whose modifiers change the faces.
+- Copying an object that is the source of a History link gives the copy its own identity, so renaming one no longer mixes them up.
+- After an undo, the size shown in Properties for a parametric shape is right again.
+
+**Surfaces**
+- Flow Along Surface follows the U / V grid of the target, with **Swap directions**, **Flip length** and **Flip width** options: a flat strip goes from one end of a curved band to the other ([#52](https://github.com/Impressivetravel/wanderer-cad/issues/52)). With History, the objects follow the target when its shape changes.
+- Unroll straightens a band made of rows and columns of quads into a rectangle with the same divisions, instead of refusing it.
+
+**Dimensions and DXF**
+- Dimensions placed before dimension styles existed receive the current style.
+- Dimensions on a layout follow the units of their model (feet and inches included with "Scene default").
+- DXF import reads the dimension units of the file (drawing units and DIMLFAC).
+
+**Speed**
+- Box selection in scenes of thousands of objects no longer rereads millions of points and edges each time.
+- The Layers panel and the command bar redraw with much less work (the bar no longer rereads its pixels on every hover).
+- Intersect, Section and Contour join thousands of segments at once on large models.
+
+**Interface**
 - Ctrl + Space (maximize the viewport) keeps the Wanderer toolbar and the open groups.
+- The tooltips of the preferences follow the add-on language from the first start.
 - Contour, Cage Edit, Reduce Mesh and Merge Points no longer create a History link that brought nothing.
