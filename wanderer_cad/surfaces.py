@@ -4,7 +4,7 @@ import bmesh
 import bpy
 import math
 import numpy as np
-from bpy_extras.view3d_utils import region_2d_to_origin_3d, region_2d_to_vector_3d
+from .view3d_safe import region_2d_to_origin_3d, region_2d_to_vector_3d
 from mathutils import Vector, geometry
 
 from .history import history_extrude, history_label, history_on, history_revolve, history_set
@@ -1353,6 +1353,11 @@ class ExtrudeCrvLogic(DessinTransform):
             if history:
                 ob = history_extrude(context, paths, vec, cap)
                 if ob is not None:
+                    if len(objs) == 1 and len(groups) == 1:
+                        # profil paramétrique (rectangle, cercle...) : l'extrusion garde aussi ses dimensions
+                        from .param_shapes import is_parametric, transfer_shape
+                        if is_parametric(objs[0]):
+                            transfer_shape(objs[0], ob)
                     made.append(ob)
                     continue
             if opts:
@@ -1736,9 +1741,14 @@ class _SweepBase(_ProfileOp):
                                   description="Keeps the thickness constant at the corners of a polyline rail")
     cap: bpy.props.BoolProperty(name="Cap ends", default=True, description="Closes the ends when the sections are closed (solid)")
     delete_input: bpy.props.BoolProperty(name="Delete input", default=False)
+    history: bpy.props.BoolProperty(
+        name="History", default=False,
+        description="Keeps the result linked to its curves: it follows when the rail or the profile is edited, and its "
+                    "settings stay in the Modifiers of the result (one curve profile)")
     bl_options = {'REGISTER', 'UNDO'}
 
     def invoke(self, context, event):
+        self.history = history_on(self.bl_idname)
         objs, profs = self.profiles(context)
         if len(profs) < self.NRAILS + 1:
             self.report({'INFO'}, "Click the rail, then the cross-section(s), then Enter" if self.NRAILS == 1
@@ -1752,7 +1762,11 @@ class _SweepBase(_ProfileOp):
             col.prop(self, "frame", text="")
             col.prop(self, "miter")
         col.prop(self, "cap")
-        col.prop(self, "delete_input")
+        if self.NRAILS == 1:
+            col.prop(self, "history")
+        r = col.row()
+        r.enabled = not (self.history and self.NRAILS == 1)
+        r.prop(self, "delete_input")
 
     def execute(self, context):
         objs, profs = self.profiles(context)
@@ -1760,6 +1774,12 @@ class _SweepBase(_ProfileOp):
         if len(profs) < nr + 1:
             self.report({'WARNING'}, "Not enough curves: rail(s) first, then at least one cross-section")
             return {'CANCELLED'}
+        if nr == 1:
+            history_set(self.bl_idname, self.history)
+            if self.history:
+                done = _sweep_history_run(self, context, objs, profs, False)
+                if done is not None:
+                    return done
         rails, sections = profs[:nr], profs[nr:]
         if nr == 1:
             built, msg = sweep1_surface(rails[0], sections, self.frame == 'UPRIGHT', self.miter, self.cap)
@@ -1797,6 +1817,25 @@ def extrude_along_surface(path, sections, cap=True):
     return (V, F, sclosed), ""
 
 
+def _sweep_history_run(op, context, objs, profs, translate):
+    """History : rail et profil gardés, résultat construit par Geometry Nodes. None : History impossible ici (le calcul
+    habituel est fait, avec un message)."""
+    from .history import history_sweep
+    if len(objs) != 2 or any(o.type != 'CURVE' for o in objs[:2]):
+        op.report({'INFO'}, "History needs a curve rail and one curve profile: made without History")
+        return None
+    from .nondestructive import curve_usable
+    if not all(curve_usable(o) for o in objs[:2]):
+        op.report({'INFO'}, "History needs plain curves (no thickness, fill or dashed linetype): made without History")
+        return None
+    out = history_sweep(context, objs[0], objs[1], translate, cap=op.cap,
+                        upright=getattr(op, "frame", 'FREEFORM') == 'UPRIGHT', miter=getattr(op, "miter", True))
+    deselect_all_objects(context)
+    out.select_set(True)
+    context.view_layer.objects.active = out
+    return {'FINISHED'}
+
+
 class DESSIN_OT_extrude_path(_ProfileOp, bpy.types.Operator):
     bl_idname = "dessin.extrude_path"
     bl_label = "Extrude Along Curve"
@@ -1805,8 +1844,13 @@ class DESSIN_OT_extrude_path(_ProfileOp, bpy.types.Operator):
 
     cap: bpy.props.BoolProperty(name="Cap ends", default=True, description="Closes the ends when the profile is closed (solid)")
     delete_input: bpy.props.BoolProperty(name="Delete input", default=False)
+    history: bpy.props.BoolProperty(
+        name="History", default=False,
+        description="Keeps the result linked to its curves: it follows when the rail or the profile is edited, and its "
+                    "settings stay in the Modifiers of the result (one curve profile)")
 
     def invoke(self, context, event):
+        self.history = history_on(self.bl_idname)
         objs, profs = self.profiles(context)
         if len(profs) < 2:
             self.report({'INFO'}, "Click the path first, then the profile, then Enter")
@@ -1816,13 +1860,21 @@ class DESSIN_OT_extrude_path(_ProfileOp, bpy.types.Operator):
     def draw(self, context):
         col = self.layout.column()
         col.prop(self, "cap")
-        col.prop(self, "delete_input")
+        col.prop(self, "history")
+        r = col.row()
+        r.enabled = not self.history
+        r.prop(self, "delete_input")
 
     def execute(self, context):
         objs, profs = self.profiles(context)
         if len(profs) < 2:
             self.report({'WARNING'}, "Not enough curves: the path first, then the profile")
             return {'CANCELLED'}
+        history_set(self.bl_idname, self.history)
+        if self.history:
+            done = _sweep_history_run(self, context, objs, profs, True)
+            if done is not None:
+                return done
         built, msg = extrude_along_surface(profs[0], profs[1:], self.cap)
         if built is None:
             self.report({'WARNING'}, msg)

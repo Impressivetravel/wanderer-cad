@@ -8,10 +8,11 @@ from .xform_keep import set_world_matrix
 import math
 import numpy as np
 import time
-from bpy_extras.view3d_utils import location_3d_to_region_2d, region_2d_to_origin_3d, region_2d_to_vector_3d
+from .view3d_safe import location_3d_to_region_2d, region_2d_to_origin_3d, region_2d_to_vector_3d
 from mathutils import Matrix, Vector, geometry
 
 from .linetypes import base_wire_world
+from .core import tag_view
 from .core import (
     has_lt,
     AXES3, GB_SNAP_FROM_ITEMS, TAU, _LAST_TYPED, copy_held, copy_key_name, copy_mod_event, copy_shift, copy_update, fmt_typed, last_typed, lock_held,
@@ -714,7 +715,7 @@ class GumballBase(bpy.types.Operator):
             hit = self.base_pick_hit(context, event)
             gumball_snapmark(hit[0] if hit else None, hit[2] if hit else 0)
             try:
-                context.area.tag_redraw()
+                tag_view(context.area)
             except (AttributeError, ReferenceError):
                 pass
             return {'RUNNING_MODAL'}
@@ -1050,7 +1051,7 @@ class GumballBase(bpy.types.Operator):
         self.apply(self.value)
         self.header(context)
         try:
-            context.area.tag_redraw()
+            tag_view(context.area)
         except (AttributeError, ReferenceError):
             pass
         return {'RUNNING_MODAL'}
@@ -1314,7 +1315,7 @@ class DESSIN_OT_gumball_snap_from(bpy.types.Operator):
 class DESSIN_OT_gumball_settings(bpy.types.Operator):
     bl_idname = "dessin.gumball_settings"
     bl_label = "Settings..."
-    bl_description = "Opens the Gizmo settings of the add-on (rotation steps, line thickness) in the preferences"
+    bl_description = "Opens the Gizmo settings of the add-on (rotation steps, line thickness, Dynamic Input size) in the preferences"
     bl_options = {'INTERNAL'}
 
     def execute(self, context):
@@ -1357,6 +1358,14 @@ class DESSIN_MT_gumball(bpy.types.Menu):
             lay.label(text="Orientation (same as the header list)")
             lay.prop(context.scene.transform_orientation_slots[0], "type", expand=True)
         except (AttributeError, IndexError, RuntimeError):
+            pass
+        lay.separator()
+        try:                # Dynamic Input : réglage des préférences, case à cocher (et son raccourci s'il en a un)
+            from .dyn_input import dyn_key_text
+            k = dyn_key_text()
+            lay.prop(context.preferences.addons[__package__].preferences, "dyn_input",
+                     text="Dynamic Input" + (f" ({k})" if k else ""))
+        except (KeyError, AttributeError):
             pass
         lay.separator()
         lay.operator(DESSIN_OT_gumball_settings.bl_idname, text="Settings...")
@@ -1436,6 +1445,7 @@ class DESSIN_OT_gumball_extrude(GumballBase):
     kind = 'MOVE'
     axis = 0
 
+    rhino_keys: bpy.props.BoolProperty(options={'SKIP_SAVE', 'HIDDEN'})    # (lancé par la sphère du Gizmo : Alt = objet séparé)
     use_manifold: bpy.props.BoolProperty(
         name="Extrude Manifold", default=True, options={'SKIP_SAVE'},
         description="Extrude Manifold: the sides already in the extrusion direction are stretched, and pushing inward cuts "
@@ -1448,8 +1458,9 @@ class DESSIN_OT_gumball_extrude(GumballBase):
     def setup_selection(self, context):
         self.backups = []
         self.manifold = False
-        # poignée ronde : Extrude Manifold ; Maj : extrusion normale (nouvelles faces de côté). Les autres outils qui
-        # partagent cette fonction (sans la propriété) gardent Extrude Manifold.
+        # sphère du Gizmo : nouvelles faces de côté ; Maj : Extrude Manifold (voir DESSIN_OT_gumball_pull). Les autres
+        # outils qui partagent cette fonction (sans la propriété) gardent Extrude Manifold.
+        self.separate = False
         if getattr(self, "use_manifold", True) and self.setup_manifold(context):
             return True
         items = []
@@ -1586,7 +1597,68 @@ class DESSIN_OT_gumball_extrude(GumballBase):
         self.backups = []
 
     def label(self):
-        return f"Extrude: {self.value / self.unit_f:.3f} {self.unit_label}".strip()
+        txt = f"Extrude: {self.value / self.unit_f:.3f} {self.unit_label}".strip()
+        if getattr(self, "rhino_keys", False):
+            txt += "  (separate object)" if getattr(self, "separate", False) else "  [Alt: separate object]"
+        return txt
+
+    def modal(self, context, event):
+        # comme Rhino : taper Alt pendant le glisser fait un objet séparé (le solide d'origine ne change pas) ; Alt à nouveau
+        # revient à l'extrusion de la face
+        if (getattr(self, "rhino_keys", False) and event.type in {'LEFT_ALT', 'RIGHT_ALT'} and event.value == 'PRESS'
+                and not event.is_repeat):
+            self.separate = not getattr(self, "separate", False)
+            try:
+                self.apply(self.value)
+            except (AttributeError, TypeError, ValueError):
+                pass
+            return {'RUNNING_MODAL'}
+        return super().modal(context, event)
+
+    def _separate_rings(self):
+        """Contours monde des faces extrudées, lus dans les copies de secours (le maillage d'avant l'extrusion)."""
+        from .pushpull import _boundary_rings, pp_boundary
+        out = []
+        for obj, tmp in self.backups:
+            bm = bmesh.new()
+            bm.from_mesh(tmp)
+            faces = [f for f in bm.faces if f.select]
+            if faces:
+                mw = obj.matrix_world
+                for ring in _boundary_rings(pp_boundary(faces)):
+                    out.append(([mw @ v.co for v in ring], True))
+            bm.free()
+        return out
+
+    def _commit_separate(self, context):
+        """Alt : l'extrusion devient un solide à part (contours des faces extrudés le long de la flèche, bouchés) et le
+        maillage d'origine revient tel qu'il était."""
+        from .surfaces import extrude_surface, mesh_object_from_arrays, nest_groups
+        paths = self._separate_rings()
+        self.cancel_backups()
+        if not paths:
+            return 0
+        vec = self.dir * self.value
+        made = 0
+        obj0 = context.edit_object
+        bpy.ops.object.mode_set(mode='OBJECT')
+        try:
+            for group in nest_groups([paths]):
+                if not group:
+                    continue
+                V, F = extrude_surface([(np.array([tuple(p) for p in P]), c) for P, c in group], vec, True)
+                if len(F):
+                    mesh_object_from_arrays(context, "Extrusion", V, F, Vector(group[0][0][0]), True)
+                    made += 1
+        finally:
+            try:
+                if obj0 is not None:
+                    context.view_layer.objects.active = obj0
+                    obj0.select_set(True)
+                bpy.ops.object.mode_set(mode='EDIT')
+            except RuntimeError:
+                pass
+        return made
 
     def cancel_all(self, context):
         self.cancel_backups()
@@ -1596,6 +1668,13 @@ class DESSIN_OT_gumball_extrude(GumballBase):
     def commit(self, context):
         if abs(self.value) < 1e-9:                  # distance nulle : pas d'extrusion
             return self.cancel_all(context)
+        if getattr(self, "separate", False):
+            made = self._commit_separate(context)
+            self.finish_ui(context)
+            if not made:
+                self.report({'WARNING'}, "Extrude: the selected faces could not be made into a separate object")
+                return {'CANCELLED'}
+            return {'FINISHED'}
         if getattr(self, "manifold", False):
             # comme Extrude Manifold : les sommets qui se rejoignent sont fusionnés et les faces qui se croisent découpées
             # (une face poussée dans le volume le creuse, sans faces en double ni arêtes non-manifold)

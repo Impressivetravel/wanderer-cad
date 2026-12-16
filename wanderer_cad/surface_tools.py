@@ -4,7 +4,7 @@ import bmesh
 import bpy
 import math
 import numpy as np
-from bpy_extras.view3d_utils import region_2d_to_origin_3d, region_2d_to_vector_3d
+from .view3d_safe import region_2d_to_origin_3d, region_2d_to_vector_3d
 from mathutils import Vector
 
 from .drawing import find_window_region, px_scale, region_rv3d

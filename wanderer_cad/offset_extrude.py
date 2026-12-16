@@ -5,14 +5,16 @@ import bpy
 import gpu
 import math
 import numpy as np
-from bpy_extras.view3d_utils import region_2d_to_origin_3d, region_2d_to_vector_3d
+from .view3d_safe import region_2d_to_origin_3d, region_2d_to_vector_3d
 from gpu_extras.batch import batch_for_shader
 from mathutils import Vector
 
+from .core import tag_view
 from .core import IDLE_FALLBACK, IDLE_TOOL, fmt_typed, idle_tool_id, last_typed, pref, typed_length, unit_info
 from .units_text import typing_add
 from .drawing import area_over_ui, find_window_region, get_shader, line_px, project_px, px_scale
 from .base import DessinBase
+from .history import history_label, history_on, history_set
 from .selection import ray_cast_opaque
 from .gumball import DESSIN_OT_gumball_extrude, GumballBase
 
@@ -242,6 +244,13 @@ class DESSIN_OT_offset_surface(bpy.types.Operator):
                       "click an arrow to flip the direction, type the distance, Enter or Space to validate")
     bl_options = {'REGISTER', 'UNDO'}
 
+    def cancel(self, context):
+        """Blender arrête la commande lui-même (fichier chargé, fenêtre fermée) : on retire ce qu'elle dessine."""
+        try:
+            self.cancel_all(context)
+        except (ReferenceError, AttributeError, RuntimeError, ValueError, TypeError):
+            pass
+
     @classmethod
     def poll(cls, context):
         return context.mode == 'OBJECT' and context.area is not None and context.area.type == 'VIEW_3D'
@@ -265,9 +274,11 @@ class DESSIN_OT_offset_surface(bpy.types.Operator):
 
     def header(self, context):
         unit = self.unit_label
-        d = (self.typed + "_") if self.typed else f"{self.dist / self.unit_f:.4g}"
+        d = (self.typed + "_") if self.typed else _num_text(self.dist / self.unit_f)
         txt = (f"Offset Surface: {d} {unit}   |   direction: {'normal' if self.sign > 0 else 'opposite'}   |   "
-               f"S: solid {'ON' if self.solid else 'off'}   B: both sides {'ON' if self.both else 'off'}   X: delete input {'ON' if self.delete else 'off'}   "
+               f"S: solid {'ON' if self.solid else 'off'}   B: both sides {'ON' if self.both else 'off'}   "
+               + (f"X: delete input {'ON' if self.delete else 'off'}   " if not getattr(self, 'history', False) else "")
+               + f"{history_label(getattr(self, 'history', False))}   "
                f"|   click an arrow (or F): flip   type the distance   Enter / Space: validate   Esc: cancel").strip()
         try:
             set_prompt(context.area, txt)
@@ -335,6 +346,7 @@ class DESSIN_OT_offset_surface(bpy.types.Operator):
         self.solid = st.offset_surf_solid
         self.both = st.offset_surf_both
         self.delete = st.offset_surf_delete
+        self.history = history_on(self.bl_idname)
         self.sign = 1.0
         self.typed = ""
         self.hover = -1
@@ -376,11 +388,13 @@ class DESSIN_OT_offset_surface(bpy.types.Operator):
         st.offset_surf_delete = self.delete
         for o in context.view_layer.objects:
             o.select_set(False)
+        if getattr(self, "history", False):
+            self.history_commit(context)
         last = None
         for _old, new in self.created:
             new.select_set(True)
             last = new
-        if self.delete:
+        if self.delete and not getattr(self, "history", False):
             for old in self.targets:
                 try:
                     bpy.data.objects.remove(old)
@@ -391,6 +405,27 @@ class DESSIN_OT_offset_surface(bpy.types.Operator):
         self.finish_ui(context)
         self.release_refs()
         return {'FINISHED'}
+
+    def history_commit(self, context):
+        """History = Yes : les aperçus figés sont remplacés par des objets dont un modificateur Geometry Nodes refait le
+        décalage à partir de la surface gardée (Distance, Solid, Both Sides dans la liste des modificateurs)."""
+        from .nondestructive import history_offset_surface
+        self.remove_created()
+        for obj in self.targets:
+            if obj.type != 'MESH':
+                continue                    # (courbes, textes : résultat figé, comme sans History)
+            sides = (1.0, -1.0) if (self.both and not self.solid) else (self.sign,)
+            for sd in sides:
+                self.created.append((obj, history_offset_surface(context, obj, sd * self.dist, self.solid, self.both)))
+        figes = [o for o in self.targets if o.type != 'MESH']
+        if figes:
+            keep = self.targets
+            self.targets = figes
+            hist = self.created
+            self.created = []
+            self.rebuild()
+            self.created = hist + self.created
+            self.targets = keep
 
     def arrow_under(self, context, event):
         region = find_window_region(context.area, event.mouse_x, event.mouse_y)
@@ -441,7 +476,7 @@ class DESSIN_OT_offset_surface(bpy.types.Operator):
             h = self.arrow_under(context, event)
             if h != self.hover:
                 self.hover = h
-                context.area.tag_redraw()
+                tag_view(context.area)
             self.sync_settings(context)
             return {'PASS_THROUGH'}
         if find_window_region(context.area, event.mouse_x, event.mouse_y) is None or area_over_ui(context.area, event.mouse_x, event.mouse_y):
@@ -461,7 +496,7 @@ class DESSIN_OT_offset_surface(bpy.types.Operator):
                 self.sign = -self.sign
                 self.rebuild()
                 self.header(context)
-                context.area.tag_redraw()
+                tag_view(context.area)
             return {'RUNNING_MODAL'}
         changed = False
         if et == 'F' and not event.ctrl:
@@ -475,6 +510,9 @@ class DESSIN_OT_offset_surface(bpy.types.Operator):
             changed = True
         elif et == 'X' and not (event.ctrl or event.alt):
             context.scene.dessin.offset_surf_delete = self.delete = not self.delete
+        elif et == 'H' and not (event.ctrl or event.alt or event.oskey):
+            self.history = not self.history          # History : la surface est gardée, le décalage la suit
+            history_set(self.bl_idname, self.history)
         elif et == 'BACK_SPACE':
             self.typed = self.typed[:-1]
             changed = True
@@ -494,7 +532,7 @@ class DESSIN_OT_offset_surface(bpy.types.Operator):
         if changed:
             self.rebuild()
         self.header(context)
-        context.area.tag_redraw()
+        tag_view(context.area)
         return {'RUNNING_MODAL'}
 
 
@@ -603,3 +641,8 @@ def _late_imports():
     """Noms définis dans des modules chargés après celui-ci : ils ne servent qu'à l'exécution des outils."""
     global set_prompt
     from .cplane import set_prompt
+
+
+def _num_text(v):
+    from .units_text import num_text
+    return num_text(v, 4)

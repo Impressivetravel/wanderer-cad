@@ -192,6 +192,54 @@ def flat_pattern(context, V, polys, N, method):
     return (P2, faces, S3, np.array(SN, dtype=np.float64)), ""
 
 
+def grid_pattern(obj, depsgraph):
+    """Patron « en grille » d'une surface faite de quadrilatères en lignes et colonnes (ruban, surface balayée, courbe
+    extrudée) : la grille est redressée en rectangle, chaque case garde sa place. Les longueurs sont celles mesurées le
+    long des lignes (moyenne) et des colonnes : une surface qui se courbe dans deux directions s'étire un peu, mais suit
+    son ruban, comme le paramétrage U / V de Rhino. Retourne (P2, faces, S3, SN) ou (None, message)."""
+    from .rhino_commands import mesh_grid
+    try:
+        ev = obj.evaluated_get(depsgraph)
+        me = ev.to_mesh()
+    except (RuntimeError, AttributeError):
+        return None, "no mesh"
+    bm = bmesh.new()
+    try:
+        bm.from_mesh(me)
+        bm.verts.ensure_lookup_table()
+        g = mesh_grid(bm)
+        if g is None:
+            return None, "the surface is not a grid of quads in rows and columns"
+        rows, closed = g
+        mw = obj.matrix_world
+        nm = mw.to_3x3().inverted_safe().transposed()
+        bm.normal_update()
+        G = np.array([[tuple(mw @ v.co) for v in r] for r in rows], dtype=np.float64)          # (R, C, 3)
+        GN = np.array([[tuple((nm @ v.normal).normalized()) for v in r] for r in rows], dtype=np.float64)
+    finally:
+        bm.free()
+        try:
+            ev.to_mesh_clear()
+        except (RuntimeError, AttributeError):
+            pass
+    if closed:                                   # ligne fermée (cylindre ouvert) : la couture est dédoublée
+        G = np.concatenate([G, G[:, :1]], axis=1)
+        GN = np.concatenate([GN, GN[:, :1]], axis=1)
+    R, Cn = G.shape[0], G.shape[1]
+    du = np.linalg.norm(np.diff(G, axis=1), axis=2).mean(axis=0)          # longueur moyenne de chaque colonne de cases
+    dv = np.linalg.norm(np.diff(G, axis=0), axis=2).mean(axis=1)
+    su = np.concatenate([[0.0], np.cumsum(du)])
+    sv = np.concatenate([[0.0], np.cumsum(dv)])
+    P2 = np.array([(su[i], sv[j]) for j in range(R) for i in range(Cn)], dtype=np.float64)
+    S3 = G.reshape(-1, 3)
+    SN = GN.reshape(-1, 3)
+    faces = [[j * Cn + i, j * Cn + i + 1, (j + 1) * Cn + i + 1, (j + 1) * Cn + i]
+             for j in range(R - 1) for i in range(Cn - 1)]
+    if su[-1] <= 1e-12 or sv[-1] <= 1e-12:
+        return None, "the surface has no area"
+    return (P2, faces, S3, SN), ""
+
+
 def squish_relax(context, P2, faces, S3, tension, compression, shear, iterations=400):
     """Détend le patron comme une matière, par des ressorts (même principe que le tissu de Blender) : chaque arête veut
     retrouver sa longueur 3D, avec une raideur de tension quand elle est trop longue et de compression quand elle est trop
@@ -619,6 +667,29 @@ def _planar_frame(o, dg):
     return Vector(c), u, v, n, us.min(), us.max(), vs.min(), vs.max()
 
 
+def follow_surface(context, objs, target):
+    """History : un modificateur Surface Deform lie chaque maillage à la surface cible dans son état actuel ; quand la
+    cible change de forme (même nombre de sommets), les objets la suivent. Retourne le nombre d'objets liés."""
+    n = 0
+    for o in objs:
+        if o.type != 'MESH' or o == target:
+            continue
+        md = o.modifiers.new("Follow Surface", 'SURFACE_DEFORM')
+        md.target = target
+        try:
+            with context.temp_override(object=o, active_object=o):
+                bpy.ops.object.surfacedeform_bind(modifier=md.name)
+        except RuntimeError:
+            pass
+        if not md.is_bound:
+            o.modifiers.remove(md)
+            continue
+        o["wanderer_history"] = "Flow Along Surface"
+        target["wd_history_ref"] = 1
+        n += 1
+    return n
+
+
 class DESSIN_OT_flow_srf(bpy.types.Operator):
     bl_idname = "dessin.flow_srf"
     bl_label = "Flow Along Surface"
@@ -626,6 +697,19 @@ class DESSIN_OT_flow_srf(bpy.types.Operator):
                       "curvature (height above the base becomes height along the target's normal). Select the objects "
                       "and the flat base surface, click the target surface last, then Enter")
     bl_options = {'REGISTER', 'UNDO'}
+
+    mapping: bpy.props.EnumProperty(
+        name="Follow", default='AUTO',
+        items=(('AUTO', "Auto", "The grid of the target when it has one (a strip, a sweep), otherwise its flattened shape"),
+               ('GRID', "Grid", "The rows and columns of the target, like the U / V directions of a NURBS surface: the base "
+                                "goes from one end of a strip to the other"),
+               ('SHAPE', "Shape", "The flattened shape of the target (any mesh)")))
+    swap: bpy.props.BoolProperty(name="Swap directions", default=False, description="The base follows the target crosswise")
+    flip_u: bpy.props.BoolProperty(name="Flip length", default=False, description="Start from the other end")
+    flip_v: bpy.props.BoolProperty(name="Flip width", default=False, description="Flip from one edge to the other")
+    history: bpy.props.BoolProperty(
+        name="History", default=False,
+        description="The wrapped objects stay linked to the target surface: when its shape changes, they follow it")
 
     @classmethod
     def poll(cls, context):
@@ -664,11 +748,35 @@ class DESSIN_OT_flow_srf(bpy.types.Operator):
         if data is None:
             return nothing_done(self, "Flow Along Surface: the target has no faces")
         V, polys, N = data
-        res, msg = flat_pattern(context, V, polys, N, 'CONFORMAL')
+        res, used = None, 'SHAPE'
+        if self.mapping in {'AUTO', 'GRID'}:
+            res, msg = grid_pattern(target, dg)
+            if res is not None:
+                used = 'GRID'
+            elif self.mapping == 'GRID':
+                return nothing_done(self, "Flow Along Surface: target: " + msg + " (use Follow: Shape)")
+        if res is None:
+            res, msg = flat_pattern(context, V, polys, N, 'CONFORMAL')
         if res is None:
             return nothing_done(self, "Flow Along Surface: target: " + msg)
         P2, faces, S3, SN = res
-        P2 = _orient_flat(P2, faces, S3, u, v)
+        if used == 'GRID':
+            # le long côté de la base suit le long côté de la grille (la longueur du ruban), sauf si l'on inverse
+            long_base = (u1 - u0) >= (v1 - v0)
+            long_grid = (P2[:, 0].max() - P2[:, 0].min()) >= (P2[:, 1].max() - P2[:, 1].min())
+            if (long_base != long_grid) != self.swap:
+                P2 = P2[:, ::-1].copy()
+        else:
+            P2 = _orient_flat(P2, faces, S3, u, v)
+            if self.swap:
+                P2 = P2[:, ::-1].copy()
+        if self.flip_u:
+            P2[:, 0] = -P2[:, 0]
+        if self.flip_v:
+            P2[:, 1] = -P2[:, 1]
+        if self.flip_u != self.flip_v:
+            faces = [f[::-1] for f in faces]       # (un seul axe retourné : les faces gardent leur sens)
+        self._used = used
         x0, x1 = P2[:, 0].min(), P2[:, 0].max()
         y0, y1 = P2[:, 1].min(), P2[:, 1].max()
         P = np.hstack((P2, np.zeros((len(P2), 1))))
@@ -685,8 +793,12 @@ class DESSIN_OT_flow_srf(bpy.types.Operator):
         made = map_objects(context, objs, pre, mapper, " Flow", step_scale=du / max(x1 - x0, 1e-12))
         if not made:
             return nothing_done(self, "Flow Along Surface: nothing could be wrapped")
+        nb = follow_surface(context, made, target) if self.history else 0
+        if self.history and nb < len([o for o in made if o.type == 'MESH']):
+            cmd_log("Flow Along Surface: some objects could not be linked to the target (History)")
         _select_only(context, made)
-        cmd_log(f"Flow Along Surface: {len(made)} object(s) on {target.name}")
+        cmd_log(f"Flow Along Surface: {len(made)} object(s) on {target.name}"
+                + ("   (following its grid)" if getattr(self, "_used", "") == 'GRID' else ""))
         self.report({'INFO'}, f"Flow Along Surface: {len(made)} object(s) on {target.name}")
         return {'FINISHED'}
 

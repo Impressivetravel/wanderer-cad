@@ -1,6 +1,7 @@
 """Wanderer CAD : Courbes : Rebuild, Simplify, Change Degree, points de contrôle, Match, Blend."""
 
 import bpy
+import math
 import numpy as np
 from mathutils import Vector
 
@@ -109,6 +110,8 @@ class DESSIN_OT_simplify_crv(bpy.types.Operator):
         if not _curve_targets(context):
             self.report({'INFO'}, "Select the curves to simplify first")
             return {'CANCELLED'}
+        from .core import scene_sized
+        scene_sized(self, "tolerance", 0.001, context)
         return context.window_manager.invoke_props_dialog(self, width=260)
 
     def draw(self, context):
@@ -742,12 +745,146 @@ def extension_ray(o, si, at_end):
     return p, d
 
 
+def extension_arc(o, si, at_end):
+    """Si la spline finit par un arc de cercle (Bézier), (centre, rayon, e1, e2, longueur maxi) en coordonnées monde :
+    le bout est à c + r·e1, la courbe en part dans le sens de e2. Le prolongement suit alors le cercle (un arc prolongé
+    reste un arc), sans pouvoir refermer le cercle. Sinon None."""
+    sp = o.data.splines[si]
+    if sp.type != 'BEZIER' or len(sp.bezier_points) < 2 or sp.use_cyclic_u:
+        return None
+    from .join_explode import _bez_seg_kind
+    mw = o.matrix_world
+    bp = sp.bezier_points
+    n = len(bp)
+
+    def seg(k):                     # k-ième segment depuis le bout, orienté vers le bout
+        if at_end:
+            a_, b_ = bp[n - 2 - k], bp[n - 1 - k]
+            return [mw @ a_.co, mw @ a_.handle_right, mw @ b_.handle_left, mw @ b_.co]
+        a_, b_ = bp[k + 1], bp[k]
+        return [mw @ a_.co, mw @ a_.handle_left, mw @ b_.handle_right, mw @ b_.co]
+    g = seg(0)
+    kind = _bez_seg_kind(*g)
+    if kind[0] != 'arc':
+        return None
+    c, r = kind[1], kind[2]
+    e1 = (g[3] - c) / r
+    d = g[3] - g[2]
+    d = d - e1 * d.dot(e1)
+    if d.length < 1e-12:
+        return None
+    e2 = d.normalized()
+    sweep = 0.0                      # angle déjà couvert par l'arc (segments du même cercle)
+    for k in range(n - 1):
+        gk = seg(k) if k else g
+        kk = _bez_seg_kind(*gk) if k else kind
+        if kk[0] != 'arc' or (kk[1] - c).length > 1e-4 * r or abs(kk[2] - r) > 1e-4 * r:
+            break
+        u0, u1 = (gk[0] - c).normalized(), (gk[3] - c).normalized()
+        mid = (gk[0] + gk[1] * 3 + gk[2] * 3 + gk[3]) / 8.0 - c
+        ang = u0.angle(u1, 0.0)
+        if mid.dot(u0 + u1) < 0:
+            ang = 2 * math.pi - ang
+        sweep += ang
+    return c, r, e1, e2, max(0.0, r * (2 * math.pi - sweep) * 0.999)
+
+
+def arc_point(arc, s):
+    """Point à l'abscisse curviligne s le long du prolongement en arc."""
+    c, r, e1, e2 = arc[:4]
+    t = s / r
+    return c + (e1 * math.cos(t) + e2 * math.sin(t)) * r
+
+
+def arc_length_at(arc, q):
+    """Abscisse curviligne (0 .. longueur maxi) du point du prolongement en arc le plus proche de q."""
+    c, r, e1, e2, smax = arc
+    w = q - c
+    t = math.atan2(w.dot(e2), w.dot(e1)) % (2 * math.pi)
+    return min(r * t, smax)
+
+
+def arc_hits(arc, limits, skip=None):
+    """Abscisses curvilignes où le prolongement en arc rencontre les segments des autres courbes (dans le plan de l'arc)."""
+    c, r, e1, e2, smax = arc
+    C0, E1, E2 = np.array(c), np.array(e1), np.array(e2)
+    N = np.cross(E1, E2)
+    ts = []
+    for name, (A, B) in limits.items():
+        if name == skip or not len(A):
+            continue
+        tol = max(1e-4, 1e-6 * r)
+        okp = (np.abs((A - C0) @ N) <= tol) & (np.abs((B - C0) @ N) <= tol)
+        if not okp.any():
+            continue
+        a = np.stack([(A[okp] - C0) @ E1, (A[okp] - C0) @ E2], axis=1)
+        b = np.stack([(B[okp] - C0) @ E1, (B[okp] - C0) @ E2], axis=1)
+        on_c = ((np.abs(np.linalg.norm(a, axis=1) - r) <= 2e-3 * r) & (np.abs(np.linalg.norm(b, axis=1) - r) <= 2e-3 * r)
+                & (np.linalg.norm(b - a, axis=1) < 0.3 * r))
+        a, b = a[~on_c], b[~on_c]             # petites cordes d'une courbe posée sur le même cercle : pas une limite
+        D = b - a
+        qa = (D * D).sum(axis=1)
+        qb = 2.0 * (a * D).sum(axis=1)
+        qc = (a * a).sum(axis=1) - r * r
+        disc = qb * qb - 4 * qa * qc
+        good = (qa > 1e-18) & (disc >= 0)
+        sq = np.sqrt(np.where(good, disc, 0.0))
+        tu = 1e-6 + 2e-6 * r / np.sqrt(np.maximum(qa, 1e-30))     # (centre et rayon lus en simple précision)
+        for sgn in (-1.0, 1.0):
+            u = (-qb + sgn * sq) / np.where(good, 2 * qa, 1.0)
+            keep = good & (u >= -tu) & (u <= 1 + tu)
+            P = a[keep] + u[keep, None] * D[keep]
+            th = np.mod(np.arctan2(P[:, 1], P[:, 0]), 2 * math.pi)
+            ts += (th * r).tolist()
+    out = []
+    for t in sorted(ts):
+        if 1e-6 * r < t <= smax and (not out or t - out[-1] > 1e-6 * max(1.0, t)):
+            out.append(float(t))
+    return out
+
+
+def extend_arc_curve(o, si, at_end, arc, length):
+    """Prolonge la spline si en suivant le cercle de son dernier arc, sur `length` (abscisse curviligne, unités monde)."""
+    from .core import arc_bezier_data
+    c, r, e1, e2, smax = arc
+    length = min(length, smax)
+    if length <= 1e-12:
+        return
+    inv = o.matrix_world.inverted()
+    data = [(inv @ p, inv @ hl, inv @ hr) for p, hl, hr in arc_bezier_data(c, e1, e2, r, 0.0, length / r)]
+    sp = o.data.splines[si]
+    bps = sp.bezier_points
+    old = [[bp.co.copy(), bp.handle_left.copy(), bp.handle_right.copy(), bp.handle_left_type, bp.handle_right_type,
+            bp.radius, bp.tilt] for bp in bps]
+    if at_end:
+        old[-1][2] = data[0][2]                  # poignée de sortie sur le cercle
+        old[-1][3] = old[-1][4] = 'FREE'
+        new = old + [[p, hl, hr, 'FREE', 'FREE', old[-1][5], old[-1][6]] for p, hl, hr in data[1:]]
+    else:
+        old[0][1] = data[0][2]
+        old[0][3] = old[0][4] = 'FREE'
+        new = [[p, hr, hl, 'FREE', 'FREE', old[0][5], old[0][6]] for p, hl, hr in reversed(data[1:])] + old
+    bps.add(len(new) - len(old))
+    for bp, (co_, hl, hr, _tl, _tr, rad, tilt) in zip(bps, new):
+        bp.handle_left_type = bp.handle_right_type = 'FREE'
+        bp.co, bp.handle_left, bp.handle_right = co_, hl, hr
+        bp.radius, bp.tilt = rad, tilt
+    for bp, (_c, _hl, _hr, tl, tr, _rad, _tilt) in zip(bps, new):
+        bp.handle_left_type, bp.handle_right_type = tl, tr
+    o.data.update_tag()
+
+
 def extend_curve(o, si, at_end, length):
     """Prolonge la spline si de `length` (unités monde) par une extrémité, tout droit dans sa direction, comme Extend
-    (Type=Line). La courbe d'origine garde exactement sa forme :
+    (Type=Line) ; une courbe qui finit par un arc de cercle est prolongée en arc (voir extension_arc).
+    La courbe d'origine garde exactement sa forme :
     - polyligne : le dernier segment s'allonge (une ligne reste une ligne de deux points) ;
     - Bézier : un point est ajouté, relié par un segment droit tangent ;
     - NURBS : un segment droit est ajouté à la courbe (ajouter un point de contrôle déformerait la courbe)."""
+    arc = extension_arc(o, si, at_end)
+    if arc is not None:
+        extend_arc_curve(o, si, at_end, arc, length)
+        return
     sp = o.data.splines[si]
     p, d = extension_ray(o, si, at_end)
     inv = o.matrix_world.inverted()
@@ -859,7 +996,7 @@ class DESSIN_OT_extend_crv(DessinBase):
     bl_label = "Extend Curve"
     bl_description = ("Like Extend: click near the end of a curve, then give its new end: move the mouse and click (the "
                       "extension stops on the curves, edges and surfaces it meets), type a length, or press Enter to stop "
-                      "at the first one. The curve keeps its shape. Stays active")
+                      "at the first one. The curve keeps its shape; an arc is extended along its circle. Stays active")
 
     TITLE = "Extend Curve"
     NEEDED = 2
@@ -880,6 +1017,7 @@ class DESSIN_OT_extend_crv(DessinBase):
         self._mouse = None
         self._end = None
         self._ray = None
+        self._arc = None
         self._hits = []
         self._hl = []
         self._limits = None
@@ -895,13 +1033,24 @@ class DESSIN_OT_extend_crv(DessinBase):
         self._mouse = (event.mouse_x - region.x, event.mouse_y - region.y) if region is not None else None
         super().update_cursor(context, event)
 
-    def hits_of(self, context, r, p, d):
+    def hits_of(self, context, r, p, d, arc=None):
         if self._limits is None:
             try:
                 self._limits = extend_limits(context)
             except (RuntimeError, ReferenceError, ValueError, TypeError, AttributeError):
                 self._limits = {}
+        if arc is not None:
+            return arc_hits(arc, self._limits, skip=r[0].name)
         return extension_hits(context, p, d, self._limits, skip=r[0].name)
+
+    def path_to(self, L, arc=None):
+        """Points du prolongement jusqu'à la longueur L (droit, ou le long du cercle pour un arc)."""
+        arc = self._arc if arc is None else arc
+        if arc is None:
+            p, d = self._ray
+            return [p, p + d * L]
+        k = max(2, int(L / arc[1] / (math.pi / 48)) + 1)
+        return [arc_point(arc, L * i / k) for i in range(k + 1)]
 
     def length_now(self):
         """(longueur du prolongement, arrêté sur une limite ?)"""
@@ -913,14 +1062,14 @@ class DESSIN_OT_extend_crv(DessinBase):
         if self.cur is None or self._ray is None:
             return 0.0, False
         p, d = self._ray
-        L = max(0.0, (self.cur - p).dot(d))
+        L = max(0.0, (self.cur - p).dot(d)) if self._arc is None else arc_length_at(self._arc, self.cur)
         best = None
         try:
             rv3d = region_rv3d(self.region, self.area)
-            here = project_px(rv3d, self.region, p + d * L)
+            here = project_px(rv3d, self.region, self.path_to(L)[-1])
             lim = EXTEND_MAGNET_PX * px_scale()
             for h in self._hits[:64]:
-                at = project_px(rv3d, self.region, p + d * h)
+                at = project_px(rv3d, self.region, self.path_to(h)[-1])
                 if here is not None and at is not None and (at - here).length <= lim and (best is None or abs(h - L) < abs(best - L)):
                     best = h
         except (AttributeError, ReferenceError, TypeError):
@@ -935,8 +1084,11 @@ class DESSIN_OT_extend_crv(DessinBase):
                 return [], [], "Click near the end of an open curve", None
             self.hilite, _p = curve_end_hilite(r)
             p, d = extension_ray(r[0], r[1], r[2])
-            hits = self.hits_of(bpy.context, r, p, d)
-            guides = [[p, p + d * hits[0]]] if hits else []
+            arc = extension_arc(r[0], r[1], r[2])
+            self._ray = (p, d)
+            hits = self.hits_of(bpy.context, r, p, d, arc)
+            guides = [self.path_to(hits[0], arc)] if hits else []
+            self._ray = None
             info = r[0].name + (" : end" if r[2] else " : start")
             if hits:
                 info += f"  ·  next curve or surface at {self.fmt(hits[0])}"
@@ -945,7 +1097,7 @@ class DESSIN_OT_extend_crv(DessinBase):
         L, stopped = self.length_now()
         self.hilite = self._hl
         info = f"Extend {self.fmt(L)}" + ("  (stops on the curve or surface it meets)" if stopped else "")
-        return [p, p + d * L], [], info, None
+        return self.path_to(L), [], info, None
 
     def click(self, context):
         if self._end is None:
@@ -955,7 +1107,8 @@ class DESSIN_OT_extend_crv(DessinBase):
                 return
             p, d = extension_ray(r[0], r[1], r[2])
             self._end, self._ray = r, (p, d)
-            self._hits = self.hits_of(context, r, p, d)
+            self._arc = extension_arc(r[0], r[1], r[2])
+            self._hits = self.hits_of(context, r, p, d, self._arc)
             self._hl = curve_end_hilite(r)[0]
             self.points.append(p.copy())
             self.refresh(context)
@@ -986,7 +1139,7 @@ class DESSIN_OT_extend_crv(DessinBase):
             return
         o, si, at_end = self._end
         extend_curve(o, si, at_end, L)
-        self._end, self._ray, self._hits, self._hl = None, None, [], []
+        self._end, self._ray, self._hits, self._hl, self._arc = None, None, [], [], None
         self._limits = None                 # la courbe a changé : les limites sont relues au besoin
         self.reset_state()                  # l'outil reste actif : on peut prolonger une autre extrémité
         self.refresh(context)

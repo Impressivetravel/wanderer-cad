@@ -435,6 +435,7 @@ DESSIN_TT_cotation = _draw_tool_cls(
 def _cotation_settings(context, layout, tool):
     st = context.scene.dessin
     layout.label(text="Two points, then the dimension line  ·  D: mode  ·  X/Y/Z: axis")
+    layout.prop(st, "dim_style_menu", text="")
     layout.prop(st, "couleur", text="")
     layout.prop(st, "taille_texte")
     layout.prop(st, "decimales")
@@ -459,7 +460,8 @@ DESSIN_TT_annotation = _draw_tool_cls(
 DESSIN_TT_annotation.draw_settings = _cotation_settings
 def _subd_settings(context, layout, tool):
     layout.prop(context.scene.dessin, "subd_faces")
-    layout.label(text=getattr(tool, "dessin_hint", "") if hasattr(tool, "dessin_hint") else "")
+    from .core import tr_text
+    layout.label(text=tr_text(getattr(tool, "dessin_hint", "")) if hasattr(tool, "dessin_hint") else "")
 
 
 DESSIN_TT_subd_box = _draw_tool_cls(
@@ -608,6 +610,16 @@ DESSIN_TT_cotation_edit = _draw_tool_cls(
     "Moves the dimension line of a dimension already placed: click the dimension, then its new position",
     "Click a dimension, then its new position")
 DESSIN_TT_cotation_edit.draw_settings = _cotation_settings
+DESSIN_TT_mtag = _draw_tool_cls(
+    "DESSIN_TT_mtag", "dessin.mtag_tool", "dessin.mtag", "Material Tag",
+    "Leader whose text is the material of the face you click (its Spec / Code, or its name), and follows it",
+    "Click a face, then where the text goes  ·  D: Spec / Code / Material / Code + Spec")
+DESSIN_TT_mtag.draw_settings = _cotation_settings
+DESSIN_TT_level = _draw_tool_cls(
+    "DESSIN_TT_level", "dessin.level_tool", "dessin.level", "Level Marker",
+    "Level marker: a label and the height above level 0, read from the model (elevations, sections, plans)",
+    "Click a point, then the side of the marker  ·  D: elevation / plan symbol")
+DESSIN_TT_level.draw_settings = _cotation_settings
 for _t in (DESSIN_TT_cotation_chain, DESSIN_TT_cotation_ordinate, DESSIN_TT_cotation_arc):
     _t._in_group = True       # menu déroulant de Dimension
 

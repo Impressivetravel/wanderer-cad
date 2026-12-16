@@ -4,7 +4,7 @@ import bpy
 import gpu
 import math
 import time
-from bpy_extras.view3d_utils import region_2d_to_origin_3d, region_2d_to_vector_3d
+from .view3d_safe import region_2d_to_origin_3d, region_2d_to_vector_3d
 from gpu_extras.batch import batch_for_shader
 from mathutils import Vector, geometry
 
@@ -88,10 +88,30 @@ def nothing_done(op, msg):
     return {'CANCELLED'}
 
 
+def area_alive(area):
+    """La zone existe-t-elle encore dans une fenêtre ouverte ? (une zone fermée ou fusionnée, par la sortie des 4 vues par
+    exemple, est libérée : y toucher ferait planter Blender)."""
+    if area is None:
+        return False
+    try:
+        key = area.as_pointer()
+        for win in bpy.context.window_manager.windows:
+            scr = win.screen
+            if scr is not None and any(a.as_pointer() == key for a in scr.areas):
+                return True
+    except (ReferenceError, AttributeError, RuntimeError):
+        return False
+    return False
+
+
 def set_prompt(area, txt):
     """Invite de la commande en cours : dans la barre de commande (ou, si elle est masquée, dans l'en-tête de la vue)."""
     try:
         key = area.as_pointer()
+        if not area_alive(area):
+            _CMD["prompt"].pop(key, None)
+            _CMD["cleared"].discard(key)
+            return
         if not pref("cmd_line"):
             area.header_text_set(tr_text(txt) if txt else txt)
             return
@@ -329,6 +349,13 @@ class DESSIN_OT_cplane(bpy.types.Operator):
     mode: bpy.props.EnumProperty(name="Mode", default='OBJECT',
                                  items=(('OBJECT', "Object", "Click a face"), ('3PT', "3 Points", "Origin, X axis, Y axis"),
                                         ('VERT', "Vertical", "Two points: a plane standing on the line, perpendicular to the current plane")))
+
+    def cancel(self, context):
+        """Blender arrête la commande lui-même (fichier chargé, fenêtre fermée) : on retire ce qu'elle dessine."""
+        try:
+            self.cleanup()
+        except (ReferenceError, AttributeError, RuntimeError, ValueError, TypeError):
+            pass
 
     @classmethod
     def poll(cls, context):

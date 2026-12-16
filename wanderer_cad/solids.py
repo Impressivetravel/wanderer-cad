@@ -3,7 +3,7 @@
 import bpy
 import math
 import time
-from bpy_extras.view3d_utils import region_2d_to_origin_3d, region_2d_to_vector_3d
+from .view3d_safe import region_2d_to_origin_3d, region_2d_to_vector_3d
 from mathutils import Vector
 
 from .core import TAU, _link_object, arc_samples, edit_add_geometry, grid_snap_len, grid_snap_step, plane_axes
@@ -154,6 +154,7 @@ def build_solid(context, name, verts, faces, smooth, origin):
 
 class DessinSolid(DessinBase):
     """Base des solides (classe non enregistrée). Chaque étape = un clic ; chaque dimension peut être saisie."""
+    DYN_NO_ARROW = True     # (flèches : nombre de côtés)
 
     SOLID_NAME = "Solide"
     HEIGHT_AT = ()   # valeurs de len(self.points) où le curseur règle une hauteur (le long de la normale)

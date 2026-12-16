@@ -9,6 +9,7 @@ import time
 from gpu_extras.batch import batch_for_shader
 from mathutils import Matrix, Vector
 
+from .core import tag_view
 from .core import AXES3, TAU, oneshot_shown, osnap_shown, pref, tr_text
 from .drawing import get_shader, project_px, px_scale
 from .subd import expand_groups
@@ -352,6 +353,40 @@ def edit_planar_face(context):
     return o, sel[0].index, nw
 
 
+def _history_extrusion(objs, direction):
+    """Un seul objet extrudé avec History (Solidify « Extrude ») et une sphère dans l'axe de son extrusion : la tâche
+    qui change sa hauteur (par le haut, ou par le bas en le déplaçant), sinon None."""
+    if len(objs) != 1:
+        return None
+    o = objs[0]
+    md = next((m for m in o.modifiers if m.type == 'SOLIDIFY' and m.name.startswith("Extrude")), None)
+    if md is None:
+        return None
+    z = (o.matrix_world.to_3x3() @ Vector((0.0, 0.0, 1.0))).normalized()
+    c = direction.normalized().dot(z)
+    if abs(c) < 0.99:
+        return None
+    sz = (o.matrix_world.to_3x3() @ Vector((0.0, 0.0, 1.0))).length or 1.0     # échelle de l'objet le long de Z
+    return ('hist', o.name, md.name, md.thickness, o.matrix_world.copy(), z, 'top' if c > 0 else 'bottom', sz)
+
+
+def _hist_set(job, d):
+    """Hauteur d'une extrusion History tirée de d (distance monde) : épaisseur locale = d / échelle ; par le bas, l'objet
+    descend d'autant (dans le repère de son parent), le dessus reste en place."""
+    _k, name, mdname, t0, mw0, z, side, sz = job
+    o = bpy.data.objects.get(name)
+    md = o.modifiers.get(mdname) if o is not None else None
+    if md is None:
+        return
+    t = max(1e-6, t0 + d / sz)
+    md.thickness = t
+    dw = (t - t0) * sz                          # (épaisseur bornée : le déplacement suit la valeur réellement posée)
+    M = mw0.copy()
+    if side == 'bottom':
+        M.translation = mw0.translation - z * dw
+    o.matrix_world = M
+
+
 def gumball_pull_info(context, axes, fresh=False):
     """Axes du Gizmo (indices) où la sphère d'extrusion (« ext ») et le trait de coupe (« cut ») s'affichent.
     - courbe plane : pas de sphère dans les directions de son plan (l'extrusion y serait plate) ; droite : pas le long d'elle
@@ -633,7 +668,8 @@ class DESSIN_OT_gumball_pull(GumballBase):
     bl_idname = "dessin.gumball_pull"
     bl_label = "Gizmo Extrude / Cut"
     bl_description = ("Gizmo handles like Rhino. Sphere: extrudes the curve, the flat surface or the selected faces along "
-                      "the arrow (Shift: both sides). Short line: pushes or pulls material, a closed flat curve cuts the "
+                      "the arrow (Shift: both sides; Ctrl/Cmd: open, without caps). Selected faces: new side faces "
+                      "(Shift: the neighbouring faces are stretched instead; tap Alt: a separate object). Short line: pushes or pulls material, a closed flat curve cuts the "
                       "solids on its way (Ctrl/Cmd: adds instead), a selected flat face is pushed or pulled like PushPull. "
                       "Drag, or click then type the distance and press Enter")
 
@@ -678,13 +714,18 @@ class DESSIN_OT_gumball_pull(GumballBase):
             dg = context.evaluated_depsgraph_get()
             self.paths = [(np.asarray(P, dtype=np.float64), bool(c)) for o in objs for P, c in outline_paths(o, dg)]
             self.job = ('obj', [o.name for o in objs])
+            hist = _history_extrusion(objs, self.dir) if self.pull == 'EXTRUDE' else None
+            if hist is not None:                        # extrusion faite avec History : la sphère change sa hauteur
+                self.job = hist
+                return True
         return bool(self.paths)
 
     def invoke(self, context, event):
         if context.mode == 'EDIT_MESH' and self.pull == 'EXTRUDE':
             try:                                        # faces / arêtes sélectionnées : l'extrusion du mode Édition
-                # point d'extrusion du Gizmo : Extrude Manifold ; Maj : extrusion normale
-                bpy.ops.dessin.gumball_extrude('INVOKE_DEFAULT', use_manifold=not event.shift)
+                # sphère d'extrusion du Gizmo, comme Rhino 8 (vérifié) : nouvelles faces de côté ; Maj : les faces voisines
+                # sont prolongées (Extrude Manifold)
+                bpy.ops.dessin.gumball_extrude('INVOKE_DEFAULT', use_manifold=event.shift, rhino_keys=True)
             except RuntimeError:
                 pass
             return {'CANCELLED'}
@@ -704,12 +745,23 @@ class DESSIN_OT_gumball_pull(GumballBase):
         v = self.value / self.unit_f
         if self.job[0] == 'face':
             return f"PushPull {ax}: {v:.3f} {self.unit_label}".strip()
+        if self.job[0] == 'hist':
+            return f"Height {ax}: {v:+.3f} {self.unit_label}".strip()
         if self.pull == 'EXTRUDE':
-            return f"Extrude {ax}: {v:.3f} {self.unit_label}".strip() + ("  (both sides)" if self.both else "  [Shift: both sides]")
+            return (f"Extrude {ax}: {v:.3f} {self.unit_label}".strip() + ("  (both sides)" if self.both else "  [Shift: both sides]")
+                    + ("  (open)" if self.ctrl else "  [Ctrl/Cmd: open]"))
         return f"Cut {ax}: {v:.3f} {self.unit_label}".strip() + ("  (add)" if self.ctrl else "  [Ctrl/Cmd: add]")
 
     def apply(self, value):
         self.value = value
+        if self.job[0] == 'hist':
+            _hist_set(self.job, value)
+            self.lines = []
+            try:
+                tag_view(self.area)
+            except (AttributeError, ReferenceError):
+                pass
+            return
         vec = self.dir * value
         lines = []
         for P, closed in self.paths[:40]:
@@ -721,12 +773,14 @@ class DESSIN_OT_gumball_pull(GumballBase):
                 lines += [Vector(P[i]), top[i]]
         self.lines = lines
         try:
-            self.area.tag_redraw()
+            tag_view(self.area)
         except (AttributeError, ReferenceError):
             pass
 
     def restore(self):
         self.lines = []
+        if getattr(self, "job", None) and self.job[0] == 'hist':
+            _hist_set(self.job, 0.0)
 
     def _end(self, context):
         if getattr(self, "_h", None) is not None:
@@ -754,6 +808,9 @@ class DESSIN_OT_gumball_pull(GumballBase):
 
     def build(self, context, d):
         vec = self.dir * d
+        if self.job[0] == 'hist':
+            _hist_set(self.job, d)                     # (déjà appliqué pendant le glissé : la valeur finale)
+            return ""
         if self.job[0] == 'face':
             _k, name, fidx, sgn, nw = self.job
             obj = bpy.data.objects.get(name)
@@ -802,10 +859,11 @@ class DESSIN_OT_gumball_pull(GumballBase):
         for paths in nest_groups(groups):
             if not paths:
                 continue
+            cap = not self.ctrl                         # Ctrl / Cmd : résultat ouvert, sans bouchons (comme Rhino)
             if self.both:
-                V, F = extrude_general(paths, vec, True, True, 0.0, None)
+                V, F = extrude_general(paths, vec, cap, True, 0.0, None)
             else:
-                V, F = extrude_surface(paths, vec, True)
+                V, F = extrude_surface(paths, vec, cap)
             if len(F):
                 smooth_and_clean(mesh_object_from_arrays(context, "Extrusion", V, F, Vector(paths[0][0][0]), True))
                 made += 1
@@ -829,6 +887,9 @@ class DESSIN_GGT_gumball(bpy.types.GizmoGroup):
         try:
             if not context.scene.dessin.gumball or foreign_modal(context):
                 return False
+            from .core import toolbar_blender
+            if toolbar_blender(context.area, context.screen):
+                return False        # (vue passée aux outils de Blender par le W : ses propres gizmos, pas celui de Wanderer)
             if context.mode == 'OBJECT':
                 if not context.selected_objects:
                     return False
@@ -1071,6 +1132,7 @@ def alt_hover_light(group, context):
 class DESSIN_OT_gumball_alt_hover(bpy.types.Operator):
     """Suit la souris tant qu'Alt est maintenu, pour éclairer la poignée du Gizmo qu'Alt + glisser va copier.
     Laisse toujours passer l'évènement (navigation, autres raccourcis)."""
+    bl_description = "Follows the mouse while Alt is held, to highlight the Gizmo handle that Alt + drag will copy"
     bl_idname = "dessin.gumball_alt_hover"
     bl_label = "Gizmo handle under the mouse (Alt)"
     bl_options = {'INTERNAL'}
@@ -1090,7 +1152,7 @@ class DESSIN_OT_gumball_alt_hover(bpy.types.Operator):
         if handle != _ALT_HOVER["handle"] or (handle is not None and area != _ALT_HOVER["area"]):
             _ALT_HOVER["handle"], _ALT_HOVER["area"] = handle, area
             try:
-                context.area.tag_redraw()
+                tag_view(context.area)
             except (AttributeError, ReferenceError):
                 pass
         return {'PASS_THROUGH'}
@@ -1167,6 +1229,9 @@ def _native_gizmos_off():
             for area in win.screen.areas:
                 if area.type != 'VIEW_3D':
                     continue
+                from .core import toolbar_blender
+                if toolbar_blender(area, win.screen):
+                    continue            # (vue aux outils de Blender : ses gizmos restent ceux que l'on y a choisis)
                 for sp in area.spaces:
                     if sp.type == 'VIEW_3D':
                         for attr in ("show_gizmo_object_translate", "show_gizmo_object_rotate", "show_gizmo_object_scale"):

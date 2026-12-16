@@ -39,7 +39,7 @@ def call_dessin_op(name, **kw):
     return f('INVOKE_DEFAULT', **kw)
 
 
-PREF_DEFAULTS = {"quad_shared_bars": True, "toolbar_blender": False, "toolbar_hidden": "", "toolbar_open": "", "light_preview": True, "curve_points": True, "rclick_enter": True, "cmd_line": True, "cmd_type": False, "cmd_type_ortho": False, "ortho_wire": True, "cmd_size": 100, "mode_icons": False, "cmd_key": 'SPACE', "copy_key": 'ALT', "esc_deselect": True, "enter_last": True, "auto_idle": True, "smart_tracks": True, "gumball_rot90": True, "gumball_mirror": False, "gumball_step": '90', "gumball_line": 3.0, "gumball_reach": True, "gumball_snap_from": 'CLOSEST', "icon_palette": 'EARTH', "language": 'EN', "rich_tooltips": True, "remap_grs": False, "view_persp": True, "view_persp_mods": 'SHIFT', "mouse_orbit": 'DEFAULT', "mouse_menu": 'DEFAULT', "mouse_middle": 'DEFAULT', "mouse_menu_tol": 6, "mouse_middle_op": "", "cursor_style": 'AUTOCAD', "cursor_size": 8, "cursor_pick": 2.0, "cursor_color": (1.0, 1.0, 1.0),
+PREF_DEFAULTS = {"quad_shared_bars": True, "toolbar_blender": False, "toolbar_hidden": "", "toolbar_open": "", "light_preview": True, "curve_points": True, "rclick_enter": True, "cmd_line": True, "cmd_type": False, "cmd_type_ortho": False, "ortho_wire": True, "cmd_size": 100, "mode_icons": False, "cmd_key": 'SPACE', "copy_key": 'ALT', "esc_deselect": True, "enter_last": True, "auto_idle": True, "smart_tracks": True, "dyn_input": False, "dyn_scale": 100, "gumball_rot90": True, "gumball_mirror": False, "gumball_step": '90', "gumball_line": 3.0, "gumball_reach": True, "gumball_snap_from": 'CLOSEST', "icon_palette": 'EARTH', "language": 'EN', "rich_tooltips": True, "remap_grs": False, "view_persp": True, "view_persp_mods": 'SHIFT', "mouse_orbit": 'DEFAULT', "mouse_menu": 'DEFAULT', "mouse_middle": 'DEFAULT', "mouse_menu_tol": 6, "mouse_middle_op": "", "cursor_style": 'AUTOCAD', "cursor_size": 8, "cursor_pick": 2.0, "cursor_color": (1.0, 1.0, 1.0),
                  "nav_style": 'BLENDER', "nav_zoom_cursor": False, "nav_invert_zoom": False,
                  "nav_auto_depth": False, "nav_dblclick_all": False,
                  "show_tool_annotate": False, "show_tool_measure": False, "show_tool_cube": False, "show_tool_select": False, "show_tool_cursor": False, "show_tool_move": False,
@@ -525,8 +525,27 @@ def tr_text(txt):
     """Texte d'invite dans la langue du module (phrases connues remplacées, le reste inchangé)."""
     if not txt:
         return txt
-    if lang() != 'FR':          # autres langues : seulement les phrases connues telles quelles (« Type a command »...)
-        return labels_of(lang()).get(txt, txt) if lang() != 'EN' else txt
+    code = lang()
+    if code != 'EN':           # mode d'emploi des outils (« A  ·  B  ·  C ») : traduit étape par étape (i18n/tips_<code>.json)
+        try:
+            from .tips import table
+            t = table(code)
+        except ImportError:
+            t = {}
+        if t:
+            if txt in t:
+                return t[txt]
+            if "·" in txt:
+                parts = [p.strip() for p in txt.split("·")]
+                if any(p in t for p in parts):
+                    return "  ·  ".join(t.get(p) or (tr_text_phrases(p) if code == 'FR' else p) for p in parts)
+    if code != 'FR':          # autres langues : seulement les phrases connues telles quelles (« Type a command »...)
+        return labels_of(code).get(txt, txt) if code != 'EN' else txt
+    return tr_text_phrases(txt)
+
+
+def tr_text_phrases(txt):
+    """Français : phrases connues de l'invite remplacées dans le texte, le reste inchangé."""
     v = _TR_CACHE.get(txt)
     if v is None:
         v = FR_LABELS.get(txt)
@@ -577,6 +596,22 @@ def _area_key(area, screen):
         return None
 
 
+def _normal_area(area, screen):
+    """Vue agrandie (Ctrl+Espace) ou plein écran (Ctrl+Alt+Espace) : Blender la montre sur un écran temporaire
+    « <nom>-nonnormal » et laisse à sa place, sur l'écran d'origine, une zone vide (EMPTY). Le choix de la vue (W) est
+    gardé sur l'écran d'origine, à la place de cette zone : (écran, clé) d'origine, sinon ceux donnés."""
+    try:
+        if getattr(screen, "show_fullscreen", False) or screen.name.endswith("-nonnormal"):
+            base = bpy.data.screens.get(screen.name[:-len("-nonnormal")]) if screen.name.endswith("-nonnormal") else None
+            if base is not None:
+                empties = [i for i, a in enumerate(base.areas) if a.type == 'EMPTY']
+                if len(empties) == 1:
+                    return base, str(empties[0])
+    except (AttributeError, ReferenceError):
+        pass
+    return screen, _area_key(area, screen)
+
+
 def toolbar_blender(area=None, screen=None):
     """La barre d'outils de cette vue 3D montre-t-elle les outils de Blender (le W) ? Chaque vue a son propre choix,
     gardé dans le fichier avec la disposition de l'écran. Sans vue connue : le réglage par défaut des préférences."""
@@ -585,7 +620,7 @@ def toolbar_blender(area=None, screen=None):
         area = area or getattr(ctx, "area", None)
         screen = screen or getattr(ctx, "screen", None)
         if area is not None and screen is not None and area.type == 'VIEW_3D':
-            k = _area_key(area, screen)
+            screen, k = _normal_area(area, screen)
             raw = screen.get(TB_SCREEN_KEY)
             if k is not None and raw is not None:
                 return k in str(raw).split(",")
@@ -609,12 +644,13 @@ def hovered_view3d(window):
 
 
 def toolbar_blender_set(area, screen, on):
-    k = _area_key(area, screen)
+    screen, k = _normal_area(area, screen)       # (vue agrandie : le choix va à la vue d'origine)
     if k is None:
         return
     raw = screen.get(TB_SCREEN_KEY)
     if raw is None:            # première bascule sur cet écran : chaque vue part du réglage par défaut
-        cur = {_area_key(a, screen) for a in screen.areas if a.type == 'VIEW_3D'} if pref("toolbar_blender") else set()
+        cur = ({_area_key(a, screen) for a in screen.areas if a.type in {'VIEW_3D', 'EMPTY'}}
+               if pref("toolbar_blender") else set())
     else:
         cur = {x for x in str(raw).split(",") if x}
     if on:
@@ -636,8 +672,8 @@ def idle_tool():
 
 # 0 = Fin, 1 = Milieu, 2 = Centre, 3 = Origine
 TRACK_RADIUS = 10.0     # px : distance d'attraction vers une ligne de repérage
-TRACK_DWELL = 0.5       # s : survol d'un point d'accrochage pour l'« acquérir »
-TRACK_MAX = 4           # points acquis simultanément
+TRACK_DWELL = 0.3       # s : survol d'un point d'accrochage pour l'« acquérir » (300 ms, comme Rhino)
+TRACK_MAX = 8           # points acquis simultanément (8, comme Rhino ; 7 dans AutoCAD)
 TRACK_COLORS = ((1.0, 0.35, 0.35, 0.9), (0.4, 0.85, 0.4, 0.9), (0.45, 0.65, 1.0, 0.9))
 AXES3 = (Vector((1.0, 0.0, 0.0)), Vector((0.0, 1.0, 0.0)), Vector((0.0, 0.0, 1.0)))
 SNAP_NAMES = {0: "End", 1: "Midpoint", 2: "Center", 3: "Point", 4: "Vertex", 5: "Quadrant", 6: "Knot",
@@ -795,6 +831,19 @@ def local_view_token(space):
         return None
 
 
+def mesh_co(me, dtype=np.float32):
+    """Coordonnées des sommets d'un maillage, à plat (n*3). Lues par l'attribut « position » : dix fois plus rapide que
+    me.vertices.foreach_get('co') (25 ms -> 2,5 ms pour un million de sommets), mêmes valeurs. En float64, la lecture
+    reste en float32 (la précision du maillage) puis est convertie : conversion exacte, sans le chemin lent."""
+    n = len(me.vertices)
+    co = np.empty(n * 3, dtype=np.float32)
+    try:
+        me.attributes["position"].data.foreach_get("vector", co)
+    except (KeyError, AttributeError, RuntimeError, TypeError, ValueError):
+        me.vertices.foreach_get("co", co)
+    return co if dtype == np.float32 else co.astype(dtype)
+
+
 # Maj tenu : avec Quick Type allumé, Maj + lettre va aux raccourcis de Blender (#18) ; la puce Quick Type s'éteint donc
 # tant que Maj est enfoncé, et se rallume au relâché.
 _SHIFT = {"held": False}
@@ -910,12 +959,23 @@ NAV_TYPES = {
 # Utilitaires géométriques
 # --------------------------------------------------------------------------
 
+def scene_scale(scene):
+    """Échelle de la scène (mètres par unité Blender) telle que l'utilisateur l'a tapée : scale_length est stockée en simple
+    précision (0.001 devient 0.0010000000475), ce qui faussait les nombres affichés (24600.001 mm pour 24,6 m, une pièce
+    de 23,34 m² lue 23340002.43 mm²). On revient à 7 chiffres significatifs, la précision de la valeur stockée."""
+    try:
+        s = float(scene.unit_settings.scale_length or 1.0)
+    except (AttributeError, ReferenceError, TypeError, ValueError):
+        return 1.0
+    return float(f"{s:.7g}") or 1.0
+
+
 def unit_info(scene):
     """Retourne (unités Blender par unité affichée, libellé)."""
     us = scene.unit_settings
     if us.system == 'NONE':
         return 1.0, ""
-    scale = us.scale_length if us.scale_length else 1.0
+    scale = scene_scale(scene)
     key = us.length_unit
     return UNIT_TO_M.get(key, 1.0) / scale, UNIT_LABEL.get(key, "")
 
@@ -1174,6 +1234,80 @@ def _link_object(context, name, curve_data):
     return obj
 
 
+def tag_view(area):
+    """Redessine seulement les vues 3D de la zone (régions WINDOW), pas sa barre latérale, sa barre d'outils ni ses
+    en-têtes. À chaque mouvement de souris, redessiner toute la zone coûtait 15 à 20 ms sur un écran Retina (barre N et
+    barre d'outils), assez pour faire saccader le curseur."""
+    try:
+        done = False
+        for r in area.regions:
+            if r.type == 'WINDOW':
+                r.tag_redraw()
+                done = True
+        if not done:
+            area.tag_redraw()
+    except (AttributeError, ReferenceError, RuntimeError):
+        try:
+            area.tag_redraw()
+        except (AttributeError, ReferenceError, RuntimeError):
+            pass
+
+
+def recenter_origin(obj, c=None):
+    """Origine de l'objet au centre de sa forme : `c` (coordonnées monde, centre d'un cercle, d'un arc, d'une ellipse) ou,
+    à défaut, le centre du cadre englobant de ses points. La forme ne bouge pas dans la vue. Renvoie l'objet."""
+    from mathutils import Matrix
+    if obj is None:
+        return obj
+    try:
+        mw = obj.matrix_basis.copy() if obj.parent is None else obj.matrix_world.copy()   # (matrix_world n'est pas encore à jour sur un objet neuf)
+        data = obj.data
+        if c is not None:
+            cl = mw.inverted() @ Vector(c)
+        else:
+            if obj.type == 'MESH':
+                P = [v.co for v in data.vertices]
+            elif obj.type == 'CURVE':
+                P = []
+                for sp in data.splines:
+                    P += [Vector(q.co[:3]) for q in sp.points] if sp.type != 'BEZIER' else [Vector(q.co) for q in sp.bezier_points]
+            else:
+                return obj
+            if not P:
+                return obj
+            lo = Vector((min(q.x for q in P), min(q.y for q in P), min(q.z for q in P)))
+            hi = Vector((max(q.x for q in P), max(q.y for q in P), max(q.z for q in P)))
+            cl = (lo + hi) * 0.5
+        if cl.length < 1e-12:
+            return obj
+        if obj.type == 'MESH':
+            data.transform(Matrix.Translation(-cl))
+            data.update()
+        elif obj.type == 'CURVE':
+            for sp in data.splines:
+                if sp.type == 'BEZIER':
+                    for q in sp.bezier_points:
+                        hl, hr = q.handle_left - cl, q.handle_right - cl
+                        q.co = q.co - cl
+                        q.handle_left, q.handle_right = hl, hr
+                else:
+                    for q in sp.points:
+                        w = q.co[3]
+                        q.co = (q.co[0] - cl.x, q.co[1] - cl.y, q.co[2] - cl.z, w)
+            cen = obj.get("dessin_centre")
+            if cen is not None:
+                obj["dessin_centre"] = tuple(Vector(tuple(cen)) - cl)
+        else:
+            return obj
+        if obj.parent is None:
+            obj.matrix_basis = mw @ Matrix.Translation(cl)
+        else:
+            obj.matrix_world = mw @ Matrix.Translation(cl)
+    except (AttributeError, TypeError, ValueError, RuntimeError, ReferenceError):
+        pass
+    return obj
+
+
 def _redraw_all_areas():
     try:
         for win in bpy.context.window_manager.windows:
@@ -1312,3 +1446,23 @@ def addon_globals():
 
 def _late_imports():
     pass
+
+
+_DEF_SCALE = {}
+
+
+def scene_sized(op, prop, metres, context=None):
+    """Valeur par défaut d'une longueur dans l'unité de la scène : au premier usage, `metres` (2 cm d'épaisseur, pas
+    0,02 unité, qui ferait 0,02 mm dans une scène en millimètres) ; ensuite la dernière valeur, gardée à sa taille réelle
+    si l'échelle de la scène change."""
+    try:
+        scale = (context or bpy.context).scene.unit_settings.scale_length or 1.0
+        key = (op.bl_idname, prop)
+        old = _DEF_SCALE.get(key)
+        if old is None:
+            setattr(op, prop, metres / scale)
+        elif abs(old - scale) > 1e-12:
+            setattr(op, prop, getattr(op, prop) * old / scale)
+        _DEF_SCALE[key] = scale
+    except (AttributeError, TypeError, ValueError, ReferenceError):
+        pass

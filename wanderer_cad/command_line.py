@@ -28,6 +28,7 @@ class _CrispBlf:
 
 blf = _CrispBlf()
 
+from .core import tag_view
 from .core import (
     FR_ACTION_ALIASES, FR_ALIASES, GRID_SNAP_PRESETS, ONESHOT_KEYS, TAU, _redraw_all_areas, grid_snap_shown, grid_snap_store,
     lang, mouse_over_statusbar, oneshot_clear, oneshot_hold, oneshot_hold_set, oneshot_keys, oneshot_reset, oneshot_shown, shift_held, shift_held_set,
@@ -92,6 +93,18 @@ class DESSIN_OT_cplane_named(bpy.types.Operator):
                 if a.type == 'VIEW_3D':
                     a.tag_redraw()
         return {'FINISHED'}
+
+
+def _act_layer_pick(mode):
+    def run(context):
+        bpy.ops.dessin.layer_pick_cmd('INVOKE_DEFAULT', mode=mode)
+        return ""
+    return run
+
+
+def _act_dyn(context):
+    from .dyn_input import dyn_toggle
+    return dyn_toggle(context)
 
 
 def _act_auto_cplane(context):
@@ -190,6 +203,17 @@ CMD_ACTIONS = (
     ("Unisolate Layer", "layuniso layerunisolate", "", "Show the layers again as they were before Isolate Layer", _act_op("dessin.layer_uniso")),
     ("Freeze Layer", "layfrz layerfreeze freezelayer", "", "Freeze the layers of the selected objects (screen icon of the layer list)", _act_op("dessin.layer_freeze")),
     ("Thaw All Layers", "laythw thawall thaw", "", "Thaw every frozen layer", _act_op("dessin.layer_thaw_all")),
+    ("Layer Off", "layoff layeroff", "", "Turn off the layer of the object you click (or of the selected objects)", _act_layer_pick('OFF')),
+    ("All Layers On", "layon layeron alllayerson", "", "Turn every layer back on", _act_op("dessin.layer_all_on")),
+    ("Layer Lock", "laylck layerlock locklayer", "", "Lock the layer of the object you click: its objects stay visible but cannot be selected", _act_layer_pick('LOCK')),
+    ("Layer Unlock", "layulk layerunlock unlocklayer", "", "Unlock the layer of the object you click", _act_layer_pick('UNLOCK')),
+    ("Make Object's Layer Current", "laymcur", "", "The layer of the object you click becomes the current layer", _act_layer_pick('MCUR')),
+    ("Change to Current Layer", "laycur", "", "Put the objects you click (or the selected objects) on the current layer", _act_layer_pick('CUR')),
+    ("Layer Match", "laymch layermatch", "", "Put the selected objects on the layer of the object you click next", _act_layer_pick('MCH')),
+    ("Copy to Layer", "copytolayer copylayer", "", "Copy the selected objects onto another layer", _act_invoke("dessin.copy_to_layer")),
+    ("Merge Layers", "laymrg laymerge layermerge mergelayers", "", "Move everything on the layers of the selected objects onto one layer and delete the emptied layers", _act_invoke("dessin.layer_merge")),
+    ("Delete Layer and Objects", "laydel layerdelete", "", "Delete a layer with all its objects", _act_invoke("dessin.layer_delete_objects")),
+    ("New Layer", "laynew newlayer layernew", "", "Create a layer and make it current", _act_invoke("dessin.layer_new_cmd")),
     ("Show", "show showall unhide", "", "Show every hidden object (hidden with Hide or by Isolate)", _act_op("dessin.show")),
     ("Lock", "lock freeze", "", "Lock the selected objects: visible and snappable, but no longer selectable (Freeze in 3ds Max)", _act_op("dessin.lock")),
     ("Unlock All", "unlock unlockall unfreeze unfreezeall", "", "Unlock every locked object (Unfreeze All in 3ds Max)", _act_op("dessin.unlock_all")),
@@ -220,10 +244,13 @@ CMD_ACTIONS = (
     ("Overlays", "ov overlays", "", "Show / hide the overlays", _act_toggle(("overlay", "show_overlays"))),
     ("Gizmos", "gz gizmos", "", "Show / hide the gizmos", _act_region("show_gizmo")),
     ("Statistics", "stat stats statistics", "", "Show / hide the scene statistics", _act_toggle(("overlay", "show_stats"))),
+    ("Dynamic Input", "dynmode dyn dynamicinput", "", "Dynamic Input on / off: coordinates, distance and angle typed next to the cursor, as in AutoCAD", _act_dyn),
     ("Maximize Area", "max maximize", "", "Maximize / restore the area", _act_op("screen.screen_full_area")),
     ("Local View", "lv localview isolateview", "", "Local view of the selection", _act_op("view3d.localview")),
     ("Camera View", "vc cameraview", "", "View through the active camera", _act_op("view3d.view_camera")),
     ("Cursor to Selected", "c2s cursortoselected", "", "Move the 3D cursor to the selection", _act_op("view3d.snap_cursor_to_selected")),
+    ("Show / Hide Cutters", "cutters showcutters hidecutters togglecutters", "", "Show / hide the objects that cut the editable booleans (History)", _act_op("dessin.cutters", action='TOGGLE')),
+    ("Select Cutters", "selcutters selectcutters", "", "Select the cutters of the selected objects", _act_op("dessin.cutters", action='SELECT')),
     ("Show Edges", "showedges nakededges naked edges", "", "Highlight the naked edges (open borders) of the selection, like ShowEdges; again to hide", _act_op("dessin.show_edges")),
     ("To SubD", "tosubd subd", "", "Turn the selected meshes into SubD (their faces become the control cage)", _act_op("dessin.subd", action='TO_SUBD')),
     ("SubD to Mesh", "subdtomesh applysubd", "", "Apply the subdivision: the smooth surface becomes the mesh", _act_op("dessin.subd", action='TO_MESH')),
@@ -857,7 +884,7 @@ class DESSIN_OT_command_line(bpy.types.Operator):
                 _CMD["mouse"][self.ptr] = (event.mouse_x - reg.x, event.mouse_y - reg.y)
                 _CMD.setdefault("mouse_org", {})[self.ptr] = (reg.x, reg.y)
                 _CMD.setdefault("mouse_t", {})[self.ptr] = time.monotonic()
-                context.area.tag_redraw()
+                tag_view(context.area)
             return {'PASS_THROUGH'}
         if et == 'LEFTMOUSE' and event.value == 'PRESS':
             hit = cmd_hit(context.area, event.mouse_x, event.mouse_y)
@@ -1217,7 +1244,7 @@ def value_bubble_show(area, anchor, parts, text):
     gras)] pour la question (« Distance to move in » + « Y » en couleur), `text` = ce qui est tapé."""
     if _VBUBBLE["data"] is None:          # elle apparaît : petite animation (elle grandit depuis la poignée)
         _VBUBBLE["t0"] = time.monotonic()
-        _VBUBBLE["areaobj"] = area
+        _VBUBBLE["areaobj"] = area.as_pointer() if area is not None else None      # (pointeur : zone peut-être fermée ensuite)
         try:
             bpy.app.timers.register(_vbubble_tick, first_interval=0.016)
         except (ValueError, RuntimeError):
@@ -1232,11 +1259,13 @@ def value_bubble_show(area, anchor, parts, text):
 
 def _vbubble_tick():
     """Redessine la vue pendant l'animation d'apparition, puis s'arrête."""
-    a = _VBUBBLE.get("areaobj")
+    ptr = _VBUBBLE.get("areaobj")
     try:
-        if a is not None:
-            a.tag_redraw()
-    except ReferenceError:
+        a = next((a for w in bpy.context.window_manager.windows for a in w.screen.areas if a.as_pointer() == ptr), None)
+        if a is None:
+            return None
+        a.tag_redraw()
+    except (ReferenceError, AttributeError, RuntimeError):
         return None
     if _VBUBBLE["data"] is None or time.monotonic() - _VBUBBLE["t0"] > VBUBBLE_POP + 0.05:
         return None
@@ -2130,7 +2159,7 @@ MODE_BUTTONS = (("cmd_type", "Quick Type", "Quick Type on / off (Shift+Q): typin
                 ("polar", "Polar", "Polar tracking (F10): the cursor snaps to angle steps (arrow: choose the step)"),
                 ("osnap_enable", "OSnap", "Object snaps on / off (F3): End, Mid, Cen... (arrow: choose the snaps; Shift + click on one: one shot)"),
                 ("smart_tracks", "SmartTrack", "Smart tracks on / off: alignment guides from points you hover"),
-                ("gumball", "Gizmo", "Gizmo on / off: move / rotate / scale handles on the selection (arrow: Gizmo menu, orientation Global / Local / View, Snappy Dragging = object snaps while dragging)"),
+                ("gumball", "Gizmo", "Gizmo on / off: move / rotate / scale handles on the selection (arrow: Gizmo menu, orientation Global / Local / View, Snappy Dragging = object snaps while dragging, Dynamic Input)"),
                 ("auto_cplane", "Auto CPlane", "Auto CPlane on / off: the construction plane follows the planar object or face you select (arrow: Sticky option, back to the ground plane)"),)
 MODE_ARROWS = {"grid_snap": "gridsnapmenu", "polar": "polarmenu", "osnap_enable": "osnapmenu", "gumball": "gumballmenu",
                "auto_cplane": "autocplanemenu"}
@@ -2144,7 +2173,8 @@ def grid_step_text(context):
         label = unit_info(context.scene)[1]
     except (AttributeError, ReferenceError, TypeError, ValueError):
         return ""
-    return f"{v:.6g}" + (f" {label}" if label else "")
+    from .units_text import num_text
+    return num_text(v, 6) + (f" {label}" if label else "")
 
 
 def mode_label(context, key, label):
@@ -2168,7 +2198,7 @@ def mode_arrow_tip(context, key):
     except (AttributeError, ReferenceError, KeyError):
         pass
     return {"osnap_enable": "Object snaps: choose which ones are on  ·  Shift + click: one shot, only the snaps clicked this way act for the next point",
-            "gumball": "Gizmo menu: relocate, reset, orientation (Global, Local, Normal, View...), Snappy Dragging (object snaps while dragging) or Smooth Dragging, settings",
+            "gumball": "Gizmo menu: relocate, reset, orientation (Global, Local, Normal, View...), Snappy Dragging (object snaps while dragging) or Smooth Dragging, Dynamic Input, settings",
             "auto_cplane": "Auto CPlane menu: Sticky option, back to the ground plane"}.get(key, "")
 
 
@@ -2204,6 +2234,7 @@ def osnap_hold_event(context, event):
 class DESSIN_OT_osnap_hold(bpy.types.Operator):
     """Maj enfoncé ou relâché, la souris sur la barre d'état : les cases OSnap se décochent le temps de choisir un
     accrochage ponctuel (voir osnap_hold_event). L'évènement continue sa route."""
+    bl_description = "Shift held with the mouse over the status bar: the OSnap boxes are unchecked while you choose one"
     bl_idname = "dessin.osnap_hold"
     bl_label = "Object Snaps: hold Shift"
     bl_options = {'INTERNAL'}
@@ -2242,6 +2273,7 @@ class DESSIN_OT_osnap_set(bpy.types.Operator):
     """Case d'un accrochage objet (barre d'état, menu OSnap) : un clic la coche ou la décoche ; Maj + clic pendant qu'une
     commande demande un point = accrochage ponctuel, comme dans Rhino (seules les cases cliquées ainsi agissent, pour ce
     point seulement)."""
+    bl_description = "Object snap box (status bar, OSnap menu): click to check or uncheck it; Shift + click keeps only this one"
     bl_idname = "dessin.osnap_set"
     bl_label = "Object Snap"
     bl_options = {'UNDO', 'INTERNAL'}      # une case cochée ou décochée reste un pas d'annulation, comme la case d'origine
@@ -2250,18 +2282,19 @@ class DESSIN_OT_osnap_set(bpy.types.Operator):
 
     @classmethod
     def description(cls, context, properties):
+        from .tips import tip
         key = properties.key
         if key == "all":
-            return "Turn every object snap on"
+            return tip("Turn every object snap on")
         if key == "none":
-            return "Turn every object snap off (the check boxes; F3 / Disable switches them off without changing the boxes)"
+            return tip("Turn every object snap off (the check boxes; F3 / Disable switches them off without changing the boxes)")
         try:
             d = context.scene.dessin.bl_rna.properties["osnap_" + key].description
         except (AttributeError, KeyError, ReferenceError):
             d = ""
         if key in ONESHOT_KEYS:
-            d += (".  While a command asks for a point: hold Shift over the boxes (they all clear), then click the snaps "
-                  "you want: one shot, only they act for that point")
+            d += ".  " + tip("While a command asks for a point: hold Shift over the boxes (they all clear), then click the snaps "
+                             "you want: one shot, only they act for that point")
         return d
 
     def invoke(self, context, event):

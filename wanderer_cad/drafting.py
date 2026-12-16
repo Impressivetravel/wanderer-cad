@@ -426,7 +426,7 @@ def _ui():
 
 MATCH_KEYS = (("match_layer", "Layer"), ("match_color", "Color"), ("match_linetype", "Linetype"),
               ("match_print", "Print width"), ("match_material", "Material"), ("match_text", "Text"),
-              ("match_hatch", "Hatch"))
+              ("match_hatch", "Hatch"), ("match_modifiers", "Modifiers"))
 
 
 def match_apply(context, src, dst, st):
@@ -513,11 +513,104 @@ def match_apply(context, src, dst, st):
             pass
         finally:
             _HATCH_EDIT["busy"] = False
+    if getattr(st, "match_modifiers", False) and match_modifiers(context, src, dst):
+        done.append("modifiers")
     try:
         dst.update_tag()
     except (ReferenceError, AttributeError):
         pass
     return done
+
+
+def _real_mods(o):
+    from .core import is_lt_mod
+    try:
+        return [m for m in o.modifiers if not is_lt_mod(m)]
+    except (AttributeError, ReferenceError):
+        return []
+
+
+_SHAPE_MODS = ("Extrude", "Revolve", "Thicken")
+
+
+def _is_shape_mod(m):
+    """Modificateur qui construit la forme même de l'objet (Extrude / Revolve / Thicken de History) : il reste à l'objet."""
+    return m.type in {'SOLIDIFY', 'SCREW'} and m.name.split(".")[0] in _SHAPE_MODS
+
+
+def _copy_mod(m, dst):
+    n = dst.modifiers.new(m.name, m.type)
+    for p in m.bl_rna.properties:
+        if p.is_readonly or p.identifier in {"name", "type", "rna_type", "is_override_data_editable"}:
+            continue
+        try:
+            setattr(n, p.identifier, getattr(m, p.identifier))
+        except (AttributeError, TypeError, ValueError, RuntimeError):
+            pass
+    if m.type == 'NODES':
+        for k in m.keys():                      # (entrées du groupe de nœuds)
+            try:
+                n[k] = m[k]
+            except (TypeError, ValueError, KeyError):
+                pass
+    return n
+
+
+def match_modifiers(context, src, dst):
+    """Copie les modificateurs de src sur dst (ceux de dst sont remplacés ; le type de ligne de dst est gardé, et ce qui
+    construit sa forme aussi : une extrusion reste extrudée). Rien ne change si la source n'en a pas, ou si les deux objets
+    ne sont pas du même genre (maillage / courbe)."""
+    from .core import is_lt_mod
+    mods = [m for m in _real_mods(src) if not _is_shape_mod(m)]
+    if not mods or src.type != dst.type or dst.type not in {'MESH', 'CURVE', 'SURFACE', 'FONT'}:
+        return False
+    try:
+        for m in [m for m in dst.modifiers if not is_lt_mod(m) and not _is_shape_mod(m)]:
+            dst.modifiers.remove(m)
+        lt = [m.name for m in dst.modifiers if is_lt_mod(m)]
+        for m in mods:
+            _copy_mod(m, dst)
+        for name in lt:                         # (le type de ligne reste en fin de pile)
+            i = dst.modifiers.find(name)
+            if i >= 0:
+                dst.modifiers.move(i, len(dst.modifiers) - 1)
+    except (RuntimeError, TypeError, AttributeError):
+        return False
+    _match_bevel_weights(src, dst)
+    try:
+        from .subd import rebind_history_refs
+        rebind_history_refs(src, dst)        # découpes et axes propres à la source : la cible reçoit les siens
+    except (ImportError, RuntimeError, ReferenceError):
+        pass
+    lt_apply(dst)
+    h = src.get("wanderer_history")
+    if h and h not in {"Extrude", "Revolve"}:
+        dst["wanderer_history"] = h             # (Extrude / Revolve : le profil de la cible n'est pas celui de la source)
+    return True
+
+
+def _match_bevel_weights(src, dst):
+    """Un congé ou un chanfrein (History) arrondit les arêtes marquées d'un poids. Copié sur un objet de même maillage,
+    les mêmes arêtes sont marquées ; sur un autre objet, il arrondit toutes ses arêtes vives (angle de plus de 30°)."""
+    if src.type != 'MESH' or dst.type != 'MESH':
+        return
+    import math
+    same = (len(src.data.edges) == len(dst.data.edges) and len(src.data.vertices) == len(dst.data.vertices))
+    for md in dst.modifiers:
+        if md.type != 'BEVEL' or md.limit_method != 'WEIGHT':
+            continue
+        name = getattr(md, "edge_weight", "") or "bevel_weight_edge"
+        if dst.data.attributes.get(name) is not None:
+            continue
+        sa = src.data.attributes.get(name)
+        if same and sa is not None and sa.domain == 'EDGE':
+            import numpy as np
+            v = np.zeros(len(sa.data), dtype=np.float32)
+            sa.data.foreach_get("value", v)
+            dst.data.attributes.new(name, 'FLOAT', 'EDGE').data.foreach_set("value", v)
+        else:
+            md.limit_method = 'ANGLE'
+            md.angle_limit = math.radians(30.0)
 
 
 class DESSIN_OT_match_props(DessinBase):

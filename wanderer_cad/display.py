@@ -624,6 +624,7 @@ class DESSIN_OT_sel_filter(bpy.types.Operator):
 class DESSIN_OT_sel_filter_hold(bpy.types.Operator):
     """Maj maintenu au-dessus de la barre latérale : tous les filtres se décochent ; un clic sur un filtre ne garde que lui ;
     au relâchement, tout revient (sauf si un filtre a été choisi : il reste jusqu'à la prochaine sélection)."""
+    bl_description = "Shift held over the side bar: all filters are unchecked; a click on a filter keeps only that one"
     bl_idname = "dessin.sel_filter_hold"
     bl_label = "Selection Filters: hold Shift"
     bl_options = {'INTERNAL'}
@@ -750,6 +751,8 @@ class DESSIN_OT_overkill(bpy.types.Operator):
         if not any(o.type in {'MESH', 'CURVE'} for o in context.selected_objects):
             self.report({'INFO'}, "Select the objects to clean (click them, then Enter)")
             return {'CANCELLED'}
+        from .core import scene_sized
+        scene_sized(self, "tolerance", 1e-4, context)      # 0,1 mm dans toutes les unités (pas 0,1 unité Blender)
         return context.window_manager.invoke_props_dialog(self, width=300)
 
     def draw(self, context):

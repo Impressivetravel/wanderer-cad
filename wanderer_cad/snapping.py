@@ -8,7 +8,7 @@ import time
 from mathutils import Matrix, Vector
 
 from .core import (
-    is_lt_mod, local_view_token, obj_visible, own_modifiers,
+    is_lt_mod, local_view_token, mesh_co, obj_visible, own_modifiers,
     DETAIL_EDGE_CAP, DETAIL_SNAP_VERTS, EDGE_CAP, HEAVY_SNAP_VERTS, HEAVY_SNAP_VERTS_EDIT, SNAP_BIAS_LUT, pref,
 )
 
@@ -172,7 +172,7 @@ def circle_info(c, P, min_pts=12):
 _SNAP_CACHE = {}    # nom d'objet -> (clé, points, types, segments, cercles, nb segments) : évite de recalculer les objets inchangés
 _GEOM = {"ver": {}, "all": 0, "epoch": 0}    # nom d'ID -> n° de la dernière mise à jour de géométrie signalée par Blender (grosses scènes :
                                  # un maillage non signalé n'est pas relu sommet par sommet à chaque lancement d'outil)
-_SNAP_LAST = {"key": None, "data": None, "out": None, "mkey": None, "objsig": None, "ov": None, "coarse": None}    # dernier jeu d'accrochage complet : réutilisé tel quel si la scène n'a pas bougé
+_SNAP_LAST = {"key": None, "fkey": None, "data": None, "out": None, "mkey": None, "objsig": None, "ov": None, "coarse": None}    # dernier jeu d'accrochage complet : réutilisé tel quel si la scène n'a pas bougé
 _BBOX = {"ver": None, "rows": {}, "W": None, "ok": None}   # boîtes englobantes monde des objets, tant que la scène ne change pas
 _SNAP_LOD = {}      # nom d'objet -> [clé, jeu d'accrochage détaillé, n° de dernier usage] : détail chargé sous le curseur
 _LOD = {"tick": 0, "loads": 0, "x": -1e9, "y": -1e9, "t": 0.0, "pts": 0, "pending": None}
@@ -631,6 +631,19 @@ def collect_snap_points(context, exclude=None, only=None, detail=False):
     else:
         objs_all = [o for o in context.view_layer.objects if obj_visible(o, getattr(context, "space_data", None)) and not (exclude and o.name in exclude)
                     and (only is None or o.name in only) and "dessin_hatch" not in o.keys() and "wd_nosnap" not in o.keys()]
+    fkey = None
+    if gkey is not None and only is None and not exclude and not detail and context.mode == 'OBJECT':
+        # mise à jour de la scène sans changement de forme ni de position (sélection, objet actif, réglage, objet caché
+        # par l'œil...) : mêmes objets visibles et même époque de géométrie -> les grands tableaux resservent tels quels,
+        # sans repasser sur chaque objet (50 ms et plus sur 2 500 objets, à chaque clic de sélection)
+        try:
+            fkey = (_GEOM["epoch"], _GEOM["all"]) + gkey[1:] + (tuple(o.name for o in objs_all),)
+        except (AttributeError, ReferenceError):
+            fkey = None
+        if fkey is not None and last is not None and _SNAP_LAST.get("fkey") == fkey:
+            _SNAP_LAST["key"] = gkey
+            ov = _SNAP_LAST["ov"] or ((), None)
+            return _snap_handout(last, ov[0], ov[1], _SNAP_LAST.get("coarse") or ())
     box_tier = _snap_box_tier(objs_all) if (only is None and not detail) else None
     edge_cap = DETAIL_EDGE_CAP if detail else EDGE_CAP
     for obj in objs_all + (
@@ -685,8 +698,7 @@ def collect_snap_points(context, exclude=None, only=None, detail=False):
                 circles.extend(hit[4])
                 edge_total[0] += hit[5]
                 continue
-            co = np.empty(nv * 3, dtype=np.float32)
-            me.vertices.foreach_get('co', co)
+            co = mesh_co(me)
             seen_names.add(obj.name)
             if not detail:
                 ckey = (me.as_pointer(), nv, len(me.edges), len(me.polygons), mw.tobytes(), zlib.crc32(co), repr(obj.get("dessin_centre")), in_edit)
@@ -816,8 +828,7 @@ def collect_snap_points(context, exclude=None, only=None, detail=False):
                     try:
                         nv_ev = len(me_ev.vertices)
                         if 1 < nv_ev <= 200000:
-                            cv = np.empty(nv_ev * 3, dtype=np.float64)
-                            me_ev.vertices.foreach_get('co', cv)
+                            cv = mesh_co(me_ev, np.float64)
                             wv = cv.reshape(-1, 3) @ R.T + T
                             ne_ev = len(me_ev.edges)
                             evv = np.empty(ne_ev * 2, dtype=np.int32)
@@ -910,7 +921,7 @@ def collect_snap_points(context, exclude=None, only=None, detail=False):
                 where = {st[0]: (st, en) for st, en in zip(starts, ends)}
                 if sum(len(c) for n_ in fresh for c in chunks[where[n_][0][1]:where[n_][1][1]]) <= _OVERLAY_MAX_PTS:
                     extra = _snap_extra(fresh, where, chunks, kinds, edge_chunks, circles) if fresh else None
-                    _SNAP_LAST["key"], _SNAP_LAST["ov"] = gkey, (tuple(dead), extra)
+                    _SNAP_LAST["key"], _SNAP_LAST["ov"], _SNAP_LAST["fkey"] = gkey, (tuple(dead), extra), fkey
                     _SNAP_LAST["coarse"] = coarse = frozenset(coarse)
                     return _snap_handout(last, dead, extra, coarse)
     poff = np.concatenate(([0], np.cumsum([len(c) for c in chunks])))
@@ -942,7 +953,7 @@ def collect_snap_points(context, exclude=None, only=None, detail=False):
         except (ValueError, IndexError, TypeError):
             data.obj_span = None
     if gkey is not None and context.mode == 'OBJECT' and only is None and not exclude:
-        _SNAP_LAST["key"], _SNAP_LAST["data"], _SNAP_LAST["out"] = gkey, data, None
+        _SNAP_LAST["key"], _SNAP_LAST["data"], _SNAP_LAST["out"], _SNAP_LAST["fkey"] = gkey, data, None, fkey
         _SNAP_LAST["mkey"], _SNAP_LAST["objsig"], _SNAP_LAST["ov"] = mkey, cur, ((), None)
         _SNAP_LAST["coarse"] = coarse
         return _snap_handout(data, coarse=coarse)

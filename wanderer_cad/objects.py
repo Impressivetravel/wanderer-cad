@@ -204,7 +204,18 @@ def _localview_toggle(context, frame=False):
     return bpy.ops.view3d.localview(frame_selected=frame)
 
 
+def _ge_base(screen):
+    """Écran d'origine d'une vue agrandie (« <nom>-nonnormal »), où les groupes ouverts sont gardés."""
+    try:
+        if screen.name.endswith("-nonnormal"):
+            return bpy.data.screens.get(screen.name[:-len("-nonnormal")]) or screen
+    except (AttributeError, ReferenceError):
+        pass
+    return screen
+
+
 def _ge_data(screen):
+    screen = _ge_base(screen)
     try:
         d = json.loads(screen.get(GE_KEY) or "{}")
         return d if isinstance(d, dict) else {}
@@ -213,6 +224,7 @@ def _ge_data(screen):
 
 
 def _ge_save(screen, data):
+    screen = _ge_base(screen)
     data = {k: v for k, v in data.items() if v}
     if data:
         screen[GE_KEY] = json.dumps(data)
@@ -228,6 +240,9 @@ def _ge_screens():
 
 
 def _area_key(screen, area):
+    if _ge_base(screen) is not screen:          # vue agrandie : la place de la vue sur l'écran d'origine
+        from .core import _normal_area
+        return _normal_area(area, screen)[1]
     try:
         for i, a in enumerate(screen.areas):
             if a == area:
@@ -506,6 +521,7 @@ class DESSIN_OT_group_close(bpy.types.Operator):
 _GE_SEEN = {"n": -1}
 
 
+@bpy.app.handlers.persistent
 def group_edit_depsgraph(scene, depsgraph=None):
     """Objets créés pendant Edit Group (commandes de Wanderer, qui ne passent pas par les opérateurs de Blender) :
     ils apparaissent dans la vue du groupe ouvert où l'on travaille."""
@@ -516,7 +532,7 @@ def group_edit_depsgraph(scene, depsgraph=None):
             return
         _GE_SEEN["n"] = n
         for scr in _ge_screens():
-            if GE_KEY not in scr.keys():
+            if GE_KEY not in _ge_base(scr).keys():
                 continue
             data = _ge_data(scr)
             for a in scr.areas:
@@ -811,6 +827,8 @@ class DESSIN_OT_poly_edit(bpy.types.Operator):
 
     def invoke(self, context, event):
         if self.action == 'WIDTH':
+            from .core import scene_sized
+            scene_sized(self, "width", 0.05, context)
             return context.window_manager.invoke_props_dialog(self)
         return self.execute(context)
 
@@ -1276,6 +1294,7 @@ class _NoProps:
 
 class DESSIN_MT_ctx_viewport_shading(bpy.types.Menu):
     """Clic droit dans le vide (rien de sélectionné) : l'affichage de cette vue."""
+    bl_description = "Right click on empty space (nothing selected): display options of this view"
     bl_idname = "DESSIN_MT_ctx_viewport_shading"
     bl_label = "Viewport Shading"
 

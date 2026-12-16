@@ -346,7 +346,7 @@ def sheet_image_entities(scene, view_layer=None, styles=None):
 
 def sheet_image_at(context, region, rv3d, mx, my):
     """Image de la feuille sous le curseur (la plus petite si plusieurs se recouvrent), pour la sélection au clic."""
-    from bpy_extras.view3d_utils import location_3d_to_region_2d
+    from .view3d_safe import location_3d_to_region_2d
     best, best_area = None, None
     try:
         if not is_layout(context.scene):
@@ -945,7 +945,7 @@ class DESSIN_OT_title_cell_remove(_LayoutOp, bpy.types.Operator):
 
 def event_paper_point(context, event, dx=0):
     """Point du papier (mm) sous la souris ; None hors d'une vue 3D."""
-    from bpy_extras.view3d_utils import region_2d_to_location_3d
+    from .view3d_safe import region_2d_to_location_3d
     try:
         region = next((r for r in context.area.regions if r.type == 'WINDOW'), None)
         rv = context.area.spaces.active.region_3d

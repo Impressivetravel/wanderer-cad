@@ -5,10 +5,11 @@ import bpy
 import gpu
 import math
 import numpy as np
-from bpy_extras.view3d_utils import region_2d_to_origin_3d, region_2d_to_vector_3d
+from .view3d_safe import region_2d_to_origin_3d, region_2d_to_vector_3d
 from gpu_extras.batch import batch_for_shader
 from mathutils import Vector, geometry
 
+from .core import tag_view
 from .core import NAV_TYPES, _LAST_TYPED, cp_frame, cp_set, cp_state, last_typed, osnap, scene_imperial, typed_length, unit_info
 from .units_text import typing_add
 from .snapping import collect_snap_points
@@ -1076,6 +1077,13 @@ class DESSIN_OT_pushpull(bpy.types.Operator):
     bl_options = {'REGISTER', 'UNDO'}
     ONESHOT_USER = True     # la distance s'accroche aux points : un accrochage ponctuel (Maj + clic) s'éteint avec la commande
 
+    def cancel(self, context):
+        """Blender arrête la commande lui-même (fichier chargé, fenêtre fermée) : on retire ce qu'elle dessine."""
+        try:
+            self.cleanup()
+        except (ReferenceError, AttributeError, RuntimeError, ValueError, TypeError):
+            pass
+
     @classmethod
     def poll(cls, context):
         return context.area is not None and context.area.type == 'VIEW_3D' and context.mode == 'OBJECT'
@@ -1091,7 +1099,8 @@ class DESSIN_OT_pushpull(bpy.types.Operator):
 
     def fmt(self, value):
         x = value / (self.unit_f or 1.0)
-        s = f"{x:.3f}".rstrip('0').rstrip('.')
+        from .units_text import fixed
+        s = fixed(x, 3).rstrip('0').rstrip('.')
         return (f"{s} {self.unit_label}").strip()
 
     def invoke(self, context, event):
@@ -1104,6 +1113,7 @@ class DESSIN_OT_pushpull(bpy.types.Operator):
         self.stage = 'PICK'
         self.lines = []
         self.target = None            # (objet, indice de face, régions de faces, normale monde, point de départ)
+        self.hist = None              # extrusion faite avec History : on change sa valeur au lieu de son maillage
         self._backup = None
         self._temp_obj = None
         self._groups = None
@@ -1148,7 +1158,7 @@ class DESSIN_OT_pushpull(bpy.types.Operator):
             return None
         try:
             if len(obj.evaluated_get(dg).data.polygons) != len(obj.data.polygons):
-                return ("modifiers", obj)             # un modificateur change les faces : l'indice ne correspond plus
+                return ("modifiers", obj, loc, _nor)  # un modificateur change les faces : l'indice ne correspond plus
         except (RuntimeError, ReferenceError):
             return None
         return (obj, idx, loc)
@@ -1310,7 +1320,80 @@ class DESSIN_OT_pushpull(bpy.types.Operator):
         if h is not None:
             self.dist = h
 
+    # ---- extrusion faite avec History : la face tirée change la hauteur (ou la forme du profil paramétrique) ----
+    def hist_begin(self, obj, loc, nor):
+        md = next((m for m in obj.modifiers if m.type == 'SOLIDIFY' and m.name.startswith("Extrude")), None)
+        if md is None or loc is None or nor is None:
+            return False
+        mw = obj.matrix_world
+        z = (mw.to_3x3() @ Vector((0.0, 0.0, 1.0))).normalized()
+        nw = Vector(nor).normalized()
+        st = {"obj": obj.name, "md": md.name, "t0": md.thickness, "loc0": obj.location.copy(), "z": z}
+        if abs(nw.dot(z)) > 0.99:
+            st["kind"] = 'top' if nw.dot(z) > 0 else 'bottom'
+        else:
+            from .param_shapes import is_parametric, shape_of
+            sh = shape_of(obj)
+            if sh is None or not is_parametric(obj) or sh.offset_of:
+                return False
+            st["shape0"] = {k: getattr(sh, k) for k in ("width", "height", "radius", "center")}
+            st["shape0"]["center"] = tuple(sh.center)
+            m3 = mw.to_3x3()
+            u, v = (m3 @ Vector(sh.u)).normalized(), (m3 @ Vector(sh.v)).normalized()
+            if sh.kind == 'rect' and abs(nw.dot(u)) > 0.99:
+                st["kind"], st["axis"], st["sign"] = 'width', tuple(sh.u), (1.0 if nw.dot(u) > 0 else -1.0)
+            elif sh.kind == 'rect' and abs(nw.dot(v)) > 0.99:
+                st["kind"], st["axis"], st["sign"] = 'height', tuple(sh.v), (1.0 if nw.dot(v) > 0 else -1.0)
+            elif sh.kind in {'circle', 'polygon'}:
+                st["kind"] = 'radius'
+            else:
+                return False
+        self.hist = st
+        self.target = (obj, -1, [], nw, Vector(loc))
+        return True
+
+    def hist_apply(self, d):
+        st = self.hist
+        obj = bpy.data.objects.get(st["obj"])
+        if obj is None:
+            return
+        md = obj.modifiers.get(st["md"])
+        k = st["kind"]
+        if k in {'top', 'bottom'} and md is not None:
+            md.thickness = max(1e-6, st["t0"] + d)
+            obj.location = st["loc0"] - st["z"] * (d if k == 'bottom' else 0.0)
+            return
+        from .param_shapes import set_values, shape_of
+        sh = shape_of(obj)
+        s0 = st["shape0"]
+        if k == 'radius':
+            f = 1.0 / math.cos(math.pi / max(3, sh.sides)) if sh.kind == 'polygon' else 1.0
+            set_values(obj, radius=max(1e-6, s0["radius"] + d * f))
+            return
+        key = k
+        c = Vector(s0["center"]) + Vector(st["axis"]) * (st["sign"] * d / 2.0)
+        set_values(obj, **{key: max(1e-6, s0[key] + d), "center": c})
+
+    def hist_restore(self):
+        if self.hist is not None:
+            st = self.hist
+            obj = bpy.data.objects.get(st["obj"])
+            if obj is not None:
+                md = obj.modifiers.get(st["md"])
+                if md is not None:
+                    md.thickness = st["t0"]
+                obj.location = st["loc0"]
+                if "shape0" in st:
+                    from .param_shapes import set_values
+                    s0 = st["shape0"]
+                    set_values(obj, width=s0["width"], height=s0["height"], radius=s0["radius"], center=s0["center"])
+            self.hist = None
+
     def refresh_preview(self):
+        if self.hist is not None:
+            self.hist_apply(self.dist)
+            self.lines = []
+            return
         obj, idx, segs, nw, p0 = self.target
         cv = getattr(self, "_curved", None)
         if cv:
@@ -1335,6 +1418,14 @@ class DESSIN_OT_pushpull(bpy.types.Operator):
         if t is not None:
             d = t if (t < 0 or d >= 0) else -t         # une valeur saisie garde le sens de la souris, sauf si on tape un signe
         self.cleanup()
+        if self.hist is not None:
+            if abs(d) < 1e-9:
+                self.hist_restore()
+                return {'CANCELLED'}
+            self.hist_apply(d)
+            self.hist = None
+            cmd_log("PushPull (History): " + self.fmt(d))
+            return {'FINISHED'}
         if abs(d) < 1e-9:
             self.undo_prep()
             return {'CANCELLED'}
@@ -1355,6 +1446,7 @@ class DESSIN_OT_pushpull(bpy.types.Operator):
 
     def modal(self, context, event):
         if event.type in {'ESC', 'RIGHTMOUSE'} and event.value == 'PRESS':
+            self.hist_restore()
             self.undo_prep()
             self.cleanup()
             return {'CANCELLED'}
@@ -1391,7 +1483,7 @@ class DESSIN_OT_pushpull(bpy.types.Operator):
                 if key is not None:
                     self.hover_key = key
                     self.lines = self.hover_lines(context, h[0], h[1], h[2])
-                    self.area.tag_redraw()
+                    tag_view(self.area)
                 elif h is None:
                     rg = self.curve_region(context, region, mx, my)
                     self.hover_key = None
@@ -1402,13 +1494,13 @@ class DESSIN_OT_pushpull(bpy.types.Operator):
                             P = [Vector(c + p[0] * u + p[1] * v) for p in R]
                             for a, b in zip(P, P[1:] + P[:1]):
                                 self.lines += [a, b]
-                    self.area.tag_redraw()
+                    tag_view(self.area)
             else:
                 self.region = region
                 self.update_dist(context, region, mx, my)
                 self.refresh_preview()
                 self.prompt()
-                self.area.tag_redraw()
+                tag_view(self.area)
             return {'RUNNING_MODAL'}
         if event.type == 'LEFTMOUSE' and event.value == 'PRESS':
             self.region = region
@@ -1437,6 +1529,12 @@ class DESSIN_OT_pushpull(bpy.types.Operator):
                     loc = ro + rv * float(t)
                     h = (tmp, self.face_at(tmp, loc), loc)
                 if h[0] == "modifiers":
+                    if self.hist_begin(h[1], h[2], h[3]):
+                        self.stage = 'DIST'
+                        self.dist = 0.0
+                        self.typed = ""
+                        self.prompt()
+                        return {'RUNNING_MODAL'}
                     cmd_log("PushPull: apply the modifiers of this object first")
                     return {'RUNNING_MODAL'}
                 obj, idx, loc = h
@@ -1458,7 +1556,7 @@ class DESSIN_OT_pushpull(bpy.types.Operator):
                 self.typed = ""
                 self.refresh_preview()
                 self.prompt()
-                self.area.tag_redraw()
+                tag_view(self.area)
                 return {'RUNNING_MODAL'}
             return self.finish(context)
         return {'RUNNING_MODAL'}

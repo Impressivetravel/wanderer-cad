@@ -5,16 +5,17 @@ import bpy
 import math
 import numpy as np
 import time
-from bpy_extras.view3d_utils import region_2d_to_origin_3d, region_2d_to_vector_3d
+from .view3d_safe import region_2d_to_origin_3d, region_2d_to_vector_3d
 from mathutils import Matrix, Vector
 
+from .history import HISTORY_KEY, history_label, history_on, history_set
 from .core import AXES3, TAU, arc_samples, grid_snap_len, grid_snap_step, idle_tool, plane_axes, plane_origin, pref
 from .snapping import (
     collect_snap_points, curve_edit_apply, curve_edit_selection, edit_selection, exclude_snap, merge_snap_data,
 )
 from .drawing import find_snap_in, find_window_region, px_scale, region_rv3d
 from .base import DessinBase, view_height
-from .subd import duplicate_hierarchy, expand_groups
+from .subd import copy_batch, duplicate_hierarchy, expand_groups
 
 
 MOVE_LIGHT_COST = 0.010     # s : en dessous, Move suit chaque mouvement de souris sans cadence imposée
@@ -579,10 +580,11 @@ class DessinTransform(DessinBase):
             self.committed = True
             return None
         if self.center:
-            for obj, mw in self.items:
-                dup = duplicate_hierarchy(obj)
-                dup.matrix_world = mw
-                commit_world_xform(dup, xform)
+            with copy_batch():
+                for obj, mw in self.items:
+                    dup = duplicate_hierarchy(obj)
+                    dup.matrix_world = mw
+                    commit_world_xform(dup, xform)
             self.restore()
         else:
             self.restore()
@@ -684,6 +686,7 @@ def axis_plane_show(op, result):
 
 class MoveLogic:
     """Logique commune de Déplacer et Copier (classe simple, non enregistrée dans Blender)."""
+    DYN_POLAR = True        # Dynamic Input : point de destination en distance et angle depuis le point de base
 
     TITLE = "Move"
     NEEDED = 2
@@ -1330,6 +1333,8 @@ class DESSIN_OT_miroir(DessinTransform):
     quick = None        # axe demandé avant le premier point (XAxis / YAxis / ZAxis de Rhino)
 
     def invoke(self, context, event):
+        self.history = history_on(self.bl_idname)
+        self._plane = None
         result = super().invoke(context, event)
         self.center = True   # comme dans Rhino : le miroir garde l'original (C : le remplacer)
         if 'RUNNING_MODAL' in result:
@@ -1340,11 +1345,12 @@ class DESSIN_OT_miroir(DessinTransform):
         if getattr(self, "selecting", False):
             return ""
         mode = "copy" if self.center else "replace"
+        h = f", {history_label(getattr(self, 'history', False))}" if self.center and not getattr(self, "edit", False) else ""
         if not self.points:
-            return f"start of the mirror line ({mode})   [X / Y / Z: mirror across that axis at the origin, C: copy / replace]"
+            return f"start of the mirror line ({mode})   [X / Y / Z: mirror across that axis at the origin, C: copy / replace{h}]"
         if getattr(self, "flat", False):
-            return f"mirror across the plane through this point ({mode})   (click or Enter: confirm)   [{self.flat_key()}: back, C: copy / replace]"
-        return f"end of the mirror line ({mode})   (Shift: orthogonal, {self.flat_key()}: flip across the plane)   [C: copy / replace]"
+            return f"mirror across the plane through this point ({mode})   (click or Enter: confirm)   [{self.flat_key()}: back, C: copy / replace{h}]"
+        return f"end of the mirror line ({mode})   (Shift: orthogonal, {self.flat_key()}: flip across the plane)   [C: copy / replace{h}]"
 
     def flat_key(self):
         """Lettre de l'axe du monde qui sort du plan de construction (Z en vue de dessus ou en perspective)."""
@@ -1361,6 +1367,11 @@ class DESSIN_OT_miroir(DessinTransform):
             return super().modal(context, event)
         plain = event.value == 'PRESS' and not (event.ctrl or event.alt or event.oskey or event.shift)
         in_view = find_window_region(self.area, event.mouse_x, event.mouse_y) is not None and not self.mouse_over_ui(event)
+        if plain and in_view and event.type == 'H' and not self.edit:
+            self.history = not getattr(self, "history", False)
+            history_set(self.bl_idname, self.history)
+            self.refresh(context)
+            return {'RUNNING_MODAL'}
         if plain and in_view and event.type in {'X', 'Y', 'Z'}:
             k = "XYZ".index(event.type)
             if not self.points:
@@ -1402,10 +1413,12 @@ class DESSIN_OT_miroir(DessinTransform):
             a = plane_origin(self.axis)
             ax = AXES3[quick]
             if abs(ax.dot(nrm)) >= 0.5:
+                self._plane = (a.copy(), nrm.copy())
                 return [], [], f"Mirror across the construction plane   ({mode})", ("xform", self.mirror_matrix(a, nrm.copy()))
             e = ax - nrm * ax.dot(nrm)
             m = nrm.cross(e.normalized())
             m.normalize()
+            self._plane = (a.copy(), m.copy())
             return [], [], f"Mirror across the {'XYZ'[quick]} axis   ({mode})", ("xform", self.mirror_matrix(a, m))
         if not self.points or self.cur is None:
             return [], [], "", None
@@ -1413,6 +1426,7 @@ class DESSIN_OT_miroir(DessinTransform):
         if getattr(self, "flat", False):
             r = max((self.cur - a).length, 1e-3)
             sq = [a + u * r + v * r, a - u * r + v * r, a - u * r - v * r, a + u * r - v * r]
+            self._plane = (a.copy(), nrm.copy())
             return [], [sq + sq[:1]], f"Mirror across the plane through the point   ({mode})", ("xform", self.mirror_matrix(a, nrm.copy()))
         d = self.cur - a
         du, dv = d.dot(u), d.dot(v)
@@ -1428,6 +1442,7 @@ class DESSIN_OT_miroir(DessinTransform):
         m = nrm.cross(e)
         m.normalize()
         xform = self.mirror_matrix(a, m)
+        self._plane = (a.copy(), m.copy())
         ext = max(L, 1e-3) * 6.0
         info = f"Mirror line {self.fmt(L)}   ({'copy' if self.center else 'replace'})"
         return [], [[a - e * ext, a + e * ext]], info, ("xform", xform)
@@ -1447,6 +1462,11 @@ class DESSIN_OT_miroir(DessinTransform):
             bmesh.update_edit_mesh(obj.data, loop_triangles=True, destructive=True)
 
     def build(self, context, spec):
+        if getattr(self, "history", False) and self.center and not self.edit and self._plane is not None:
+            if mirror_history(context, [o for o, _mw in self.items], *self._plane):
+                self.committed = True
+                return None
+            self.report({'INFO'}, "History: only meshes and curves; mirrored as plain copies")
         before = set(bpy.data.objects.keys())
         super().build(context, spec)
         if self.edit:
@@ -1468,6 +1488,91 @@ class DESSIN_OT_miroir(DessinTransform):
 
 ARRAY_STATE = {"nx": 3, "ny": 3, "nz": 1, "n_lin": 5, "n_pol": 6, "ang": 360.0}   # derniers réglages (comme Rhino)
 ARRAY_MAX = 5000
+
+
+HISTORY_TYPES = {'MESH', 'CURVE'}
+
+
+def _history_empty(context, name, M, size, near=None):
+    """Repère (Empty) qui porte un miroir ou l'axe d'un réseau polaire modifiable : le déplacer change le résultat."""
+    e = bpy.data.objects.new(name, None)
+    e.empty_display_type = 'ARROWS'
+    e.empty_display_size = max(size, 1e-3)
+    colls = list(near.users_collection) if near is not None and near.users_collection else [context.collection]
+    for c in colls:
+        c.objects.link(e)
+    e.matrix_world = M
+    e["wd_history_ref"] = 1
+    return e
+
+
+def _obj_size(objs):
+    r = 0.0
+    for o in objs:
+        try:
+            r = max(r, max(o.dimensions))
+        except (AttributeError, ReferenceError):
+            pass
+    return r or 1.0
+
+
+def mirror_history(context, objs, a, m):
+    """History = Yes : un modificateur Mirror sur chaque objet, autour d'un plan porté par un Empty (axe X = normale)."""
+    from .edges import _keep_lt_last
+    if not objs or any(o.type not in HISTORY_TYPES for o in objs):
+        return False
+    x = Vector(m).normalized()
+    y = x.orthogonal().normalized()
+    z = x.cross(y)
+    M = Matrix((x, y, z)).transposed().to_4x4()
+    M.translation = Vector(a)
+    e = _history_empty(context, "Mirror Plane", M, _obj_size(objs) * 0.25, objs[0])
+    for o in objs:
+        md = o.modifiers.new("Mirror", 'MIRROR')
+        md.use_axis[0], md.use_axis[1], md.use_axis[2] = True, False, False
+        md.mirror_object = e
+        try:
+            md.use_mirror_merge = False
+        except AttributeError:
+            pass
+        _keep_lt_last(o)
+        o[HISTORY_KEY] = o.get(HISTORY_KEY) or "Mirror"
+    return True
+
+
+def array_history(context, objs, spec):
+    """History = Yes : des modificateurs Array au lieu de copies. spec : ("grid", [(nombre, pas monde)...]) ou
+    ("polar", centre, axe, angle du pas, nombre)."""
+    from .edges import _keep_lt_last
+    if not objs or any(o.type not in HISTORY_TYPES for o in objs):
+        return False
+    for o in objs:
+        mw = o.matrix_world.copy()
+        if spec[0] == "grid":
+            inv3 = mw.to_3x3().inverted_safe()
+            for count, vec in spec[1]:
+                if count < 2:
+                    continue
+                md = o.modifiers.new("Array", 'ARRAY')
+                md.count = int(count)
+                md.use_relative_offset = False
+                md.use_constant_offset = True
+                md.constant_offset_displace = inv3 @ Vector(vec)
+        else:
+            _k, c, axis, step, count = spec
+            R = Matrix.Translation(c) @ Matrix.Rotation(step, 4, Vector(axis)) @ Matrix.Translation(-Vector(c))
+            e = _history_empty(context, "Polar Array Axis", R @ mw, _obj_size([o]) * 0.5, o)
+            e.parent = o
+            e.matrix_parent_inverse = mw.inverted()
+            e.matrix_basis = R @ mw
+            md = o.modifiers.new("Polar Array", 'ARRAY')
+            md.count = int(count)
+            md.use_relative_offset = False
+            md.use_object_offset = True
+            md.offset_object = e
+        _keep_lt_last(o)
+        o[HISTORY_KEY] = o.get(HISTORY_KEY) or "Array"
+    return True
 
 
 class DessinArray(DessinTransform):
@@ -1515,6 +1620,29 @@ class DessinArray(DessinTransform):
 
     def can_confirm_typed(self):
         return True
+
+    def invoke(self, context, event):
+        self.history = history_on(self.bl_idname)
+        self._hist = None
+        return super().invoke(context, event)
+
+    def hist_tag(self):
+        if getattr(self, "edit", False) or not getattr(self, "HISTORY_OK", True):
+            return ""
+        return f"   [{history_label(getattr(self, 'history', False))}]"
+
+    def modal(self, context, event):
+        if (event.type == 'H' and event.value == 'PRESS' and getattr(self, "HISTORY_OK", True)
+                and not (event.ctrl or event.alt or event.oskey or event.shift)
+                and not getattr(self, "selecting", False) and not getattr(self, "edit", False)
+                and self.area is not None and context.area is not None
+                and find_window_region(self.area, event.mouse_x, event.mouse_y) is not None
+                and not self.mouse_over_ui(event)):
+            self.history = not getattr(self, "history", False)
+            history_set(self.bl_idname, self.history)
+            self.refresh(context)
+            return {'RUNNING_MODAL'}
+        return super().modal(context, event)
 
     # ---- aperçu : boîtes englobantes des copies ----
     def capture_ghost(self, max_edges=500000):
@@ -1588,6 +1716,11 @@ class DessinArray(DessinTransform):
 
     def build(self, context, spec):
         mats = spec[1]
+        if getattr(self, "history", False) and not self.edit and getattr(self, "_hist", None):
+            if array_history(context, [o for o, _mw in self.items], self._hist):
+                self.committed = True
+                return None
+            self.report({'INFO'}, "History: only meshes and curves; arrayed as plain copies")
         if len(mats) > ARRAY_MAX:
             self.report({'WARNING'}, f"Too many copies ({len(mats)}), limit {ARRAY_MAX}")
             return None
@@ -1603,15 +1736,17 @@ class DessinArray(DessinTransform):
                 self.edit_move(M(cen) if callable(M) else M, duplicate=True)
         else:
             for M in mats:
-                for obj, mw in self.items:
-                    dup = duplicate_hierarchy(obj)
-                    X = M(mw.translation) if callable(M) else M
-                    dup.matrix_world = X @ mw
+                with copy_batch():                 # une copie de la sélection à la fois : ses liens restent entre copies
+                    for obj, mw in self.items:
+                        dup = duplicate_hierarchy(obj)
+                        X = M(mw.translation) if callable(M) else M
+                        dup.matrix_world = X @ mw
         self.committed = True
         return None
 
 
 class DESSIN_OT_array_rect(DessinArray):
+    DYN_NO_ARROW = True     # (flèches : nombre de copies)
     bl_idname = "dessin.array_rect"
     bl_label = "Array: Rectangular"
     bl_description = ("Rectangular array of the selection: base corner then opposite corner of the unit cell "
@@ -1655,11 +1790,11 @@ class DESSIN_OT_array_rect(DessinArray):
         nx, ny, nz = self.count(0, "nx"), self.count(1, "ny"), self.count(2, "nz")
         cnt = f"{nx}×{ny}×{nz}"
         if not self.points:
-            return f"first corner of the unit cell ({cnt})"
+            return f"first corner of the unit cell ({cnt})" + self.hist_tag()
         if len(self.points) == 1:
             return (f"opposite corner of the unit cell ({cnt})   "
-                    "(arrows: ←→ X count, ↑↓ Y count, PgUp/PgDn Z count; or type counts with Tab)")
-        return "Z spacing   (or type the spacing then Enter)"
+                    "(arrows: ←→ X count, ↑↓ Y count, PgUp/PgDn Z count; or type counts with Tab)" + self.hist_tag())
+        return "Z spacing   (or type the spacing then Enter)" + self.hist_tag()
 
     def update_cursor(self, context, event):
         if not self.height_stage():
@@ -1732,6 +1867,7 @@ class DESSIN_OT_array_rect(DessinArray):
                     if i == j == k == 0:
                         continue
                     mats.append(Matrix.Translation(u * (sx * i) + v * (sy * j) + n * (sz * k)))
+        self._hist = ("grid", [(nx, u * sx), (ny, v * sy), (nz, n * sz)])
         return cell, self.instance_guides(mats), info, ("array", mats)
 
     def store_state(self):
@@ -1762,9 +1898,9 @@ class DESSIN_OT_array_linear(DessinArray):
             return ""
         n = self.count(0, "n_lin")
         if not self.points:
-            return f"base point ({n} items)"
+            return f"base point ({n} items)" + self.hist_tag()
         return (f"second point: {self.MODES[self.mode]}   (type count, Tab, spacing, Enter)   "
-                "[D: spacing / total length, Shift: orthogonal]")
+                "[D: spacing / total length, Shift: orthogonal]" + self.hist_tag())
 
     def compute(self):
         if not self.points or self.cur is None:
@@ -1790,6 +1926,7 @@ class DESSIN_OT_array_linear(DessinArray):
         if step.length < 1e-9:
             return [], [[a, self.cur]], "", None
         mats = [Matrix.Translation(step * k) for k in range(1, n)]
+        self._hist = ("grid", [(n, step.copy())])
         info = f"{n} items   Spacing {self.fmt(step.length)}   Total {self.fmt(step.length * (n - 1))}"
         return [], [[a, a + step * (n - 1)]] + self.instance_guides(mats), info, ("array", mats)
 
@@ -1819,9 +1956,9 @@ class DESSIN_OT_array_polar(DessinArray):
             return ""
         n = self.count(0, "n_pol")
         if not self.points:
-            return f"center of the polar array ({n} items, {ARRAY_STATE['ang']:g}°)"
+            return f"center of the polar array ({n} items, {ARRAY_STATE['ang']:g}°)" + self.hist_tag()
         return ("click to confirm   (type count, Tab, angle, Enter)   "
-                f"[X / Y / Z: axis, D: {self.MODES[self.mode]}, F: other direction]")
+                f"[X / Y / Z: axis, D: {self.MODES[self.mode]}, F: other direction]" + self.hist_tag())
 
     def modal(self, context, event):
         if axis_plane_key(self, context, event):        # X / Y / Z après le centre : axe du réseau
@@ -1853,7 +1990,10 @@ class DESSIN_OT_array_polar(DessinArray):
                 mats.append(R)
             else:
                 mats.append(lambda p, R=R: Matrix.Translation((R @ p) - p))
+        self._hist = ("polar", c.copy(), nrm.copy(), step, n) if self.mode == 0 else None
         info = f"{n} items   {ang:g}°   {self.MODES[self.mode]}"
+        if getattr(self, "history", False) and self.mode != 0:
+            info += "   (History: only with rotated items)"
         radius = (self.cur - c).length
         ring = arc_samples(c, u, v, max(radius, 1e-6), 0.0, TAU, 64) if radius > 1e-9 else []
         return [], [[c, self.cur], ring] + self.instance_guides(mats), info, ("array", mats)
@@ -1929,6 +2069,7 @@ class DESSIN_OT_cut(DessinArray):
     TITLE = "Split"
     NEEDED = 2
     NUMFIELDS = 0
+    HISTORY_OK = False
     EDIT_OK = False
     HAS_MODE = False
     HAS_FLIP = False

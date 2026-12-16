@@ -507,7 +507,8 @@ class DESSIN_OT_apply_preset(bpy.types.Operator):
 
     @classmethod
     def description(cls, context, properties):
-        return PRESET_TIPS[properties.style]
+        from .tips import tip
+        return tip(PRESET_TIPS[properties.style])
 
     def execute(self, context):
         prefs = _wanderer_prefs(context)
@@ -547,6 +548,14 @@ class DESSIN_AP_prefs(bpy.types.AddonPreferences):
     esc_deselect: bpy.props.BoolProperty(
         name="Deselect when leaving a tool", default=True,
         description="Esc (and the end of a transform command) also deselects the objects / elements")
+    dyn_input: bpy.props.BoolProperty(
+        name="Dynamic Input", default=False,
+        description="Dynamic Input, as in AutoCAD: next to the cursor, the coordinates of the first point (X, Y), then "
+                    "the distance and angle from the last point. Type a value, Tab to the next field (the value locks), Enter. "
+                    "Down arrow: the options of the command")
+    dyn_scale: bpy.props.IntProperty(
+        name="Dynamic Input size", default=100, min=50, max=250, subtype='PERCENTAGE',
+        description="Size of the fields and of the prompt of Dynamic Input next to the cursor (100%: as in AutoCAD)")
     enter_last: bpy.props.BoolProperty(
         name="Enter repeats the last typed value", default=True,
         description="While a tool waits for a value (radius, size, distance, height, angle), Enter with nothing typed uses the "
@@ -769,14 +778,19 @@ class DESSIN_AP_prefs(bpy.types.AddonPreferences):
         return col
 
     def _draw_presets(self, layout):
+        from . import workflow_presets as wfp
         now = workflow_preset_of(self)
+        mine = None if now else wfp.matching(self)
         layout.label(text="Find your habits in one click. A preset only sets options that stay editable below.  "
-                          "Current workflow: " + (dict(PRESET_STYLES)[now] if now else "custom"), icon='INFO')
-        row = layout.row(align=True)
+                          "Current workflow: " + (dict(PRESET_STYLES)[now] if now else (mine or "custom")), icon='INFO')
+        row = layout.row()
         row.label(text="Workflow")
+        sub = row.row(align=True)
         for style, name in PRESET_STYLES:
-            op = row.operator(DESSIN_OT_apply_preset.bl_idname, text=name, depress=(now == style))
+            op = sub.operator(DESSIN_OT_apply_preset.bl_idname, text=name, depress=(now == style))
             op.style = style
+        wfp.draw_custom_buttons(sub, self, now)
+        wfp.draw_conflicts(layout, wfp.current_values(self))
         if now != 'BLENDER':
             self._draw_quick_type_hint(layout)
 
@@ -885,6 +899,12 @@ class DESSIN_AP_prefs(bpy.types.AddonPreferences):
         col.prop(self, "curve_points")
         col.prop(self, "light_preview")
         col.prop(self, "enter_last")
+        row = col.row(align=True)
+        row.prop(self, "dyn_input")
+        from .dyn_input import user_dyn_kmi
+        kmi = user_dyn_kmi()                 # raccourci : aucun par défaut (F12 lance le rendu dans Blender)
+        if kmi is not None:
+            row.prop(kmi, "type", text="", full_event=True)
         col.prop(self, "esc_deselect")
         col.prop(self, "auto_idle")
 
@@ -900,6 +920,7 @@ class DESSIN_AP_prefs(bpy.types.AddonPreferences):
         col.prop(self, "gumball_line")
         col.prop(self, "gumball_reach")
         col.prop(self, "gumball_snap_from")
+        col.prop(self, "dyn_scale")
         col.label(text="Size: Gizmo panel, Wanderer tab of the sidebar.")
 
     def _draw_toolbar(self, layout):
@@ -967,6 +988,14 @@ class DESSIN_AP_prefs(bpy.types.AddonPreferences):
         layout.label(text="Shortcuts: click a field, then press the key (Backspace over a field: clear). "
                           "They switch to the tool from the 3D viewport.")
         flt = self.search.strip().lower()
+        if not flt or flt in "dynamic input":
+            from .dyn_input import user_dyn_kmi
+            kmi = user_dyn_kmi()
+            if kmi is not None:
+                box = layout.box()
+                line = box.split(factor=0.4)
+                line.label(text="Dynamic Input")
+                line.prop(kmi, "type", text="", full_event=True)
         for section, tools in shortcut_tools():
             rows = [(lab, tid) for lab, tid in tools if flt in lab.lower() or flt in section.lower()]
             if not rows:

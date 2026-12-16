@@ -4,7 +4,7 @@ import bpy
 import gpu
 import math
 import numpy as np
-from bpy_extras.view3d_utils import region_2d_to_origin_3d, region_2d_to_vector_3d
+from .view3d_safe import region_2d_to_origin_3d, region_2d_to_vector_3d
 from gpu_extras.batch import batch_for_shader
 from mathutils import Vector, geometry
 
@@ -315,6 +315,13 @@ class DESSIN_OT_divide(bpy.types.Operator):
     length: bpy.props.FloatProperty(name="Length", default=0.1, min=1e-5, subtype='DISTANCE')
     ends: bpy.props.BoolProperty(name="Include end points", default=True)
 
+    def cancel(self, context):
+        """Blender arrête la commande lui-même (fichier chargé, fenêtre fermée) : on retire ce qu'elle dessine."""
+        try:
+            self.finish_modal(context)
+        except (ReferenceError, AttributeError, RuntimeError, ValueError, TypeError):
+            pass
+
     @classmethod
     def poll(cls, context):
         return context.mode == 'OBJECT' and context.area is not None and context.area.type == 'VIEW_3D'
@@ -388,14 +395,15 @@ class DESSIN_OT_divide(bpy.types.Operator):
             return {'CANCELLED'}
         if (t in {'RET', 'NUMPAD_ENTER', 'SPACE', 'LEFTMOUSE'}) and v == 'PRESS':
             if self._typed:
-                try:
-                    x = float(self._typed)
-                    if self.mode == 'COUNT':
-                        self.count = max(2, min(500, int(x)))
-                    else:
-                        self.length = max(1e-5, x * unit_scale_of(context))
-                except ValueError:
-                    pass
+                if self.mode == 'COUNT':
+                    try:
+                        self.count = max(2, min(500, int(self._typed)))
+                    except ValueError:
+                        pass
+                else:
+                    x = _typed_len(self._typed, context)
+                    if x is not None:
+                        self.length = max(1e-5, x)
             self.finish_modal(context)
             res = self.execute(context)
             _idle_later()
@@ -420,19 +428,20 @@ class DESSIN_OT_divide(bpy.types.Operator):
             self.ends = not self.ends
         elif t == 'BACK_SPACE':
             self._typed = self._typed[:-1]
-        elif event.unicode and event.unicode in "0123456789.":
-            self._typed += event.unicode
+        elif event.unicode and (event.unicode.isdigit() if self.mode == 'COUNT' else _typing_add(self._typed, event.unicode) is not None):
+            self._typed = self._typed + event.unicode if self.mode == 'COUNT' else _typing_add(self._typed, event.unicode)
         else:
             return {'PASS_THROUGH'}
         if self._typed:
-            try:
-                x = float(self._typed)
-                if self.mode == 'COUNT':
-                    self.count = max(2, min(500, int(x)))
-                else:
-                    self.length = max(1e-5, x * unit_scale_of(context))
-            except ValueError:
-                pass
+            if self.mode == 'COUNT':
+                try:
+                    self.count = max(2, min(500, int(self._typed)))
+                except ValueError:
+                    pass
+            else:
+                x = _typed_len(self._typed, context)       # 2,5 comme 2.5 ; 10' 6" en impérial
+                if x is not None:
+                    self.length = max(1e-5, x)
         self._pts = self.points(context)
         self.status(context)
         return {'RUNNING_MODAL'}
@@ -543,13 +552,30 @@ def unit_scale_of(context):
         return 1.0
 
 
+def _typing_add(typed, ch):
+    from .units_text import typing_add
+    return typing_add(typed, ch)
+
+
+def _typed_len(text, context):
+    """Longueur tapée -> unités Blender (virgule décimale, pieds et pouces), ou None."""
+    from .core import typed_length
+    try:
+        return typed_length(text, unit_scale_of(context))
+    except (ValueError, TypeError, AttributeError):
+        return None
+
+
 def unit_text(context, value):
     """Longueur (unités Blender) écrite dans l'unité affichée de la scène : « 6 mm »."""
     try:
         f, label = unit_info(context.scene)
     except AttributeError:
         f, label = 1.0, ""
-    return f"{value / (f or 1.0):.4g}" + (f" {label}" if label else "")
+    from .units_text import fixed
+    txt = fixed(value / (f or 1.0), 4)
+    txt = txt.rstrip("0").rstrip(".") if "." in txt else txt          # 12345 mm, 2.5 mm (pas 1.234e+04)
+    return txt + (f" {label}" if label else "")
 
 
 # --------------------------------------------------------------------------
@@ -557,6 +583,17 @@ def unit_text(context, value):
 # --------------------------------------------------------------------------
 
 CORNER_STATE = {"fillet": 0.05, "chamfer": 0.05}
+
+
+def corner_need(prev, p, nxt, r, chamfer):
+    """Longueur prise sur chaque côté par un congé de rayon r (ou un chanfrein à r) à l'angle prev-p-nxt, ou None."""
+    u, w = prev - p, nxt - p
+    if u.length < 1e-9 or w.length < 1e-9:
+        return None
+    th = math.acos(max(-1.0, min(1.0, u.normalized().dot(w.normalized()))))
+    if th < 1e-9:
+        return None
+    return r if chamfer else r / math.tan(th / 2.0)
 
 
 def corner_points(prev, p, nxt, r, chamfer, dmax_prev, dmax_next):
@@ -570,7 +607,8 @@ def corner_points(prev, p, nxt, r, chamfer, dmax_prev, dmax_next):
     u = u / lu
     w = w / lw
     th = math.acos(max(-1.0, min(1.0, u.dot(w))))          # angle intérieur
-    if th > math.pi - math.radians(8.0) or th < 0.05:
+    # (angle presque plat : laissé tel quel ; une pointe très aiguë, elle, s'arrondit si ses côtés sont assez longs)
+    if th > math.pi - math.radians(0.5) or th < 1e-3:
         return None
     d = r if chamfer else r / math.tan(th / 2.0)
     d = min(d, dmax_prev, dmax_next)
@@ -584,7 +622,7 @@ def corner_points(prev, p, nxt, r, chamfer, dmax_prev, dmax_next):
     c = p + (u + w).normalized() * (rr / math.sin(th / 2.0))
     va, vb = a - c, b - c
     phi = math.pi - th
-    n = max(2, int(math.ceil(math.degrees(phi) / 2.5)))      # pas de 2,5° : écart à l'arc idéal sous 0,03 % du rayon
+    n = max(2, int(math.ceil(math.degrees(phi) / 1.5)))      # pas de 1,5° : écart à l'arc idéal sous 0,01 % du rayon
     sp = math.sin(phi)
     pts = []
     for i in range(n + 1):
@@ -594,7 +632,7 @@ def corner_points(prev, p, nxt, r, chamfer, dmax_prev, dmax_next):
     return pts
 
 
-def round_path(P, closed, r, chamfer, only=None):
+def round_path_ex(P, closed, r, chamfer, only=None):
     """Arrondit (ou chanfreine) les angles d'un contour. P : liste de Vector. Retourne (points, nombre d'angles traités)."""
     pts = [Vector(p) for p in P]
     if only is None:                       # points consécutifs confondus : l'angle ne serait pas vu
@@ -610,22 +648,43 @@ def round_path(P, closed, r, chamfer, only=None):
         a, b, c = pts[(i - 1) % n], pts[i], pts[(i + 1) % n]
         if r > 1e-9 and corner_points(a, b, c, r, chamfer, 1e18, 1e18) is not None:
             todo[i] = True
-    out = []
+    # dans l'ordre du tracé, comme AutoCAD et Rhino : un angle est arrondi si la place laissée sur ses deux côtés par
+    # les angles déjà traités suffit ; sinon il reste vif (jamais un rayon plus petit que celui demandé, sans prévenir)
+    nseg = n if closed else n - 1
+    seg_len = [(pts[(k + 1) % n] - pts[k]).length for k in range(nseg)]
+    used_start = [0.0] * nseg              # longueur prise au début du segment k (par l'angle k)
+    used_end = [0.0] * nseg                # longueur prise à la fin du segment k (par l'angle k + 1)
+    res_at = {}
     count = 0
-    for i in range(n):
-        if i not in todo:
-            out.append(pts[i])
-            continue
+    skipped = 0
+    for i in sorted(todo):
         a, b, c = pts[(i - 1) % n], pts[i], pts[(i + 1) % n]
-        la, lc = (a - b).length, (c - b).length
-        ma = la * 0.5 if (i - 1) % n in todo else la
-        mc = lc * 0.5 if (i + 1) % n in todo else lc
-        res = corner_points(a, b, c, r, chamfer, ma, mc)
+        sa, sb = (i - 1) % n, i % n         # segments a-b et b-c
+        need = corner_need(a, b, c, r, chamfer) or 0.0
+        tol = 1e-7 * max(seg_len[sa], seg_len[sb], 1.0)
+        if need > seg_len[sa] - used_start[sa] + tol or need > seg_len[sb] - used_end[sb] + tol:
+            skipped += 1
+            continue
+        res = corner_points(a, b, c, r, chamfer, seg_len[sa], seg_len[sb])
         if res:
-            out.extend(res)
+            res_at[i] = res
+            used_end[sa] = need
+            used_start[sb] = need
             count += 1
-        else:
-            out.append(b)
+    out = []
+    for i in range(n):
+        for q in (res_at[i] if i in res_at else (pts[i],)):
+            # (deux congés qui se touchent, ou un congé qui finit au bout d'une ligne : un seul point, pas un segment nul)
+            if not out or (q - out[-1]).length > 1e-9 * max(1.0, q.length):
+                out.append(q)
+    if closed and len(out) > 2 and (out[0] - out[-1]).length <= 1e-9 * max(1.0, out[0].length):
+        out.pop()
+    return out, count, skipped
+
+
+def round_path(P, closed, r, chamfer, only=None):
+    """Arrondit (ou chanfreine) les angles d'un contour : (points, nombre d'angles traités). Voir round_path_ex."""
+    out, count, _skipped = round_path_ex(P, closed, r, chamfer, only)
     return out, count
 
 
@@ -679,6 +738,48 @@ def join_corner(PA, PB):
     return pts, len(A2) - 1
 
 
+def join_parallel(PA, PB):
+    """Congé de deux lignes parallèles : un demi-cercle dont le diamètre est l'écart entre elles, comme un raccord de
+    lignes parallèles en DAO (le rayon demandé n'intervient pas). L'arc part du bout qui dépasse le plus ; l'autre ligne
+    est prolongée jusqu'à l'arc. Retourne les points (une polyligne) ou None si les lignes ne sont pas parallèles."""
+    A = [Vector(p) for p in PA]
+    B = [Vector(p) for p in PB]
+    if len(A) < 2 or len(B) < 2:
+        return None
+    best = None
+    for fa in (False, True):
+        for fb in (False, True):
+            d = ((A[0] if fa else A[-1]) - (B[0] if fb else B[-1])).length
+            if best is None or d < best[0]:
+                best = (d, fa, fb)
+    _d, fa, fb = best
+    A2 = A[::-1] if fa else A            # le bout choisi de A en dernier
+    B2 = B if fb else B[::-1]            # le bout choisi de B en premier
+    da = A2[-1] - A2[-2]
+    db = B2[0] - B2[1]
+    if da.length < 1e-9 or db.length < 1e-9:
+        return None
+    da.normalize()
+    db.normalize()
+    if da.cross(db).length > 1e-6 or da.dot(db) <= 0.0:
+        return None                      # pas parallèles, ou bouts tournés l'un vers l'autre
+    w = B2[0] - A2[-1]
+    wp = w - da * w.dot(da)              # écart entre les deux droites
+    if wp.length < 1e-7 * max(1.0, w.length, (A2[-1] - A2[-2]).length):
+        return None                      # alignées : pas de demi-cercle possible
+    if w.dot(da) > 0.0:                  # B dépasse : l'arc part de B, A est prolongée
+        res = join_parallel(B2[::-1], A2[::-1])
+        return res[::-1] if res else None
+    E = A2[-1] + wp                      # pied de l'arc sur la droite de B
+    if (B2[1] - E).dot(da) >= -1e-9:
+        return None                      # B serait entièrement retirée
+    r = wp.length * 0.5
+    c = A2[-1] + wp * 0.5
+    n = 120                              # pas de 1,5°, comme les congés
+    arc = [c - wp * (0.5 * math.cos(math.pi * i / n)) + da * (r * math.sin(math.pi * i / n)) for i in range(1, n)]
+    return A2 + arc + [E] + B2[1:]
+
+
 class DessinCornerRound(bpy.types.Operator):
     """Base de Fillet Curve / Chamfer Curve (classe non enregistrée)."""
     bl_options = {'REGISTER', 'UNDO'}
@@ -688,6 +789,13 @@ class DessinCornerRound(bpy.types.Operator):
     TITLE = "Fillet Curve"
 
     radius: bpy.props.FloatProperty(name="Radius", default=0.05, min=0.0, max=1000.0, precision=5, subtype='DISTANCE')
+
+    def cancel(self, context):
+        """Blender arrête la commande lui-même (fichier chargé, fenêtre fermée) : on retire ce qu'elle dessine."""
+        try:
+            self.finish_modal(context)
+        except (ReferenceError, AttributeError, RuntimeError, ValueError, TypeError):
+            pass
 
     @classmethod
     def poll(cls, context):
@@ -726,24 +834,37 @@ class DessinCornerRound(bpy.types.Operator):
             hit = join_corner(items[0][1][0][0], items[1][1][0][0])
             if hit is not None:
                 pts, k = hit
-                out, cnt = round_path(pts, False, r, self.CHAMFER, only={k})
-                return {"join": True, "results": [(items[0][0], [(out, False)])], "count": max(cnt, 1), "remove": [items[1][0]]}
-        results, total = [], 0
+                out, cnt, sk = round_path_ex(pts, False, r, self.CHAMFER, only={k})
+                if r > 1e-9 and cnt == 0:
+                    # rayon trop grand pour ces deux lignes : rien n'est changé (AutoCAD refuse aussi), plutôt qu'un angle vif
+                    # annoncé comme « joint »
+                    return {"join": True, "results": [], "count": 0, "remove": [], "skipped": max(sk, 1)}
+                return {"join": True, "results": [(items[0][0], [(out, False)])], "count": max(cnt, 1), "remove": [items[1][0]],
+                        "skipped": sk}
+            elif not self.CHAMFER:
+                pts = join_parallel(items[0][1][0][0], items[1][1][0][0])
+                if pts is not None:          # lignes parallèles : demi-cercle (un chanfrein n'y a pas de sens)
+                    return {"join": True, "results": [(items[0][0], [(pts, False)])], "count": 1, "remove": [items[1][0]],
+                            "skipped": 0}
+        results, total, skipped = [], 0, 0
         for o, paths in items:
             new, cnt = [], 0
             for P, closed in paths:
-                out, c = round_path(P, closed, r, self.CHAMFER)
+                out, c, sk = round_path_ex(P, closed, r, self.CHAMFER)
                 new.append((out, closed))
                 cnt += c
+                skipped += sk
             if cnt:
                 results.append((o, new))
                 total += cnt
-        return {"join": False, "results": results, "count": total, "remove": []}
+        return {"join": False, "results": results, "count": total, "remove": [], "skipped": skipped}
 
     def status(self, context):
         typed = f"  [typed: {self._typed}]" if self._typed else ""
         pl = self._plan
         what = ("corner joined" if pl["join"] else f"{pl['count']} corner(s)") if pl["count"] else "no corner"
+        if pl.get("skipped"):
+            what += f", {pl['skipped']} too short for this {self.WORD} (left sharp)"
         txt = (f"{self.TITLE} : {self.WORD} {unit_text(context, self.radius)}{typed}  ({what})   |   Up/Down or wheel: change   digits: type a value   "
                f"Enter/click: validate   Esc: cancel")
         try:
@@ -773,7 +894,8 @@ class DessinCornerRound(bpy.types.Operator):
                         + " (click them, then Enter)" + ("   (Bezier / NURBS curves are not supported)" if skipped else ""))
             return {'CANCELLED'}
         self._items = items
-        self.radius = max(CORNER_STATE[self.KEY], 1e-5)
+        # rayon mémorisé en mètres (5 cm au premier usage) : même taille réelle quelle que soit l'unité du fichier
+        self.radius = max(CORNER_STATE.get(self.KEY + "_m", 0.05) / (context.scene.unit_settings.scale_length or 1.0), 1e-9)
         self._typed = ""
         self.refresh(context)
         self._h = bpy.types.SpaceView3D.draw_handler_add(self.draw_preview, (), 'WINDOW', 'POST_VIEW')
@@ -814,12 +936,12 @@ class DessinCornerRound(bpy.types.Operator):
             return {'CANCELLED'}
         if t in {'RET', 'NUMPAD_ENTER', 'SPACE', 'LEFTMOUSE'} and v == 'PRESS':
             if self._typed:
-                try:
-                    self.radius = max(0.0, float(self._typed) * unit_scale_of(context))
-                except ValueError:
-                    pass
+                x = _typed_len(self._typed, context)
+                if x is not None:
+                    self.radius = max(0.0, x)
             self.finish_modal(context)
-            CORNER_STATE[self.KEY] = max(self.radius, 1e-5)
+            CORNER_STATE[self.KEY] = max(self.radius, 1e-9)
+            CORNER_STATE[self.KEY + "_m"] = CORNER_STATE[self.KEY] * (context.scene.unit_settings.scale_length or 1.0)
             res = self.execute(context)
             _idle_later()
             return res
@@ -835,15 +957,14 @@ class DessinCornerRound(bpy.types.Operator):
             self.radius = max(1e-5, self.radius * (1.1 if step > 0 else 1 / 1.1))
         elif t == 'BACK_SPACE':
             self._typed = self._typed[:-1]
-        elif event.unicode and event.unicode in "0123456789.":
-            self._typed += event.unicode
+        elif event.unicode and _typing_add(self._typed, event.unicode) is not None:
+            self._typed = _typing_add(self._typed, event.unicode)
         else:
             return {'PASS_THROUGH'}
         if self._typed:
-            try:
-                self.radius = max(0.0, float(self._typed) * unit_scale_of(context))
-            except ValueError:
-                pass
+            x = _typed_len(self._typed, context)           # 2,5 comme 2.5 (et non 25) ; pieds et pouces en impérial
+            if x is not None:
+                self.radius = max(0.0, x)
         self.refresh(context)
         self.status(context)
         return {'RUNNING_MODAL'}
@@ -905,9 +1026,14 @@ class DessinCornerRound(bpy.types.Operator):
         keep.select_set(True)
         context.view_layer.objects.active = keep
         msg = "Corner joined" if plan["join"] else f"{plan['count']} corner(s) processed"
-        if skipped:
+        if plan.get("skipped"):
+            msg += f"  ({plan['skipped']} too short for this {self.WORD}: left sharp)"
+            self.report({'WARNING'}, msg)
+            msg = None
+        if skipped and msg is not None:
             msg += f"  ({skipped} Bezier / NURBS or surface object(s) ignored)"
-        self.report({'INFO'}, msg)
+        if msg:
+            self.report({'INFO'}, msg)
         return {'FINISHED'}
 
 

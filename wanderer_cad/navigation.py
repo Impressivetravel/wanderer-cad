@@ -5,6 +5,7 @@ import math
 import time
 from mathutils import Quaternion
 
+from .core import tag_view
 from .core import LAST_VIEW3D, pref, shift_held_set
 from .drawing import find_window_region
 from .selection import _SUBOBJ
@@ -356,7 +357,7 @@ class DESSIN_OT_trackpad_pan(bpy.types.Operator):
         dy = event.mouse_y - event.mouse_prev_y
         if dx or dy:
             try:
-                from bpy_extras.view3d_utils import region_2d_to_location_3d
+                from .view3d_safe import region_2d_to_location_3d
                 c = (region.width / 2.0, region.height / 2.0)
                 p0 = region_2d_to_location_3d(region, rv3d, c, rv3d.view_location)
                 p1 = region_2d_to_location_3d(region, rv3d, (c[0] + dx, c[1] + dy), rv3d.view_location)
@@ -526,6 +527,7 @@ def tool_cursor_watch(context):
 
 class DESSIN_OT_mouse_track(bpy.types.Operator):
     """Suit la souris au-dessus des boutons de la barre du bas / de la ligne de commande (survol, info-bulles) quand aucun outil n'est armé."""
+    bl_description = "Follows the mouse over the bottom bar and the command line (hover, tooltips)"
     bl_idname = "dessin.mouse_track"
     bl_label = "Track the mouse over the bar"
     bl_options = {'INTERNAL'}
@@ -554,10 +556,10 @@ class DESSIN_OT_mouse_track(bpy.types.Operator):
                 _CMD.setdefault("mouse_org", {})[ptr] = (region.x, region.y)
                 _CMD.setdefault("mouse_t", {})[ptr] = time.monotonic()
                 hot[ptr] = True
-                area.tag_redraw()
+                tag_view(area)
             elif hot.pop(ptr, False):        # la souris vient de quitter la barre : on efface le survol
                 _CMD["mouse"].pop(ptr, None)
-                area.tag_redraw()
+                tag_view(area)
         except (AttributeError, ReferenceError, RuntimeError):
             pass
         return {'CANCELLED', 'PASS_THROUGH'}
@@ -857,6 +859,7 @@ _GRS_KEYMAPS = []   # (keymap, item) enregistrés dans la configuration « addon
 
 class DESSIN_OT_grs_key(bpy.types.Operator):
     """G / R / S depuis le keymap des outils du Toolkit : prioritaire sur les raccourcis de Blender (mode Objet compris)."""
+    bl_description = "G / R / S from the toolkit tools: Move, Rotate or Scale"
     bl_idname = "dessin.grs_key"
     bl_label = "Switch to Move / Rotate / Scale tool"
     bl_options = {'INTERNAL'}
@@ -870,6 +873,9 @@ class DESSIN_OT_grs_key(bpy.types.Operator):
     def invoke(self, context, event):
         if not pref("remap_grs") or context.mode not in {'OBJECT', 'EDIT_MESH'} or event.ctrl or event.alt or event.shift or event.oskey:
             return {'PASS_THROUGH'}
+        from .core import toolbar_blender
+        if toolbar_blender(context.area, context.screen):
+            return {'PASS_THROUGH'}          # (vue aux outils de Blender : G / R / S de Blender)
         try:
             bpy.ops.wm.tool_set_by_id(name=self.tool)
         except RuntimeError:
@@ -1049,6 +1055,13 @@ class DESSIN_OT_zoom_target(bpy.types.Operator):
     bl_description = "Click the target point, then move out and click for the size of the area to see. A single click centers the view on the point"
     bl_options = {'INTERNAL'}
 
+    def cancel(self, context):
+        """Blender arrête la commande lui-même (fichier chargé, fenêtre fermée) : on retire ce qu'elle dessine."""
+        try:
+            self._end(context)
+        except (ReferenceError, AttributeError, RuntimeError, ValueError, TypeError):
+            pass
+
     @classmethod
     def poll(cls, context):
         return context.area is not None and context.area.type == 'VIEW_3D'
@@ -1160,7 +1173,7 @@ def px_scale_nav():
 def _center_view_on(region, x, y):
     """Centre la vue sur le point de l'écran (x, y), sans changer le zoom : sur la surface visée s'il y en a une,
     sinon à la profondeur du centre de la vue."""
-    from bpy_extras.view3d_utils import region_2d_to_location_3d, region_2d_to_vector_3d, region_2d_to_origin_3d
+    from .view3d_safe import region_2d_to_location_3d, region_2d_to_vector_3d, region_2d_to_origin_3d
     rv3d = region.data
     ctx = bpy.context
     org = region_2d_to_origin_3d(region, rv3d, (x, y))

@@ -5,14 +5,14 @@ import bpy
 import gpu
 import math
 import numpy as np
-from bpy_extras.view3d_utils import region_2d_to_origin_3d, region_2d_to_vector_3d
+from .view3d_safe import region_2d_to_origin_3d, region_2d_to_vector_3d
 from gpu_extras.batch import batch_for_shader
 from mathutils import Matrix, Vector, geometry
 
 from .core import (
-    has_lt, obj_visible,
+    has_lt, mesh_co, obj_visible,
     AXES3, IDLE_TOOL, TAU, idle_tool_id, alt_left_navigates, copy_held, copy_key_name, copy_mod_event, copy_shift, copy_update, lock_held,
-    lock_key_name, pref,
+    lock_key_name, pref, unit_info,
 )
 from .snapping import _BBOX, _GEOM, _geom_ver, edit_selection
 from .linetypes import base_wire_world
@@ -275,8 +275,7 @@ def boundary_world(o):
     if hit is not None and hit[0] == key:
         return hit[1]
     nv = len(me.vertices)
-    co = np.empty(nv * 3, dtype=np.float32)
-    me.vertices.foreach_get('co', co)
+    co = mesh_co(me)
     W = co.reshape(-1, 3).astype(np.float64) @ mwn[:3, :3].T + mwn[:3, 3]
     if free:
         fa = np.array([f[1] for f in free], dtype=np.int64)
@@ -385,8 +384,7 @@ def _definition_geom(obj, dg):
             nv = len(me.vertices)
             if nv:
                 Wn = np.array(W, dtype=np.float64)
-                co = np.empty(nv * 3, dtype=np.float32)
-                me.vertices.foreach_get('co', co)
+                co = mesh_co(me)
                 P.append(co.reshape(-1, 3).astype(np.float64) @ Wn[:3, :3].T + Wn[:3, 3])
                 ne = len(me.edges)
                 if ne:
@@ -430,7 +428,7 @@ def object_hit_box(obj, dg, persp, region, rect, crossing):
     return object_hit_shape(obj, dg, persp, region,
                             lambda sx, sy: (sx >= xmin) & (sx <= xmax) & (sy >= ymin) & (sy <= ymax),
                             lambda ax, ay, bx, by: _segments_hit_rect(ax, ay, bx, by, xmin, ymin, xmax, ymax),
-                            crossing)
+                            crossing, rect)
 
 
 def points_in_poly(px_, py_, poly):
@@ -481,7 +479,7 @@ def segments_hit_poly(ax, ay, bx, by, poly):
     return res
 
 
-def object_hit_shape(obj, dg, persp, region, inside_fn, seg_fn, crossing):
+def object_hit_shape(obj, dg, persp, region, inside_fn, seg_fn, crossing, rect_hint=None):
     """L'objet est-il entièrement dans la forme (fenêtre) ou touché par elle (capture) ?
     inside_fn(sx, sy) : points dans la forme ; seg_fn(ax, ay, bx, by) : segments qui en coupent le contour."""
     mw = np.array(obj.matrix_world, dtype=np.float64)
@@ -497,7 +495,12 @@ def object_hit_shape(obj, dg, persp, region, inside_fn, seg_fn, crossing):
             edges = E0
     elif obj.type in {'MESH', 'CURVE'} and has_lt(obj) and base_wire_world(obj) is not None:
         pts, edges = base_wire_world(obj)          # trait à tirets : on le touche aussi entre deux tirets
-    elif obj.type in {'MESH', 'CURVE', 'SURFACE', 'FONT', 'META'}:
+    elif obj.type == 'MESH':
+        L, Ef = _mesh_local_geom(obj, dg)
+        if L is not None:
+            pts = L.astype(np.float64) @ mw[:3, :3].T + mw[:3, 3]
+            edges = Ef                     # (fonction : les arêtes ne sont lues que si la capture en a besoin)
+    elif obj.type in {'CURVE', 'SURFACE', 'FONT', 'META'}:
         try:
             ev = obj.evaluated_get(dg)
             me = ev.to_mesh()
@@ -507,8 +510,7 @@ def object_hit_shape(obj, dg, persp, region, inside_fn, seg_fn, crossing):
             try:
                 nv = len(me.vertices)
                 if nv:
-                    co = np.empty(nv * 3, dtype=np.float32)
-                    me.vertices.foreach_get('co', co)
+                    co = mesh_co(me)
                     pts = co.reshape(-1, 3).astype(np.float64) @ mw[:3, :3].T + mw[:3, 3]
                     ne = len(me.edges)
                     if ne:
@@ -525,13 +527,73 @@ def object_hit_shape(obj, dg, persp, region, inside_fn, seg_fn, crossing):
         return bool(inside.all())
     if inside.any():
         return True
-    if edges is not None:
+    if callable(edges):
+        edges = edges()
+    if edges is not None and len(edges):
         a, b = edges[:, 0], edges[:, 1]
         good = ok[a] & ok[b]
+        if rect_hint is not None:
+            # aucun point n'est dans la boîte : seule une arête dont les deux bouts sont de part et d'autre peut la couper
+            xmin, ymin, xmax, ymax = rect_hint
+            code = ((sx < xmin).astype(np.int8) | ((sx > xmax).astype(np.int8) << 1)
+                    | ((sy < ymin).astype(np.int8) << 2) | ((sy > ymax).astype(np.int8) << 3))
+            good &= (code[a] & code[b]) == 0
         if good.any():
             a, b = a[good], b[good]
             return bool(seg_fn(sx[a], sy[a], sx[b], sy[b]).any())
     return False
+
+
+_MESH_GEOM = {"epoch": None, "d": {}, "n": 0}
+_MESH_GEOM_MAX = 6_000_000           # points gardés au plus (au-delà, on vide : environ 200 Mo au maximum)
+
+
+def _mesh_local_geom(obj, dg):
+    """(points locaux de l'objet maillage évalué, fonction qui renvoie ses arêtes) gardés tant qu'aucune forme ni position
+    ne change dans la scène. Lu directement dans le maillage évalué (sans copie to_mesh) : dans une scène de milliers d'objets,
+    une sélection par boîte ne relit plus des millions de points et d'arêtes à chaque fois."""
+    ep = _GEOM["epoch"]
+    if _MESH_GEOM["epoch"] != ep or _MESH_GEOM["n"] > _MESH_GEOM_MAX:
+        _MESH_GEOM["epoch"], _MESH_GEOM["d"], _MESH_GEOM["n"] = ep, {}, 0
+    key = obj.as_pointer()
+    got = _MESH_GEOM["d"].get(key)
+    if got is not None:
+        return got[0], (lambda g=got: _mesh_edges(obj, dg, g))
+    try:
+        me = obj.evaluated_get(dg).data
+        nv = len(me.vertices)
+    except (RuntimeError, ReferenceError, AttributeError):
+        return None, None
+    if not nv:
+        return None, None
+    co = np.empty(nv * 3, dtype=np.float32)
+    try:
+        me.attributes['position'].data.foreach_get('vector', co)
+    except (KeyError, RuntimeError, TypeError, AttributeError):
+        me.vertices.foreach_get('co', co)
+    got = [co.reshape(-1, 3), None]
+    _MESH_GEOM["d"][key] = got
+    _MESH_GEOM["n"] += nv
+    return got[0], (lambda g=got: _mesh_edges(obj, dg, g))
+
+
+def _mesh_edges(obj, dg, got):
+    if got[1] is None:
+        try:
+            me = obj.evaluated_get(dg).data
+            ne = len(me.edges)
+            e = np.empty(ne * 2, dtype=np.int32)
+            if ne:
+                try:
+                    me.attributes['.edge_verts'].data.foreach_get('value', e)
+                except (KeyError, RuntimeError, TypeError, AttributeError):
+                    me.edges.foreach_get('vertices', e)
+            got[1] = e.reshape(-1, 2)
+            if len(got[1]) and got[1].max(initial=0) >= len(got[0]):
+                got[1] = np.zeros((0, 2), dtype=np.int32)       # (maillage changé entre-temps : on n'en tient pas compte)
+        except (RuntimeError, ReferenceError, AttributeError):
+            return None
+    return got[1]
 
 
 def redraw_region(op):
@@ -665,8 +727,7 @@ def _wire_pick_before(context, area, region, rv3d, mx, my, ro, rdir, max_dist, s
                 if me is None or len(me.polygons) or not len(me.edges):
                     continue
                 nv = len(me.vertices)
-                co = np.empty(nv * 3, dtype=np.float32)
-                me.vertices.foreach_get('co', co)
+                co = mesh_co(me)
                 e = np.empty(len(me.edges) * 2, dtype=np.int32)
                 me.edges.foreach_get('vertices', e)
             finally:
@@ -1208,7 +1269,7 @@ def subobject_hit(context, area, region, mx, my):
     Sommet à moins de 12 px, sinon arête à moins de 8 px, sinon la face visée. Les indices sont ceux du maillage d'origine
     (la cage d'une SubD, pas la surface lisse)."""
     from mathutils.bvhtree import BVHTree
-    from bpy_extras.view3d_utils import location_3d_to_region_2d
+    from .view3d_safe import location_3d_to_region_2d
     rv3d = region_rv3d(region, area)
     if rv3d is None:
         return None
@@ -1341,8 +1402,7 @@ def subobject_box(context, area, region, inside_fn):
         nv = len(me.vertices)
         if nv == 0 or nv > 300000:
             continue
-        co = np.empty(nv * 3, dtype=np.float32)
-        me.vertices.foreach_get('co', co)
+        co = mesh_co(me)
         mw = np.array(obj.matrix_world, dtype=np.float64)
         W = co.reshape(-1, 3).astype(np.float64) @ mw[:3, :3].T + mw[:3, 3]
         sx, sy, ok = _project_region(W, persp, region)
@@ -1609,6 +1669,7 @@ def deselect_current_mode(context):
 
 class DESSIN_OT_esc_select(bpy.types.Operator):
     """Échap dans la vue 3D, sans commande en cours : retour à l'outil Select et désélection (objets ou éléments en édition)."""
+    bl_description = "Esc in the 3D view with no command running: back to the Select tool and deselect"
     bl_idname = "dessin.esc_select"
     bl_label = "Back to Select"
     bl_options = {'INTERNAL'}
@@ -1732,7 +1793,7 @@ def select_objects_shape(context, area, region, inside_fn, seg_fn, crossing, eve
             if q == 'in':
                 hit.append(obj)
                 continue
-        if object_hit_shape(obj, dg, persp, region, inside_fn, seg_fn, crossing):
+        if object_hit_shape(obj, dg, persp, region, inside_fn, seg_fn, crossing, rect):
             hit.append(obj)
     if not (event.shift or event.ctrl):
         keep = {o.as_pointer() for o in hit}
@@ -1784,6 +1845,13 @@ class DESSIN_OT_selection_boite(bpy.types.Operator):
                       "Shift: add, Ctrl/Cmd: remove), drag an object to move it in the view plane. "
                       "Ctrl/Cmd+Shift+drag: enters Edit Mode with the visible vertices of every object in the area selected")
     bl_options = {'REGISTER', 'UNDO'}
+
+    def cancel(self, context):
+        """Blender arrête la commande lui-même (fichier chargé, fenêtre fermée) : on retire ce qu'elle dessine."""
+        try:
+            self.cleanup()
+        except (ReferenceError, AttributeError, RuntimeError, ValueError, TypeError):
+            pass
 
     @classmethod
     def poll(cls, context):
@@ -1951,7 +2019,14 @@ class DESSIN_OT_selection_boite(bpy.types.Operator):
         tag = "Copy" if getattr(self, "copy_flag", False) else "Move"
         if tag == "Copy" and getattr(self, "edit_mode", False) and copy_shift() and not getattr(self, "ctrl_copy", False):
             tag = "Extrude"                             # (3ds Max : Maj + glisser des arêtes ou des faces)
-        return (f"{tag}: {d.x:.3f}, {d.y:.3f}, {d.z:.3f}   |   {copy_key_name()}: copy   {lock_key_name()}: keep dominant axis"
+        try:                                            # dans l'unité affichée de la scène (50 cm, pas 0.500)
+            f, lab = unit_info(bpy.context.scene)
+        except (AttributeError, TypeError):
+            f, lab = 1.0, ""
+        from .units_text import num_text
+        f = f or 1.0
+        txt = ", ".join(num_text(c / f, 3) for c in (d.x, d.y, d.z)) + (f" {lab}" if lab else "")
+        return (f"{tag}: {txt}   |   {copy_key_name()}: copy   {lock_key_name()}: keep dominant axis"
                 "   Esc: cancel")
 
     def move_to(self, context, cx, cy, shift):
@@ -2159,6 +2234,13 @@ def draw_lasso_cb(op):
 class _SelShapeBase:
     """Base commune (non enregistrée) du Lasso et de Select Box : un opérateur enregistré ne doit jamais hériter d'un autre."""
 
+    def cancel(self, context):
+        """Blender arrête la commande lui-même (fichier chargé, fenêtre fermée) : on retire ce qu'elle dessine."""
+        try:
+            self.cleanup()
+        except (ReferenceError, AttributeError, RuntimeError, ValueError, TypeError):
+            pass
+
     @classmethod
     def poll(cls, context):
         return (context.area is not None and context.area.type == 'VIEW_3D'
@@ -2312,6 +2394,13 @@ class DESSIN_OT_selection_cercle(bpy.types.Operator):
     bl_description = ("Paint a selection with a circular brush: everything the circle touches is selected while you drag "
                       "(Shift: add, Ctrl/Cmd: remove, mouse wheel: brush size). A simple click selects what is under the circle")
     bl_options = {'REGISTER', 'UNDO'}
+
+    def cancel(self, context):
+        """Blender arrête la commande lui-même (fichier chargé, fenêtre fermée) : on retire ce qu'elle dessine."""
+        try:
+            self.cleanup()
+        except (ReferenceError, AttributeError, RuntimeError, ValueError, TypeError):
+            pass
 
     @classmethod
     def poll(cls, context):

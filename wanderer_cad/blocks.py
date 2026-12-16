@@ -174,6 +174,11 @@ def explode_block(context, inst):
             mw = c.matrix_world.copy()
             c.parent = mapping[o.parent]
             c.matrix_world = mw
+    try:                                    # Boolean / Array / Mirror des objets éclatés : ils visent les objets éclatés
+        from .subd import _copy_history_links
+        _copy_history_links(mapping)
+    except (ImportError, RuntimeError, ReferenceError):
+        pass
     bpy.data.objects.remove(inst)
     return out
 

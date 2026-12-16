@@ -5,7 +5,7 @@ import bpy
 import json
 import math
 import numpy as np
-from bpy_extras.view3d_utils import region_2d_to_origin_3d, region_2d_to_vector_3d
+from .view3d_safe import region_2d_to_origin_3d, region_2d_to_vector_3d
 from mathutils import Matrix, Vector, geometry
 
 from .snapping import _geom_ver

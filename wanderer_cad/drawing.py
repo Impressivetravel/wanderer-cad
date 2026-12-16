@@ -7,7 +7,7 @@ import math
 import numpy as np
 import time
 from bpy.app.handlers import persistent
-from bpy_extras.view3d_utils import region_2d_to_origin_3d, region_2d_to_vector_3d
+from .view3d_safe import region_2d_to_origin_3d, region_2d_to_vector_3d
 from gpu_extras.batch import batch_for_shader
 from mathutils import Matrix, Vector
 
@@ -328,6 +328,11 @@ def draw_pixel_cb(op):
         gpu.state.blend_set('NONE')
     if getattr(op, "box", None) is not None:
         draw_box_cb(op)
+    try:
+        from .dyn_input import draw as dyn_draw
+        dyn_draw(op, bpy.context)                # Dynamic Input : champs, invite et options près du curseur
+    except (AttributeError, ReferenceError, TypeError, ValueError, KeyError):
+        pass
     if op.snap_screen is not None:
         draw_snap_marker(op.snap_screen[0], op.snap_screen[1], op.snap_kind)
 
@@ -1012,6 +1017,18 @@ def _on_undo_redo(*args):
     _LOD["pts"] = 0
     _LOD["pending"] = None
     _TIER["key"] = _TIER["box"] = None
+    try:
+        # formes paramétriques : leur boîte englobante peut rester celle d'avant l'annulation (taille fausse dans le
+        # panneau) tant que la courbe n'est pas réévaluée
+        vl = bpy.context.view_layer
+        objs = list(vl.objects.selected) + ([vl.objects.active] if vl.objects.active else [])
+        for o in objs:                    # (seulement celles que le panneau montre : 3000 formes coûtaient 0,18 s par Ctrl+Z)
+            if o is not None and o.type == 'CURVE' and o.wd_shape.kind:
+                o.data.update_tag()
+        from .annotations import watch_reset
+        watch_reset()
+    except (AttributeError, ReferenceError, ImportError, RuntimeError):
+        pass
 
 
 @persistent
@@ -1022,6 +1039,7 @@ def _on_load_clear(*args):
     _FAR["told"] = False
 
 
+@persistent
 def _on_load_post(*args):
     _SF["saved"] = _SF["solo"] = _SF["sig"] = None
     bpy.app.timers.register(ensure_statusbar_osnap, first_interval=0.5)
@@ -1118,7 +1136,25 @@ def find_window_region(area, x, y):
 # ---- barre latérale (N) avec « Region Overlap » : seules les zones où des panneaux sont dessinés comptent comme interface
 # (issue #40). La région UI couvre toute la hauteur de la vue, mais sous ses panneaux elle est transparente : on y dessine
 # et on y clique comme dans la vue. À chaque dessin de la barre, on lit l'opacité de quelques colonnes de pixels.
-_UI_MASK = {"handle": None, "areas": {}}
+_UI_MASK = {"handle": None, "areas": {}, "t": {}, "later": set()}
+UI_MASK_EVERY = 0.3
+
+
+def _ui_mask_later(key):
+    """La barre latérale de cette vue (retrouvée par son adresse : elle a pu être fermée) se redessine une fois."""
+    _UI_MASK["later"].discard(key)
+    _UI_MASK["t"].pop(key, None)
+    try:
+        for win in bpy.context.window_manager.windows:
+            for a in win.screen.areas:
+                if a.as_pointer() == key:
+                    for r in a.regions:
+                        if r.type == 'UI':
+                            r.tag_redraw()
+                    return None
+    except (ReferenceError, AttributeError):
+        pass
+    return None
 UI_MASK_COLS = (0.1, 0.3, 0.5, 0.7, 0.9)
 UI_MASK_STEP = 2
 
@@ -1132,12 +1168,26 @@ def _ui_mask_cb():
         w, h = region.width, region.height
         if w < 4 or h < 4:
             return
+        key = area.as_pointer()
+        now = time.monotonic()
+        last = _UI_MASK["t"].get(key)
+        if last is not None and now - last < UI_MASK_EVERY:
+            # la barre se redessine sans cesse au survol : on ne relit les pixels qu'au plus toutes les 0,3 s,
+            # et une dernière fois juste après (panneau replié ou ouvert entre-temps)
+            if key not in _UI_MASK["later"]:
+                _UI_MASK["later"].add(key)
+                bpy.app.timers.register(lambda k=key: _ui_mask_later(k), first_interval=UI_MASK_EVERY)
+            return
+        _UI_MASK["t"][key] = now
         fb = gpu.state.active_framebuffer_get()
         cols = []
         for fx in UI_MASK_COLS:
             x = min(w - 1, max(0, int(w * fx)))
             buf = fb.read_color(x, 0, 1, h, 4, 0, 'UBYTE')
-            a = np.asarray(buf.to_list(), dtype=np.uint8).reshape(h, 4)[:, 3]
+            try:
+                a = np.asarray(buf, dtype=np.uint8).reshape(-1, 4)[:, 3]      # lecture directe (10 fois plus rapide)
+            except (TypeError, ValueError):
+                a = np.asarray(buf.to_list(), dtype=np.uint8).reshape(-1, 4)[:, 3]
             cols.append(a[::UI_MASK_STEP] > 8)
         mask = np.stack(cols)
         if mask.all():
@@ -1183,6 +1233,7 @@ def ui_mask_unregister():
             pass
         _UI_MASK["handle"] = None
     _UI_MASK["areas"].clear()
+    _UI_MASK["t"].clear()
 
 
 def main_window_region(area):

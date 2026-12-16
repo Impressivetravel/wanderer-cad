@@ -45,12 +45,20 @@ from .settings import DESSIN_PG_dim, DESSIN_PG_dimstyle, DESSIN_PG_hatch, DESSIN
 from .dimensions import (
     DESSIN_OT_annotation, DESSIN_OT_center_mark, DESSIN_OT_cotation, DESSIN_OT_cotation_angle,
     DESSIN_OT_cotation_arc, DESSIN_OT_cotation_chain, DESSIN_OT_cotation_edit, DESSIN_OT_cotation_ordinate,
-    DESSIN_OT_cotation_rayon, DESSIN_OT_cotations_supprimer, DESSIN_OT_dimstyle_add, DESSIN_OT_dimstyle_remove,
+    DESSIN_OT_cotation_rayon, DESSIN_OT_cotations_supprimer, DESSIN_OT_dimstyle_add, DESSIN_OT_dimstyle_assign,
+    DESSIN_OT_dimstyle_remove,
     DESSIN_OT_dimstyle_update, DESSIN_OT_dist, DESSIN_OT_id_point, DESSIN_OT_mesure_aire, DESSIN_OT_text,
     DESSIN_PT_cotation, DESSIN_PT_hatch, DESSIN_UL_dimstyles,
 )
 from .properties_panel import CLASSES as PROPS_CLASSES
+from .param_shapes import DESSIN_PG_shape
+from .copy_repeat import CLASSES as REPEAT_CLASSES
+from .annotations import CLASSES as ANNOT_CLASSES, OPS as ANNOT_OPS, register_props as annot_register, unregister_props as annot_unregister
 from .collection_tree import TREE_CLASSES
+from .nondestructive import CLASSES as NONDESTRUCTIVE_CLASSES
+from .layer_cmds import CLASSES as LAYER_CMD_CLASSES
+from .dyn_input import CLASSES as DYN_CLASSES, register_dyn_key, unregister_dyn_key
+from .styles_panel import CLASSES as STYLES_CLASSES, register_props as styles_register, unregister_props as styles_unregister
 from .layers import (
     DESSIN_MT_layer_move_to, DESSIN_OT_layer_carry, DESSIN_OT_layer_click, DESSIN_OT_layer_colors_view,
     DESSIN_OT_layer_current, DESSIN_OT_layer_delete, DESSIN_OT_layer_delete_all, DESSIN_OT_layer_duplicate,
@@ -143,7 +151,7 @@ from .toolbar import (
     DESSIN_TT_camera, DESSIN_TT_camera_target, DESSIN_TT_cap, DESSIN_TT_center_mark, DESSIN_TT_chamfer,
     DESSIN_TT_chamfer_c, DESSIN_TT_chamfer_srf, DESSIN_TT_change_degree, DESSIN_TT_clip_plane, DESSIN_TT_cotation,
     DESSIN_TT_cotation_angle, DESSIN_TT_cotation_arc, DESSIN_TT_cotation_chain, DESSIN_TT_cotation_edit,
-    DESSIN_TT_cotation_ordinate, DESSIN_TT_cotation_rayon, DESSIN_TT_cut, DESSIN_TT_deplacer, DESSIN_TT_dist,
+    DESSIN_TT_cotation_ordinate, DESSIN_TT_cotation_rayon, DESSIN_TT_mtag, DESSIN_TT_level, DESSIN_TT_cut, DESSIN_TT_deplacer, DESSIN_TT_dist,
     DESSIN_TT_divide, DESSIN_TT_edge_srf, DESSIN_TT_explode, DESSIN_TT_extend_srf, DESSIN_TT_extrude,
     DESSIN_TT_extrude_crv, DESSIN_TT_extrude_path, DESSIN_TT_extrude_srf, DESSIN_TT_fillet_c, DESSIN_TT_fillet_srf,
     DESSIN_TT_hatch, DESSIN_TT_hatch_region, DESSIN_TT_id_point, DESSIN_TT_insert_point, DESSIN_TT_join,
@@ -293,6 +301,8 @@ classes = (
     DESSIN_MT_ctx_linetype,
     DESSIN_OT_cotation_chain,
     DESSIN_OT_cotation_ordinate,
+    *ANNOT_CLASSES,
+    *ANNOT_OPS,
     DESSIN_OT_cotation_arc,
     DESSIN_OT_cotation_edit,
     DESSIN_OT_hatch_base,
@@ -411,10 +421,12 @@ classes = (
     DESSIN_PG_dimstyle,
     DESSIN_PG_hatch,
     DESSIN_PG_dim,
+    DESSIN_PG_shape,
     DESSIN_PG_layerstate,
     DESSIN_PG_settings,
     DESSIN_UL_dimstyles,
     DESSIN_OT_dimstyle_add,
+    DESSIN_OT_dimstyle_assign,
     DESSIN_OT_dimstyle_update,
     DESSIN_OT_dimstyle_remove,
     DESSIN_OT_cotations_supprimer,
@@ -451,6 +463,7 @@ classes = (
     DESSIN_OT_layer_refresh_colors,
     *LAYER_SEL_CLASSES,
     DESSIN_PT_layers,
+    *REPEAT_CLASSES,
     *PROPS_CLASSES,          # onglet Properties juste après Layers dans la barre N
     *TREE_CLASSES,
     DESSIN_OT_group,
@@ -499,9 +512,10 @@ classes = (
     DESSIN_GGT_gumball,
     DESSIN_OT_gumball_alt_hover,
     DESSIN_PT_gumball,
-    DESSIN_PT_cotation,
-    DESSIN_PT_hatch,
-    DESSIN_PT_blocks,
+    *NONDESTRUCTIVE_CLASSES,
+    *LAYER_CMD_CLASSES,                               # (LAYOFF, LAYLCK, LAYMCUR, LAYMCH, COPYTOLAYER, LAYMRG, LAYDEL...)
+    *DYN_CLASSES,                                     # (Dynamic Input : bascule, raccourci au choix)                          # (Bend, Flow / Array Along Curve, Cage Edit, Merge Points, Reduce Mesh)
+    *STYLES_CLASSES,                                  # (cotes, hachures, blocs : section Styles de l'onglet Properties)
     DESSIN_OT_shortcuts_clear,
     DESSIN_OT_prefs_reset, DESSIN_OT_toolbar_fold, DESSIN_OT_toolbar_show,
     DESSIN_OT_alias_add,
@@ -526,7 +540,7 @@ classes = (
 
 # Ordre des onglets de la barre latérale (N) : Blender les range dans l'ordre où leurs panneaux sont enregistrés,
 # après ses propres onglets (Item, Tool, View). Les panneaux de la barre passent donc en dernier, onglet par onglet.
-SIDEBAR_TAB_ORDER = ("Layers", "Properties", "Collection", "Wanderer", "Selection Filters", "Layout")
+SIDEBAR_TAB_ORDER = ("Layers", "Properties", "Collection", "Styles", "Wanderer", "Selection Filters", "Layout")
 
 
 def _sidebar_order(seq):
@@ -863,8 +877,28 @@ def _restore_native_tools():
     _HIDDEN_SAVED.clear()
 
 
+def _prefs_in_language():
+    """Les préférences sont enregistrées avant que la langue soit connue : si elle n'est pas l'anglais, leurs infobulles
+    sont traduites et la classe réenregistrée (les valeurs des réglages, gardées par Blender, ne changent pas)."""
+    from .tips import apply_tooltips
+    if lang() == 'EN' and "dessin_en_desc" not in DESSIN_AP_prefs.__dict__ and not _PREFS_TR["done"]:
+        return
+    apply_tooltips([DESSIN_AP_prefs])
+    _PREFS_TR["done"] = True
+    try:
+        bpy.utils.unregister_class(DESSIN_AP_prefs)
+        bpy.utils.register_class(DESSIN_AP_prefs)
+    except (RuntimeError, ValueError):
+        pass
+
+
+_PREFS_TR = {"done": False}
+
+
 def _enrich_tooltips():
-    """Infobulles détaillées des outils : description, mode d'emploi pas à pas, alias de la ligne de commande, touches utiles."""
+    """Infobulles détaillées des outils : description, mode d'emploi pas à pas, alias de la ligne de commande, touches utiles,
+    dans la langue de l'add-on (tips.tip ; l'anglais d'origine reste dans _plain_desc)."""
+    from .tips import tip
     on = pref("rich_tooltips")
     for name, cls in list(addon_globals().items()):
         if not (name.startswith("DESSIN_TT_") and hasattr(cls, "bl_idname") and hasattr(cls, "bl_description")):
@@ -874,21 +908,22 @@ def _enrich_tooltips():
             base = cls.bl_description
             cls._plain_desc = base
         if not on:
-            cls.bl_description = base
+            cls.bl_description = tip(base)
             continue
-        lines = [base]
+        lines = [tip(base)]
         hint = getattr(cls, "dessin_hint", "")
         steps = [h.strip() for h in hint.split("·") if h.strip()] if hint else []
         if steps:
-            lines += ["", "How to use:"] + ["  • " + h for h in steps]
+            lines += ["", tip("How to use:")] + ["  • " + tip(h) for h in steps]
         key = cls.bl_idname.split(".", 1)[-1]
         alias = CMD_ALIASES.get(key)
         if alias:
-            lines += ["", "Command line: type  " + "  or  ".join(alias.split())]
+            lines += ["", tip("Command line: type") + "  " + ("  " + tip("or") + "  ").join(alias.split())]
         hover = any(k[1].get("type") == 'MOUSEMOVE' for k in getattr(cls, "bl_keymap", ()) if len(k) > 1 and isinstance(k[1], dict))
         if hover:
-            lines += ["", "While drawing:", "  • Esc: cancel   • Enter / Space: confirm", "  • Shift: orthogonal   • S: snap on / off",
-                      "  • X / Y / Z: lock an axis", "  • Type a value, Tab: next field"]
+            lines += ["", tip("While drawing:"), f"  • {tip('Esc: cancel')}   • {tip('Enter / Space: confirm')}",
+                      f"  • {tip('Shift: orthogonal')}   • {tip('S: snap on / off')}",
+                      f"  • {tip('X / Y / Z: lock an axis')}", f"  • {tip('Type a value, Tab: next field')}"]
         cls.bl_description = "\n".join(lines)
 
 
@@ -908,6 +943,48 @@ class _NoHintLayout:
         setattr(object.__getattribute__(self, "_layout"), name, value)
 
 
+class _HintListLayout(_NoHintLayout):
+    """Onglet Outil (éditeur Properties ou barre latérale) : les réglages de l'outil, puis son aide, une touche par ligne
+    (dans l'en-tête, ce texte d'aide serait coupé ; il est déjà donné par la ligne de commande)."""
+
+    def label(self, *args, **kwargs):
+        lay = object.__getattribute__(self, "_layout")
+        text = kwargs.get("text", args[0] if args else "")
+        if kwargs.get("translate", True):
+            try:
+                text = bpy.app.translations.pgettext_iface(str(text))      # (traduit en entier, avant d'être découpé)
+            except (AttributeError, TypeError, ValueError):
+                pass
+        parts = [t.strip() for t in str(text).split("·") if t.strip()]
+        if len(parts) < 2:
+            return lay.label(*args, **kwargs)
+        col = lay.column(align=True)
+        col.separator()
+        for t in parts:
+            t = t[:1].upper() + t[1:]
+            line = ""
+            for w in t.split(" "):                  # (une ligne trop longue serait coupée par le panneau)
+                if line and len(line) + 1 + len(w) > 46:
+                    col.label(text=line, translate=False)
+                    line = "    " + w
+                else:
+                    line = (line + " " + w) if line else w
+            if line:
+                col.label(text=line, translate=False)
+        return None
+
+
+def _tool_settings_layout(context, layout):
+    """En-tête de la vue : sans le texte d'aide. Onglet Outil : l'aide en liste."""
+    try:
+        rt = context.region.type
+    except AttributeError:
+        rt = None
+    if rt in {'TOOL_HEADER', 'HEADER'}:
+        return _NoHintLayout(layout)
+    return _HintListLayout(layout)
+
+
 def _apply_tool_hints_pref():
     """Réglage « Show tool hints in the toolbar header » : masque (par défaut) le texte d'aide de l'en-tête, déjà donné par la ligne de commande."""
     for name, cls in list(addon_globals().items()):
@@ -917,7 +994,7 @@ def _apply_tool_hints_pref():
 
         def make(fn):
             def draw_settings(context, layout, tool):
-                fn(context, _NoHintLayout(layout), tool)
+                fn(context, _tool_settings_layout(context, layout), tool)
             draw_settings._no_hints = True
             return draw_settings
         cls.draw_settings = make(orig)
@@ -1206,15 +1283,28 @@ def _hatch_patterns_load(*_args):
     return None
 
 
+_ALL_TOOLS = []          # outils enregistrés par register_set (retirés en bloc à la désactivation)
+
+
 def register():
     # les préférences d'abord : la langue choisie doit être connue avant d'enregistrer les noms d'outils
+    try:
+        from .tips import apply_tooltips
+        apply_tooltips([DESSIN_PG_alias])            # (sa langue est celle d'avant : réglée au prochain enregistrement)
+    except (ImportError, AttributeError, KeyError):
+        pass
     bpy.utils.register_class(DESSIN_PG_alias)        # (le type des alias, dont les préférences ont besoin)
     bpy.utils.register_class(DESSIN_AP_prefs)
+    from . import workflow_presets
+    workflow_presets.register()                       # (préréglages personnels : boutons des préférences, clic droit)
     try:
         _LANG_APPLIED["v"] = lang()
         tool_classes = [c for n, c in list(addon_globals().items()) if n.startswith("DESSIN_TT_") and isinstance(c, type)]
         tool_classes += [c for grp in _SUBD_OBJ_LIST + _SUBD_EDIT_LIST for c in grp if c not in tool_classes]
         apply_language(list(classes) + tool_classes)
+        from .tips import apply_tooltips
+        apply_tooltips([c for c in classes if c is not DESSIN_AP_prefs])     # infobulles dans la langue choisie
+        _prefs_in_language()
     except (KeyError, AttributeError, ReferenceError, RuntimeError):
         pass
     # rien de ce qui a été gardé en mémoire dans une autre langue ne doit survivre (suggestions, phrases traduites) :
@@ -1241,6 +1331,9 @@ def register():
     bpy.types.Scene.dessin = bpy.props.PointerProperty(type=DESSIN_PG_settings)
     bpy.types.Object.dessin_hatch = bpy.props.PointerProperty(type=DESSIN_PG_hatch)
     bpy.types.Object.dessin_dim = bpy.props.PointerProperty(type=DESSIN_PG_dim)
+    bpy.types.Object.wd_shape = bpy.props.PointerProperty(type=DESSIN_PG_shape)
+    annot_register()
+    styles_register()
     bpy.types.Collection.dessin_layer = bpy.props.PointerProperty(type=DESSIN_PG_layer)
     bpy.types.Scene.dessin_views = bpy.props.CollectionProperty(type=DESSIN_PG_view)
     bpy.types.Scene.dessin_view_tabs = bpy.props.StringProperty(default=DEFAULT_TABS)
@@ -1377,6 +1470,7 @@ def register():
             head = [(selection_cls, False)] + [(c, False) for c in extra] + [(lasso_cls, False)]
         for cls, _sep in head + list(chain) + [(c, False) for c in _nav_flat(nav)]:
             bpy.utils.register_tool(cls, after={"builtin.transform"}, separator=False, group=False)
+            _ALL_TOOLS.append(cls)
         _arrange_tools(mode, list(chain), head, nav)
 
     _names = [t[0] for t in TOOL_ORDER]
@@ -1396,7 +1490,7 @@ def register():
         _between(DESSIN_TT_subd_box, DESSIN_TT_subd_plane),                                         # SubD
         [DESSIN_TT_light_point, DESSIN_TT_light_spot, DESSIN_TT_light_sun, DESSIN_TT_light_area,
          DESSIN_TT_camera, DESSIN_TT_camera_target],                                                # lumières / caméras
-        [DESSIN_TT_cotation, DESSIN_TT_cotation_chain, DESSIN_TT_cotation_ordinate, DESSIN_TT_cotation_arc, DESSIN_TT_cotation_rayon, DESSIN_TT_cotation_angle, DESSIN_TT_annotation, DESSIN_TT_text, DESSIN_TT_center_mark, DESSIN_TT_cotation_edit, DESSIN_TT_hatch, DESSIN_TT_hatch_region, DESSIN_TT_mesure_aire, DESSIN_TT_dist, DESSIN_TT_id_point, DESSIN_TT_make2d, DESSIN_TT_clip_plane],    # annotation
+        [DESSIN_TT_cotation, DESSIN_TT_cotation_chain, DESSIN_TT_cotation_ordinate, DESSIN_TT_cotation_arc, DESSIN_TT_cotation_rayon, DESSIN_TT_cotation_angle, DESSIN_TT_annotation, DESSIN_TT_mtag, DESSIN_TT_level, DESSIN_TT_text, DESSIN_TT_center_mark, DESSIN_TT_cotation_edit, DESSIN_TT_hatch, DESSIN_TT_hatch_region, DESSIN_TT_mesure_aire, DESSIN_TT_dist, DESSIN_TT_id_point, DESSIN_TT_make2d, DESSIN_TT_clip_plane],    # annotation
     ]
     for _gi, _fk in ((0, "curves"), (2, "modify"), (4, "srf_edit"), (5, "solids")):
         _groups[_gi] = list(_groups[_gi]) + RHINO_TOOLS[_fk]
@@ -1467,6 +1561,7 @@ def register():
     _hide_native_tools()
     _install_toolbar_filter()
     register_shortcuts()
+    register_dyn_key()
     register_grs_keymap()
     apply_nav_inputs()
     nav_inputs_sync_soon()          # les cases de navigation reprennent les réglages de Blender, sans les changer
@@ -1512,7 +1607,10 @@ def register():
 
 
 def unregister():
+    from . import workflow_presets
+    workflow_presets.unregister()
     unregister_shortcuts()
+    unregister_dyn_key()
     unregister_grs_keymap()
     unregister_view_keymap()
     unregister_quad_keymap()
@@ -1618,7 +1716,10 @@ def unregister():
         bpy.app.handlers.load_post.remove(_on_load_clear)
     _perf_caches_clear()
     for c in reversed(_EDIT_TOOLS):
-        bpy.utils.unregister_tool(c)
+        try:
+            bpy.utils.unregister_tool(c)
+        except (RuntimeError, ValueError, KeyError, Exception):
+            pass
     _EDIT_TOOLS.clear()
     for _grp in _SUBD_OBJ_LIST:
         for _c in _grp:
@@ -1661,6 +1762,12 @@ def unregister():
     bpy.utils.unregister_tool(DESSIN_TT_selection_cercle)
     bpy.utils.unregister_tool(DESSIN_TT_selection_rect)
     bpy.utils.unregister_tool(DESSIN_TT_selection_boite)
+    for c in reversed(_ALL_TOOLS):          # tous les outils posés dans la barre (aucun ne reste après une mise à jour)
+        try:
+            bpy.utils.unregister_tool(c)
+        except (RuntimeError, ValueError, KeyError, Exception):
+            pass
+    _ALL_TOOLS.clear()
     for mode in ('OBJECT', 'EDIT_MESH'):
         _tidy_separators(mode)
     _GROUP_SEL["on"] = False
@@ -1695,8 +1802,11 @@ def unregister():
     try:
         del bpy.types.Object.dessin_hatch
         del bpy.types.Object.dessin_dim
+        del bpy.types.Object.wd_shape
+        annot_unregister()
     except AttributeError:
         pass
+    styles_unregister()
     del bpy.types.Collection.dessin_layer
     for c in reversed(classes):
         bpy.utils.unregister_class(c)
@@ -1704,6 +1814,29 @@ def unregister():
         bpy.utils.unregister_class(DESSIN_PG_alias)
     except RuntimeError:
         pass
+    _timers_stop()
+
+
+def _timers_stop():
+    """Désactivation : les minuteurs encore en attente (vérifications différées après l'activation ou un chargement,
+    rafraîchissements regroupés, sélection des groupes) sont retirés. Sinon ils s'exécutent ensuite avec le code de
+    l'add-on désactivé : la barre OSnap revenait dans la barre d'état, la sélection des groupes tournait sans fin."""
+    import sys
+    import types
+    pkg = __package__ or ""
+    for name, mod in list(sys.modules.items()):
+        if not pkg or not (name == pkg or name.startswith(pkg + ".")):
+            continue
+        for fn in list(vars(mod).values()):
+            if not isinstance(fn, types.FunctionType) or fn.__module__ != name:
+                continue
+            try:
+                for _k in range(16):            # (une même fonction peut être en attente plusieurs fois)
+                    if not bpy.app.timers.is_registered(fn):
+                        break
+                    bpy.app.timers.unregister(fn)
+            except (ValueError, RuntimeError, TypeError):
+                pass
 
 
 def _late_imports():

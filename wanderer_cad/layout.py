@@ -1556,7 +1556,17 @@ def layout_create(model, name="Layout", paper='A3', orientation='LANDSCAPE', mar
     """Crée la scène d'une mise en page vide (papier, cadre, cartouche) pour le modèle `model`."""
     sc = bpy.data.scenes.new(unique_layout_name(name.strip() or "Layout"))
     us = sc.unit_settings
-    us.system = 'METRIC'
+    # (Blender remet l'unité de longueur de la scène ACTIVE à sa valeur par défaut quand on règle le système d'unités de
+    # n'importe quelle scène : un modèle en millimètres passait en mètres à la création d'une mise en page)
+    try:
+        act = bpy.context.scene.unit_settings
+        act_unit = act.length_unit
+    except (AttributeError, ReferenceError):
+        act, act_unit = None, None
+    if us.system != 'METRIC':
+        us.system = 'METRIC'
+    if act is not None and act.length_unit != act_unit:
+        act.length_unit = act_unit
     us.scale_length = 0.001
     us.length_unit = 'MILLIMETERS'
     L = sc.dessin_layout
@@ -3024,7 +3034,7 @@ class DESSIN_OT_detail_pan(bpy.types.Operator):
         return is_layout(context.scene) and context.area is not None and context.area.type == 'VIEW_3D' and context.mode == 'OBJECT'
 
     def paper_point(self, context, event):
-        from bpy_extras.view3d_utils import region_2d_to_location_3d
+        from .view3d_safe import region_2d_to_location_3d
         region = next((r for r in context.area.regions if r.type == 'WINDOW'), None)
         rv = context.area.spaces.active.region_3d
         if region is None:
@@ -4045,10 +4055,16 @@ def layout_unregister():
     viewport_keys_unregister()
     _STATE["active_vp"] = None
     title_edit_reset()
-    try:                                   # (Pan Detail interrompu par la désactivation : son message ne doit pas rester)
-        for ws in bpy.data.workspaces:
-            ws.status_text_set(None)
-    except (AttributeError, RuntimeError):
+    # (Pan Detail interrompu par la désactivation : son message ne doit pas rester). Seulement dans une fenêtre ouverte, avec
+    # son propre contexte : appelé sans fenêtre (désactivation depuis un script, changement de fichier), Blender plantait
+    try:
+        wm = bpy.context.window_manager
+        for win in (wm.windows if wm is not None else ()):
+            if win.screen is None or win.workspace is None:
+                continue
+            with bpy.context.temp_override(window=win, screen=win.screen):
+                win.workspace.status_text_set(None)
+    except (AttributeError, RuntimeError, TypeError, ReferenceError):
         pass
     if _DRAW["handle"] is not None:
         try:

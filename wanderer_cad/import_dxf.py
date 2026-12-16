@@ -23,6 +23,7 @@ from .layers import _LAYERCOL, find_layer_collection
 DXF_UNITS_M = {1: 0.0254, 2: 0.3048, 3: 1609.344, 4: 0.001, 5: 0.01, 6: 1.0, 7: 1000.0, 8: 2.54e-8, 9: 2.54e-5,
                10: 0.9144, 11: 1e-10, 12: 1e-9, 13: 1e-6, 14: 0.1, 15: 10.0, 16: 100.0, 17: 1e9}
 DXF_UNITS_TAG = "WANDERER_UNITS="
+WD_STYLE_TAG = "WANDERER_DIMSTYLE:"
 DXF_SKIPPED = {"HATCH", "MLINE", "IMAGE", "XLINE", "RAY", "3DSOLID", "BODY", "REGION", "SURFACE", "MESH", "WIPEOUT", "OLE2FRAME", "ATTDEF", "ATTRIB",
                "VIEWPORT", "TOLERANCE", "MLEADER", "TABLE", "UNDERLAY", "LIGHT", "SUN", "ACAD_PROXY_ENTITY"}
 
@@ -146,6 +147,30 @@ def dxf_parse(data):
                         p = e["p"]
                         nm = dxf_get(p, 2, "0")
                         layers[nm] = {"aci": int(dxf_num(p, 62, 7)), "rgb": dxf_get(p, 420), "flags": int(dxf_num(p, 70, 0))}
+                    elif e["t"] in ("STYLE", "LTYPE"):     # poignée -> police / nom (styles de cote R2000+)
+                        hd = dxf_get(e["p"], 5)
+                        if hd:
+                            key = "__STYLES__" if e["t"] == "STYLE" else "__LTYPES__"
+                            header.setdefault(key, {})[hd.strip().upper()] = dxf_get(e["p"], 3 if e["t"] == "STYLE" else 2, "")
+                    elif e["t"] == "BLOCK_RECORD":        # poignée -> nom (flèches des styles de cote R2000+)
+                        hd = dxf_get(e["p"], 5)
+                        if hd:
+                            header.setdefault("__BLKREC__", {})[hd.strip().upper()] = dxf_get(e["p"], 2, "")
+                    elif e["t"] == "DIMSTYLE":            # styles de cote : {nom: {code: valeur}}
+                        vals = {}
+                        for c, v in e["p"]:
+                            if c not in (105, 330, 100):
+                                vals.setdefault(c, v)
+                        header.setdefault("__DIMSTYLES__", {})[dxf_get(e["p"], 2, "STANDARD")] = vals
+                        wd = [v.lstrip()[len(WD_STYLE_TAG):] for c, v in e["p"] if c == 999 and v.lstrip().startswith(WD_STYLE_TAG)]
+                        if wd:
+                            try:
+                                import json as _json
+                                chunks = sorted(((int(x.split("/", 1)[0]), x.split(":", 1)[1]) for x in wd), key=lambda t: t[0])
+                                header.setdefault("__WDSTYLES__", {})[dxf_get(e["p"], 2, "STANDARD")] = \
+                                    _json.loads("".join(c for _k, c in chunks))
+                            except (ValueError, IndexError, TypeError):
+                                pass
             elif name == "BLOCKS":
                 cur = None
                 for e in _dxf_merge(_dxf_group(sect)):
@@ -441,6 +466,8 @@ def dxf_explode(ents, blocks, layers, M, inh, out, stats, opts, depth=0):
                 rot = math.radians(dxf_num(p, 50, 0.0))
             add("text", [dxf_vec(p, 10)], text=txt, height=h, rot=rot, mtext=(t == "MTEXT"),
                 halign=int(dxf_num(p, 72, 0)), attach=int(dxf_num(p, 71, 1)))
+        elif t == "DIMENSION" and depth == 0 and opts.get("dims", True) and _read_dim(p, W, M, out, layer, color):
+            continue
         elif t in ("INSERT", "DIMENSION"):
             if not opts["blocks"]:
                 continue
@@ -480,6 +507,39 @@ def dxf_explode(ents, blocks, layers, M, inh, out, stats, opts, depth=0):
                 stats["skipped"][t] = stats["skipped"].get(t, 0) + 1
 
 
+def _read_dim(p, W, M, out, layer, color):
+    """DIMENSION reprise comme cote Wanderer (primitive « dim ») ; False si son type ne l'est pas (ordonnée...)."""
+    from .dxf_dims import read_dimension
+    R = M[:3, :3]
+
+    def Wd(d):
+        v = R @ np.asarray(d, dtype=np.float64)
+        n = np.linalg.norm(v)
+        return v / n if n > 1e-12 else v
+    try:
+        d = read_dimension(p, lambda q: W([q])[0], Wd)
+    except (ValueError, TypeError, IndexError):
+        d = None
+    if d is None:
+        return False
+    out.append(dict(kind="dim", pts=np.zeros((0, 3)), closed=False, layer=layer, color=color, dim=d))
+    return True
+
+
+def dxf_file_metres(header, units):
+    """Mètres par unité du fichier (None : fichier sans unité, nombres gardés)."""
+    to_m = None
+    if units == 'AUTO':
+        try:
+            code = int(float(header.get("$INSUNITS", "0")))
+        except ValueError:
+            code = 0
+        to_m = DXF_UNITS_M.get(code)
+    elif units != 'NONE':
+        to_m = {"MM": 0.001, "CM": 0.01, "M": 1.0, "IN": 0.0254, "FT": 0.3048}.get(units)
+    return to_m
+
+
 def dxf_header_scale(header, units, scene):
     """Facteur unités du fichier -> unités Blender."""
     to_m = None
@@ -493,7 +553,161 @@ def dxf_header_scale(header, units, scene):
         to_m = {"MM": 0.001, "CM": 0.01, "M": 1.0, "IN": 0.0254, "FT": 0.3048}.get(units)
     if to_m is None:
         return 1.0
-    return to_m / (scene.unit_settings.scale_length or 1.0)
+    from .core import scene_scale
+    return to_m / scene_scale(scene)
+
+
+def _style_defaults(st):
+    """Valeurs par défaut des réglages de style de cote (base d'un style lu dans un fichier)."""
+    from .settings import DIM_STYLE_FIELDS
+    out = {}
+    for k in DIM_STYLE_FIELDS:
+        try:
+            pr = st.bl_rna.properties[k]
+        except KeyError:
+            continue
+        if getattr(pr, "is_array", False):
+            out[k] = [float(x) for x in pr.default_array]
+        elif pr.type == 'ENUM':
+            try:
+                out[k] = pr.default if pr.default else getattr(st, k)
+            except (AttributeError, TypeError):
+                out[k] = getattr(st, k)
+        else:
+            out[k] = pr.default
+    return out
+
+
+def _dxf_dim_unit(sty, header, opts):
+    """Unité des cotes d'un style : celle que le fichier affiche (unité du dessin / DIMLFAC) ; sinon un facteur restant
+    appliqué à chaque cote. Retourne (ce facteur, DIMLFAC du style)."""
+    file_m = dxf_file_metres(header, opts["units"])
+    lfac0 = sty.pop("_lfac", 1.0) or 1.0
+    arch = sty.pop("_arch", False)
+    altf = sty.pop("_altf", None)
+    if file_m is None:
+        sty["unite_cote"] = 'SCENE'
+        return lfac0, lfac0
+    disp = file_m / lfac0
+    if sty.get("unites_alt") and altf:              # unité secondaire : celle qui donne DIMALTF
+        alt_m = disp / altf
+        for k, m in (('INCHES', 0.0254), ('MILLIMETERS', 0.001), ('CENTIMETERS', 0.01), ('METERS', 1.0), ('FEET', 0.3048)):
+            if abs(alt_m / m - 1.0) < 1e-4:
+                sty["unite_alt"] = k
+                break
+    if arch and abs(disp - 0.0254) < 1e-9:
+        sty["unite_cote"] = 'FEET'
+        return 1.0, lfac0
+    for k, m in (('MILLIMETERS', 0.001), ('CENTIMETERS', 0.01), ('METERS', 1.0), ('INCHES', 0.0254)):
+        if abs(disp / m - 1.0) < 1e-9:
+            sty["unite_cote"] = k
+            return 1.0, lfac0
+    sty["unite_cote"] = {0.001: 'MILLIMETERS', 0.01: 'CENTIMETERS', 1.0: 'METERS', 0.0254: 'INCHES',
+                         0.3048: 'FEET'}.get(file_m, 'SCENE')
+    return lfac0, lfac0
+
+
+def _build_dims(context, header, prims, scale, cols, opts):
+    """Cotes du fichier en cotes Wanderer, chacune avec son style : chaque style de cote utilisé du fichier devient un
+    style de la scène. Le plus utilisé devient le style courant si la scène n'avait pas encore de cotes."""
+    items = [pr for pr in prims if pr["kind"] == "dim"]
+    if not items:
+        return 0
+    import json as _json
+    from .dxf_dims import dim_def, style_from_dxf
+    from .settings import _same, _unique_style_name, dim_style_of, dimension_objects, ensure_dim_styles
+    from .dimensions import _make_dim_from_def
+    st = context.scene.dessin
+    ensure_dim_styles(st)
+    styles = header.get("__DIMSTYLES__", {})
+    names = [pr["dim"]["style"] for pr in items]
+    main = max(set(names), key=names.count)
+    had_dims = any(True for _o in dimension_objects(context.scene))
+    defaults = _style_defaults(st)
+    made = {}                                   # nom DXF -> (nom du style Wanderer, facteur restant, valeurs)
+    wds = header.get("__WDSTYLES__", {})
+    for name in sorted(set(names)):
+        sty = style_from_dxf(styles.get(name, {}), header, scale)
+        rest, lfac0 = _dxf_dim_unit(sty, header, opts)
+        vals = dict(defaults)
+        vals.update({k: v for k, v in sty.items() if not k.startswith("_")})
+        wd = wds.get(name)
+        dxf_name = name
+        if isinstance(wd, dict) and isinstance(wd.get("vals"), dict):
+            # fichier écrit par Wanderer : le style complet, sous son nom ; la hauteur suit les unités de l'import
+            keep = {k: vals[k] for k in ("taille_texte",)}
+            vals.update({k: v for k, v in wd["vals"].items() if k in defaults})
+            vals.update(keep)
+            rest = 1.0                      # (lfac0 : DIMLFAC du style, auquel les surcharges par cote se rapportent)
+            name = str(wd.get("name") or name)
+        it = next((x for x in st.dim_styles if x.name == name), None)
+        if it is not None:
+            try:
+                old = _json.loads(it.data)
+            except (ValueError, TypeError):
+                old = {}
+            used = any(dim_style_of(o) == name for o in dimension_objects(context.scene)
+                       if o.type == 'CURVE' and "dessin_dim" in o.keys())
+            if not all(_same(old.get(k), v) for k, v in vals.items()):
+                if used:
+                    it = None
+                    wname = _unique_style_name(st, name)
+                else:
+                    it.data = _json.dumps(vals)         # style du même nom sans cote : il prend les valeurs du fichier
+                    wname = name
+                    if name == st.dim_style_current:    # (style courant : les réglages affichés aussi)
+                        from .settings import _RESTYLE, dimstyle_apply
+                        busy = _RESTYLE["busy"]
+                        _RESTYLE["busy"] = True
+                        try:
+                            dimstyle_apply(st, it)
+                        finally:
+                            _RESTYLE["busy"] = busy
+            else:
+                wname = name
+        else:
+            wname = name
+        if it is None:
+            it = st.dim_styles.add()
+            it.name = wname
+            it["prev_name"] = wname
+            it.data = _json.dumps(vals)
+        made[dxf_name] = (it.name, rest, vals, lfac0)
+    if not had_dims:                    # le style principal du fichier devient le style courant (réglages affichés)
+        st.dim_style_current = ""
+        st.dim_style_index = [x.name for x in st.dim_styles].index(made[main][0])
+    else:
+        _LAYERCOL["import_note"] = (f"{len(made)} dimension style(s) from the file added; the current style is kept")
+    n = 0
+    for pr in items:
+        d = pr["dim"]
+        wname, rest, vals, lfac0 = made[d["style"]]
+        h = vals["taille_texte"] * float(d.get("scale") or vals.get("echelle_cote", 1.0) or 1.0)
+        data = dim_def(d, context.scene, scale, h)
+        if data is None:
+            continue
+        data["style"] = wname
+        if d.get("scale"):                          # surcharge DIMSCALE de cette cote : sa hauteur propre
+            k = float(d["scale"]) / float(vals.get("echelle_cote", 1.0) or 1.0)
+            if abs(k - 1.0) > 1e-9:
+                data["hk"] = k
+        f = rest * (float(d["lfac"]) / lfac0 if d.get("lfac") else 1.0)
+        if abs(f - 1.0) > 1e-9 and data["cls"] != "dessin.cotation_angle":
+            data["lfac"] = [f]                      # facteur de longueur (DIMLFAC) que l'unité ne rend pas
+        try:
+            obj = _make_dim_from_def(context, data)
+        except Exception:
+            obj = None
+        if obj is None:
+            continue
+        n += 1
+        if opts["layers"]:              # aussi sur son calque (elle reste dans « Dimensions » : les styles s'y appliquent)
+            lname = pr["layer"]
+            if lname in cols:
+                for o in [obj] + list(obj.children):
+                    if o.name not in cols[lname][0].objects:
+                        cols[lname][0].objects.link(o)
+    return n
 
 
 def dxf_build(context, header, layers, prims, opts, label):
@@ -558,7 +772,7 @@ def dxf_build(context, header, layers, prims, opts, label):
         if mode == 'LAYER':
             verts, edges, faces = [], [], []
             for pr in items:
-                if pr["kind"] == "text":
+                if pr["kind"] in ("text", "dim"):
                     continue
                 base = len(verts)
                 P = pr["pts"] * scale
@@ -578,7 +792,7 @@ def dxf_build(context, header, layers, prims, opts, label):
                 created += 1
         else:
             for pr in items:
-                if pr["kind"] == "text":
+                if pr["kind"] in ("text", "dim"):
                     continue
                 P = pr["pts"] * scale
                 if pr["kind"] == "point":
@@ -601,6 +815,7 @@ def dxf_build(context, header, layers, prims, opts, label):
                 link(obj, lname_key)
                 obj_color(obj, pr, lname_key)
                 created += 1
+    created += _build_dims(context, header, prims, scale, cols, opts)
     # textes : toujours un objet par texte (au plus 800 : chaque texte est un objet lourd)
     ntext = 0
     skipped_text = 0
@@ -657,7 +872,8 @@ def export_unit(scene, units='SCENE'):
             return 'NONE', 1.0, 0
         units = SCENE_UNIT_KEY.get(us.length_unit, 'M')
     to_m, code = EXPORT_UNITS[units]
-    return units, (us.scale_length or 1.0) / to_m, code
+    from .core import scene_scale
+    return units, scene_scale(scene) / to_m, code       # (scale_length est en simple précision : 0.001 -> 0.0010000000475)
 
 
 def fit_circle(P, closed, tol=CIRCLE_TOL):
@@ -762,11 +978,12 @@ def _layer_name(name, used):
     return out
 
 
-def dxf_collect(context, selected_only=False, faces=True, recognize=True):
+def dxf_collect(context, selected_only=False, faces=True, recognize=True, dims=True):
     """Entités du modèle affiché, en coordonnées monde (unités Blender) : (entités, calques {nom DXF: couleur ACI}, comptes).
     Entité : ('line', calque, couleur, p1, p2) | ('poly', calque, couleur, points, fermé) | ('circle', calque, couleur,
     centre, rayon, normale) | ('arc', ..., a0, a1) | ('face', calque, couleur, 4 points, arêtes cachées) |
-    ('text', calque, couleur, position, hauteur, rotation (degrés), texte, alignement 0/1/2, normale).
+    ('text', calque, couleur, position, hauteur, rotation (degrés), texte, alignement 0/1/2, normale) |
+    ('dim', calque, couleur, définition (dxf_dims.dimension_info), entités de son dessin) : cote DXF (dims=True).
     couleur : None = celle du calque. Les blocs (instances) sont exportés à plat."""
     scene = context.scene
     deps = context.evaluated_depsgraph_get()
@@ -775,12 +992,47 @@ def dxf_collect(context, selected_only=False, faces=True, recognize=True):
     cmap = object_collections_map()
     stats = {"curves": 0, "circles": 0, "faces": 0, "texts": 0, "objects": 0, "skipped": 0}
     cache = {}
+    dim_info, dim_draw = {}, {}          # cotes écrites en DIMENSION : définition, entités de leur dessin
+
+    def dim_owner(base):
+        """Cote (objet) dont base fait partie, si elle s'écrit en DIMENSION."""
+        own = None
+        try:
+            if "dessin_dim" in base.keys():
+                own = base
+            elif (base.get("dessin_cotation_texte") or base.get("dessin_cotation_part")) and base.parent is not None \
+                    and "dessin_dim" in base.parent.keys():
+                if base.get("dessin_cotation_part") == "bg":
+                    return "skip"           # (le fond du texte n'est pas écrit : DXF R12 n'en a pas)
+                own = base.parent
+        except (ReferenceError, AttributeError):
+            return None
+        if own is None:
+            return None
+        return own if dim_info.get(own.name) is not None else None
+
+    if dims:
+        # définitions des cotes d'abord : leur calcul change un instant les réglages de la scène (styles), ce qui ne
+        # doit pas arriver pendant le parcours du graphe de dépendances
+        from .dxf_dims import dimension_info
+        for o in scene.objects:
+            try:
+                if o.type != 'CURVE' or "dessin_dim" not in o.keys() or not o.visible_get():
+                    continue
+                if selected_only and not o.select_get():
+                    continue
+                dim_info[o.name] = dimension_info(o, scene)
+            except Exception:
+                dim_info[o.name] = None
+        deps = context.evaluated_depsgraph_get()
 
     def layer_of(base):
         key = base.name
         if key in cache:
             return cache[key]
         cols_ = cmap.get(base.as_pointer())
+        if cols_ and len(cols_) > 1:          # une cote rangée aussi sur un calque : le calque, pas « Dimensions »
+            cols_ = [c for c in cols_ if c.name not in ("Dimensions", "Cotations")] or cols_
         col = cols_[0] if cols_ else None
         if col is None or col == scene.collection:
             name, aci = "0", 7
@@ -813,8 +1065,10 @@ def dxf_collect(context, selected_only=False, faces=True, recognize=True):
         try:
             if not inst.show_self or ob.type not in {'CURVE', 'MESH', 'FONT'}:
                 continue
-            if selected_only and not base.select_get():
-                continue
+            if selected_only and not base.select_get() and not (
+                    (base.get("dessin_cotation_texte") or base.get("dessin_cotation_part")) and base.parent is not None
+                    and base.parent.select_get()):
+                continue                    # (le texte d'une cote sélectionnée part avec elle)
             if base.get("wd_gen") or base.hide_viewport:
                 continue
             if inst.is_instance and base.type in {'FONT', 'CURVE'}:
@@ -824,6 +1078,17 @@ def dxf_collect(context, selected_only=False, faces=True, recognize=True):
         mw = inst.matrix_world.copy()
         lay, col = layer_of(base)
         stats["objects"] += 1
+        own = dim_owner(base) if dims and not inst.is_instance else None
+        if own != "skip" and base.get("dessin_cotation_part") == "bg":
+            own = "skip"                    # fond du texte d'une cote : jamais écrit (pas de face autour du texte)
+        if own == "skip":
+            stats["objects"] -= 1
+            continue
+        if own is not None:
+            ents_out = dim_draw.setdefault(own.name, [])
+            stats["objects"] -= 1
+        else:
+            ents_out = ents
         if ob.type == 'FONT':
             data = ob.original.data
             sx = Vector(mw.col[0][:3]).length or 1.0
@@ -839,8 +1104,9 @@ def dxf_collect(context, selected_only=False, faces=True, recognize=True):
                 if not t.strip():
                     continue
                 pos = mw.translation - ydir.normalized() * (lh * k) if ydir.length > 1e-12 else mw.translation
-                ents.append(('text', lay, col, tuple(pos), h, rot, t, {'LEFT': 0, 'CENTER': 1, 'RIGHT': 2}.get(data.align_x, 0), tuple(nrm)))
-                stats["texts"] += 1
+                ents_out.append(('text', lay, col, tuple(pos), h, rot, t, {'LEFT': 0, 'CENTER': 1, 'RIGHT': 2}.get(data.align_x, 0), tuple(nrm)))
+                if own is None:
+                    stats["texts"] += 1
             continue
         if ob.type == 'CURVE':
             data = ob.original.data
@@ -852,6 +1118,11 @@ def dxf_collect(context, selected_only=False, faces=True, recognize=True):
                 keep = [0] + [i for i in range(1, len(W)) if np.linalg.norm(W[i] - W[i - 1]) > 1e-12]
                 W = W[keep]
                 if len(W) < 2:
+                    continue
+                if own is not None:              # dessin d'une cote : des segments, tels quels
+                    ents_out.extend(('line', lay, col, tuple(W[i]), tuple(W[i + 1])) for i in range(len(W) - 1))
+                    if closed:
+                        ents_out.append(('line', lay, col, tuple(W[-1]), tuple(W[0])))
                     continue
                 stats["curves"] += 1
                 if len(W) == 2:
@@ -915,6 +1186,17 @@ def dxf_collect(context, selected_only=False, faces=True, recognize=True):
             ob.to_mesh_clear()
     stats["linetypes"] = dict(lay_lt)
     stats["lt_scale"] = lt_scale(scene)
+    stats["dims"] = 0
+    infos = [(nm, dim_info[nm]) for nm in dim_draw if dim_info.get(nm) is not None]
+    if infos:
+        from .dxf_dims import styles_for_export
+        bases = styles_for_export(scene, [i for _n, i in infos])
+        for nm, info in infos:
+            ob = bpy.data.objects.get(nm)
+            lay, col = layer_of(ob)
+            ents.append(('dim', lay, col, info, dim_draw[nm]))
+        stats["dims"] = len(infos)
+        stats["dimstyle"] = (scene, bases)
     return ents, layers, stats
 
 
@@ -923,9 +1205,10 @@ def _num(v):
     return t.rstrip("0").rstrip(".") if "." in t else t
 
 
-def write_model_dxf(path, ents, layers, factor=1.0, unit_code=0, linetypes=None, lt_unit=None):
+def write_model_dxf(path, ents, layers, factor=1.0, unit_code=0, linetypes=None, lt_unit=None, dimstyle=None):
     """Écrit un DXF R12 (AC1009). factor : unités Blender -> unités du fichier.
-    linetypes : {calque: type de ligne} ; lt_unit : unités Blender par mm de motif (échelle des types de ligne)."""
+    linetypes : {calque: type de ligne} ; lt_unit : unités Blender par mm de motif (échelle des types de ligne).
+    dimstyle : (scène, {style: base}) des cotes ('dim') : un DIMSTYLE par style de cote utilisé."""
     o = []
     linetypes = linetypes or {}
 
@@ -954,57 +1237,7 @@ def write_model_dxf(path, ents, layers, factor=1.0, unit_code=0, linetypes=None,
         if abs(nrm[0]) > 1e-9 or abs(nrm[1]) > 1e-9 or nrm[2] < 0:
             g(210, _num(nrm[0])); g(220, _num(nrm[1])); g(230, _num(nrm[2]))
 
-    lo, hi = None, None
-    for e in ents:
-        if e[0] in ('line',):
-            P = np.array([e[3], e[4]])
-        elif e[0] == 'poly':
-            P = np.asarray(e[3])
-        elif e[0] == 'face':
-            P = np.array(e[3])
-        elif e[0] in ('circle', 'arc'):
-            c, r = np.array(e[3]), e[4]
-            P = np.array([c - r, c + r])
-        else:
-            P = np.array([e[3]])
-        lo = P.min(axis=0) if lo is None else np.minimum(lo, P.min(axis=0))
-        hi = P.max(axis=0) if hi is None else np.maximum(hi, P.max(axis=0))
-    if lo is None:
-        lo, hi = np.zeros(3), np.zeros(3)
-    g(999, "Wanderer CAD")
-    g(999, DXF_UNITS_TAG + str(int(unit_code)))
-    g(0, "SECTION"); g(2, "HEADER")
-    g(9, "$ACADVER"); g(1, "AC1009")
-    g(9, "$DWGCODEPAGE"); g(3, "ANSI_1252")
-    g(9, "$INSBASE"); pt(10, (0.0, 0.0, 0.0), 1.0)
-    g(9, "$EXTMIN"); pt(10, lo)
-    g(9, "$EXTMAX"); pt(10, hi)
-    g(0, "ENDSEC")
-    g(0, "SECTION"); g(2, "TABLES")
-    used_lt = set(linetypes.values())
-    for e in ents:
-        if isinstance(e[2], tuple) and e[2][1]:
-            used_lt.add(e[2][1])
-    lts = [(k, n, p) for k, n, _d, p in LINETYPES if k != 'CONTINUOUS' and k in used_lt]
-    unit = (lt_unit or 0.05) * factor          # longueur d'un mm de motif dans les unités du fichier
-    g(0, "TABLE"); g(2, "LTYPE"); g(70, 1 + len(lts))
-    g(0, "LTYPE"); g(2, "CONTINUOUS"); g(70, 0); g(3, "Solid line"); g(72, 65); g(73, 0); g(40, "0.0")
-    for k, n, pat in lts:
-        g(0, "LTYPE"); g(2, k); g(70, 0); g(3, n); g(72, 65); g(73, len(pat)); g(40, _num(sum(pat) * unit))
-        for i, x in enumerate(pat):
-            g(49, _num((x if i % 2 == 0 else -x) * unit))
-    g(0, "ENDTAB")
-    g(0, "TABLE"); g(2, "LAYER"); g(70, len(layers))
-    for name, aci in layers.items():
-        g(0, "LAYER"); g(2, name); g(70, 0); g(62, aci); g(6, linetypes.get(name, "CONTINUOUS") or "CONTINUOUS")
-    g(0, "ENDTAB")
-    g(0, "TABLE"); g(2, "STYLE"); g(70, 1)
-    g(0, "STYLE"); g(2, "STANDARD"); g(70, 0); g(40, "0.0"); g(41, "1.0"); g(50, "0.0"); g(71, 0); g(42, "0.2"); g(3, "txt"); g(4, "")
-    g(0, "ENDTAB")
-    g(0, "ENDSEC")
-    g(0, "SECTION"); g(2, "BLOCKS"); g(0, "ENDSEC")
-    g(0, "SECTION"); g(2, "ENTITIES")
-    for e in ents:
+    def emit(e):
         kind, lay, col = e[0], e[1], e[2]
         if kind == 'line':
             head("LINE", lay, col); pt(10, e[3]); pt(11, e[4])
@@ -1044,6 +1277,129 @@ def write_model_dxf(path, ents, layers, factor=1.0, unit_code=0, linetypes=None,
             if align:
                 g(72, align); pt(11, q)
             normal(nrm)
+
+    def emit_dim(e, block):
+        """Entité DIMENSION : points de définition (SCG), milieu du texte (SCO), type, texte forcé, style, surcharges."""
+        info = e[3]
+        nrm = tuple(info["n"])
+        head("DIMENSION", e[1], e[2])
+        g(2, block)
+        pt(10, info["p10"])
+        pt(11, ocs(info["loc"], nrm))
+        g(70, int(info["kind"]) | 32 | (64 if info.get("xtype") else 0))
+        if info.get("override"):
+            g(1, dxf_escape_text(info["override"]))
+        for c in (13, 14, 15):
+            if "p%d" % c in info:
+                pt(c, info["p%d" % c])
+        if info.get("leader"):
+            g(40, _num(info["leader"] * factor))
+        if info["kind"] == 0:
+            g(50, _num(info["rot"]))
+        g(3, info.get("dxf_style", "STANDARD"))
+        normal(nrm)
+        over = info.get("style_over") or {}
+        if over:
+            lfac0 = info.get("base_tpb", 1.0) / factor * info.get("base_fm", 1.0)
+            g(1001, "ACAD"); g(1000, "DSTYLE"); g(1002, "{")
+            for code, val in sorted(over.items()):
+                g(1070, code); g(1040, _num(val * lfac0 if code == 144 else val))
+            g(1002, "}")
+
+    lo, hi = None, None
+    for e in ents:
+        if e[0] == 'dim':
+            P = np.array([tuple(e[3][k]) for k in ("p10", "p13", "p14", "p15") if k in e[3]])
+        elif e[0] in ('line',):
+            P = np.array([e[3], e[4]])
+        elif e[0] == 'poly':
+            P = np.asarray(e[3])
+        elif e[0] == 'face':
+            P = np.array(e[3])
+        elif e[0] in ('circle', 'arc'):
+            c, r = np.array(e[3]), e[4]
+            P = np.array([c - r, c + r])
+        else:
+            P = np.array([e[3]])
+        lo = P.min(axis=0) if lo is None else np.minimum(lo, P.min(axis=0))
+        hi = P.max(axis=0) if hi is None else np.maximum(hi, P.max(axis=0))
+    if lo is None:
+        lo, hi = np.zeros(3), np.zeros(3)
+    g(999, "Wanderer CAD")
+    g(999, DXF_UNITS_TAG + str(int(unit_code)))
+    g(0, "SECTION"); g(2, "HEADER")
+    g(9, "$ACADVER"); g(1, "AC1009")
+    g(9, "$DWGCODEPAGE"); g(3, "ANSI_1252")
+    g(9, "$INSBASE"); pt(10, (0.0, 0.0, 0.0), 1.0)
+    g(9, "$EXTMIN"); pt(10, lo)
+    g(9, "$EXTMAX"); pt(10, hi)
+    dims = [e for e in ents if e[0] == 'dim']
+    if dims and dimstyle is not None:
+        _st0 = dimstyle[0].dessin
+        g(9, "$LUPREC"); g(70, int(_st0.decimales))
+        g(9, "$AUPREC"); g(70, int(_st0.decimales_angle if _st0.decimales_angle >= 0 else _st0.decimales))
+        cur = dimstyle[0].dessin.dim_style_current
+        g(9, "$DIMSTYLE"); g(2, dimstyle[1][cur]["dxf"] if cur in dimstyle[1] else next(iter(dimstyle[1].values()))["dxf"])
+    g(0, "ENDSEC")
+    g(0, "SECTION"); g(2, "TABLES")
+    used_lt = set(linetypes.values())
+    for e in ents:
+        if isinstance(e[2], tuple) and e[2][1]:
+            used_lt.add(e[2][1])
+    lts = [(k, n, p) for k, n, _d, p in LINETYPES if k != 'CONTINUOUS' and k in used_lt]
+    unit = (lt_unit or 0.05) * factor          # longueur d'un mm de motif dans les unités du fichier
+    g(0, "TABLE"); g(2, "LTYPE"); g(70, 1 + len(lts))
+    g(0, "LTYPE"); g(2, "CONTINUOUS"); g(70, 0); g(3, "Solid line"); g(72, 65); g(73, 0); g(40, "0.0")
+    for k, n, pat in lts:
+        g(0, "LTYPE"); g(2, k); g(70, 0); g(3, n); g(72, 65); g(73, len(pat)); g(40, _num(sum(pat) * unit))
+        for i, x in enumerate(pat):
+            g(49, _num((x if i % 2 == 0 else -x) * unit))
+    g(0, "ENDTAB")
+    g(0, "TABLE"); g(2, "LAYER"); g(70, len(layers))
+    for name, aci in layers.items():
+        g(0, "LAYER"); g(2, name); g(70, 0); g(62, aci); g(6, linetypes.get(name, "CONTINUOUS") or "CONTINUOUS")
+    g(0, "ENDTAB")
+    g(0, "TABLE"); g(2, "STYLE"); g(70, 1)
+    g(0, "STYLE"); g(2, "STANDARD"); g(70, 0); g(40, "0.0"); g(41, "1.0"); g(50, "0.0"); g(71, 0); g(42, "0.2"); g(3, "txt"); g(4, "")
+    g(0, "ENDTAB")
+    if dims and dimstyle is not None:
+        from .dxf_dims import dimstyle_codes
+        from .settings import dim_style_values
+        g(0, "TABLE"); g(2, "APPID"); g(70, 1)
+        g(0, "APPID"); g(2, "ACAD"); g(70, 0)
+        g(0, "ENDTAB")
+        g(0, "TABLE"); g(2, "DIMSTYLE"); g(70, len(dimstyle[1]))
+        import json as _json
+        from .settings import dimstyle_snapshot
+        for sname, base in dimstyle[1].items():
+            with dim_style_values(dimstyle[0].dessin, sname):
+                codes = dimstyle_codes(dimstyle[0], base, factor)
+                full = _json.dumps({"name": sname, "vals": dimstyle_snapshot(dimstyle[0].dessin)}, ensure_ascii=True)
+            g(0, "DIMSTYLE"); g(2, base["dxf"]); g(70, 0)
+            for code, val in codes:
+                g(code, _num(val) if isinstance(val, float) else val)
+            # le style complet de Wanderer, en commentaires (ignorés par les autres logiciels) : relu tel quel
+            parts = [full[i:i + 200] for i in range(0, len(full), 200)]
+            for k, part in enumerate(parts):
+                g(999, "%s%d/%d:%s" % (WD_STYLE_TAG, k + 1, len(parts), part))
+        g(0, "ENDTAB")
+    g(0, "ENDSEC")
+    g(0, "SECTION"); g(2, "BLOCKS")
+    for k, e in enumerate(dims):        # dessin de chaque cote : bloc anonyme *D, sur le calque 0, couleur DUBLOC
+        name = "*D%d" % (k + 1)
+        g(0, "BLOCK"); g(8, "0"); g(2, name); g(70, 1); pt(10, (0.0, 0.0, 0.0), 1.0); g(3, name)
+        for sub in e[4]:
+            emit((sub[0], "0", 0) + tuple(sub[3:]))
+        g(0, "ENDBLK"); g(8, "0")
+    g(0, "ENDSEC")
+    g(0, "SECTION"); g(2, "ENTITIES")
+    nd = 0
+    for e in ents:
+        if e[0] == 'dim':
+            nd += 1
+            emit_dim(e, "*D%d" % nd)
+        else:
+            emit(e)
     g(0, "ENDSEC"); g(0, "EOF")
     with open(path, "w", encoding="cp1252", newline="\n") as f:
         f.write("\n".join(o) + "\n")
@@ -1066,8 +1422,8 @@ def dxf_escape_text(t):
 class DESSIN_OT_export_cad(bpy.types.Operator):
     bl_idname = "dessin.export_cad"
     bl_label = "Export DXF"
-    bl_description = ("Exports the model as a DXF (R12) drawing: lines, polylines, arcs and circles, 3D faces of the solids "
-                      "and text, with the layers and their colors")
+    bl_description = ("Exports the model as a DXF (R12) drawing: lines, polylines, arcs and circles, 3D faces of the solids, "
+                      "text and dimensions, with the layers and their colors")
     bl_options = {'REGISTER'}
 
     filepath: bpy.props.StringProperty(subtype='FILE_PATH', options={'SKIP_SAVE'})
@@ -1082,6 +1438,10 @@ class DESSIN_OT_export_cad(bpy.types.Operator):
                                   description="Exports the faces of the meshes as 3DFACE entities (off: only curves and text)")
     arcs: bpy.props.BoolProperty(name="Arcs and circles", default=True,
                                  description="Writes round curves as true ARC and CIRCLE entities (off: polylines)")
+    dims: bpy.props.BoolProperty(name="Dimensions as dimensions", default=True,
+                                 description="Writes linear, aligned, radius, diameter and angular dimensions as true DIMENSION "
+                                             "entities with their dimension style, so they stay editable dimensions in other CAD "
+                                             "programs (off: lines and text)")
 
     def invoke(self, context, event):
         if not self.filepath:
@@ -1092,7 +1452,7 @@ class DESSIN_OT_export_cad(bpy.types.Operator):
 
     def draw(self, context):
         col = self.layout.column()
-        for k in ("selected", "units", "faces", "arcs"):
+        for k in ("selected", "units", "faces", "arcs", "dims"):
             col.prop(self, k)
 
     def execute(self, context):
@@ -1104,19 +1464,20 @@ class DESSIN_OT_export_cad(bpy.types.Operator):
         if not path.lower().endswith(".dxf"):
             path = os.path.splitext(path)[0] + ".dxf"
         t0 = time.monotonic()
-        ents, layers, stats = dxf_collect(context, self.selected, self.faces, self.arcs)
+        ents, layers, stats = dxf_collect(context, self.selected, self.faces, self.arcs, self.dims)
         if not ents:
             self.report({'WARNING'}, "Nothing to export (no visible curve, solid or text" + (" in the selection)" if self.selected else ")"))
             return {'CANCELLED'}
         key, factor, code = export_unit(context.scene, self.units)
         try:
-            write_model_dxf(path, ents, layers, factor, code, linetypes=stats.get("linetypes"), lt_unit=stats.get("lt_scale"))
+            write_model_dxf(path, ents, layers, factor, code, linetypes=stats.get("linetypes"), lt_unit=stats.get("lt_scale"),
+                            dimstyle=stats.get("dimstyle"))
         except OSError as ex:
             self.report({'ERROR'}, f"Cannot write the file: {ex}")
             return {'CANCELLED'}
         unit = {'MM': "mm", 'CM': "cm", 'M': "m", 'IN': "in", 'FT': "ft", 'NONE': "units"}[key]
         self.report({'INFO'}, f"DXF: {len(ents)} entities ({stats['curves']} curves, {stats['circles']} arcs / circles, {stats['faces']} faces, "
-                              f"{stats['texts']} texts) on {len(layers)} layers, in {unit}, {time.monotonic() - t0:.1f}s  ->  {os.path.basename(path)}")
+                              f"{stats['texts']} texts, {stats.get('dims', 0)} dimensions) on {len(layers)} layers, in {unit}, {time.monotonic() - t0:.1f}s  ->  {os.path.basename(path)}")
         return {'FINISHED'}
 
 
@@ -1147,6 +1508,9 @@ class DESSIN_OT_import_cad(bpy.types.Operator):
     entity_colors: bpy.props.BoolProperty(name="Entity colors", default=True, description="Keeps the colors set on individual entities")
     text: bpy.props.BoolProperty(name="Text", default=True, description="Imports TEXT and MTEXT as text objects")
     blocks: bpy.props.BoolProperty(name="Blocks and dimensions", default=True, description="Expands block references and dimension drawings")
+    dims: bpy.props.BoolProperty(name="Dimensions as dimensions", default=True,
+                                 description="Linear, aligned, radius, diameter and angular dimensions become editable dimensions, "
+                                             "with the dimension style of the file (off: their lines and text)")
     segments: bpy.props.IntProperty(name="Circle segments", default=64, min=12, max=720, description="Segments of a full circle")
 
     def invoke(self, context, event):
@@ -1155,7 +1519,7 @@ class DESSIN_OT_import_cad(bpy.types.Operator):
 
     def draw(self, context):
         col = self.layout.column()
-        for k in ("units", "mode", "layers", "entity_colors", "text", "blocks", "segments"):
+        for k in ("units", "mode", "layers", "entity_colors", "text", "blocks", "dims", "segments"):
             col.prop(self, k)
 
     def execute(self, context):
@@ -1174,7 +1538,7 @@ class DESSIN_OT_import_cad(bpy.types.Operator):
             self.report({'ERROR'}, f"Cannot read the file: {ex}")
             return {'CANCELLED'}
         opts = {"segments": self.segments, "text": self.text, "blocks": self.blocks, "mode": self.mode, "units": self.units,
-                "layers": self.layers, "entity_colors": self.entity_colors}
+                "layers": self.layers, "entity_colors": self.entity_colors, "dims": self.dims}
         stats = {"inserts": 0, "skipped": {}, "truncated": False}
         prims = []
         dxf_explode(ents, blocks, layers, np.eye(4), None, prims, stats, opts)

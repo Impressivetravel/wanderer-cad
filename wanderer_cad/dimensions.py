@@ -6,31 +6,374 @@ import math
 import numpy as np
 from mathutils import Matrix, Vector
 
-from .core import AXES3, TAU, UNIT_LABEL, UNIT_TO_M, plane_axes, plane_origin
+from .core import AXES3, TAU, UNIT_LABEL, UNIT_TO_M, plane_axes, plane_origin, scene_scale
 from .drawing import _HOVER, find_window_region, project_px, px_scale, region_rv3d
 from .linetypes import lt_resume, lt_suspend
 from .base import DessinBase
 from .selection import _project_region
 from .settings import (
-    _dim_replay_spec, _op_plane, arrow_extra, build_cotation, dim_owner, dim_store_def, dimension_objects,
-    dimstyle_snapshot, ensure_dim_styles, rebuild_dimension,
+    _dim_replay_spec, _op_plane, arrow_extra, arrow_segs, arrow_style, build_cotation, dim_owner, dim_store_def,
+    dimension_objects, dimstyle_snapshot, ensure_dim_styles, rebuild_dimension,
 )
 
 
-def imperial_dim_unit(scene):
+# --------------------------------------------------------------------------
+# Texte des cotes : format des nombres (comme l'onglet Unités principales d'un style de cote), unités secondaires,
+# tolérances, angles
+# --------------------------------------------------------------------------
+
+ALT_LABEL = {'MILLIMETERS': "mm", 'CENTIMETERS': "cm", 'METERS': "m", 'INCHES': "in", 'FEET': "ft"}
+
+
+def round_to(v, step):
+    """Arrondi au multiple de step le plus proche (0 : pas d'arrondi)."""
+    if step and step > 0.0:
+        from .units_text import round_half_up
+        return round_half_up(v / step) * step
+    return v
+
+
+def fmt_num(v, dec, trail=False, lead=False, sep="."):
+    """Nombre à dec décimales ; trail : zéros de fin retirés ; lead : 0.5 -> .5 ; sep : séparateur décimal."""
+    from .units_text import fixed
+    txt = fixed(v, dec)
+    if trail and "." in txt:
+        txt = txt.rstrip("0").rstrip(".")
+    if lead:
+        if txt.startswith("0.") and len(txt) > 2:
+            txt = txt[1:]
+        elif txt.startswith("-0.") and len(txt) > 3:
+            txt = "-" + txt[2:]
+    if sep != ".":
+        txt = txt.replace(".", sep)
+    return txt
+
+
+def length_text(st, v, label, metres=None, extras=True):
+    """Texte d'une longueur v (déjà dans l'unité de la cote) : préfixe, nombre, unité, suffixe ; extras : tolérance et
+    valeur en unité secondaire (metres : la longueur en mètres, pour l'unité secondaire)."""
+    num = lambda x, d=None: fmt_num(x, st.decimales if d is None else d, st.supprimer_zeros, st.supprimer_zeros_tete,
+                                     st.separateur)
+    v = round_to(v, st.arrondi)
+    unit = (" " + label) if st.unite and label else ""
+    tol = st.tolerance if extras else 'NONE'
+    if tol == 'LIMITS':
+        hi = num(v + st.tol_plus)
+        lo = num(v - st.tol_moins)
+        txt = st.prefixe + hi + unit + st.suffixe + "\n" + st.prefixe + lo + unit + st.suffixe
+    else:
+        txt = st.prefixe + num(v) + unit + st.suffixe
+        if tol == 'SYMMETRICAL':
+            txt += " ±" + num(st.tol_plus, st.decimales_tol)
+        elif tol == 'DEVIATION':
+            txt += " +" + num(st.tol_plus, st.decimales_tol) + "/-" + num(st.tol_moins, st.decimales_tol)
+    if extras and st.unites_alt and metres is not None:
+        av = round_to(metres / UNIT_TO_M.get(st.unite_alt, 1.0), st.arrondi_alt)
+        alt = "[" + fmt_num(av, st.decimales_alt, st.supprimer_zeros, st.supprimer_zeros_tete, st.separateur) + " " + \
+            ALT_LABEL.get(st.unite_alt, "") + "]"
+        txt += ("\n" if st.position_alt == 'BELOW' else " ") + alt
+    return txt
+
+
+def angle_text_of(st, deg):
+    """Texte d'un angle (degrés) selon le format des angles du style."""
+    dec = st.decimales_angle if st.decimales_angle >= 0 else st.decimales
+    num = lambda x, d: fmt_num(x, d, st.supprimer_zeros, st.supprimer_zeros_tete, st.separateur)
+    fmt = st.format_angle
+    if fmt == 'DMS':
+        total = abs(deg)
+        from .units_text import round_half_up
+        if dec <= 0:
+            txt = num(total, 0) + "°"
+        else:
+            secs = total * 3600.0
+            if dec == 1:
+                m_all = round_half_up(secs / 60.0)
+                txt = f"{m_all // 60}°{m_all % 60}'"
+            else:
+                q = 10 ** (dec - 2)
+                s_all = round_half_up(secs * q) / q
+                d_, rem = divmod(s_all, 3600.0)
+                m_, sec = divmod(rem, 60.0)
+                txt = f"{int(d_)}°{int(m_)}'" + num(sec, dec - 2) + '"'
+        if deg < 0:
+            txt = "-" + txt
+    elif fmt == 'GRAD':
+        txt = num(deg * 400.0 / 360.0, dec) + "g"
+    elif fmt == 'RAD':
+        txt = num(math.radians(deg), dec) + "r"
+    else:
+        txt = num(deg, dec) + "°"
+    return st.prefixe + txt + st.suffixe
+
+
+def text_width(text, h):
+    """Largeur approchée d'un texte (la plus longue ligne)."""
+    return max(len(t) for t in str(text).split("\n")) * 0.62 * h if text else 0.0
+
+
+def text_box(loc, X, Y, text, h, halign='CENTER', valign='BOTTOM', margin=0.25):
+    """Cadre autour d'un texte (tolérance « basique ») : 4 segments."""
+    n = max(1, len(str(text).split("\n")))
+    w = text_width(text, h) + 2 * margin * h
+    ht = n * 1.2 * h + 2 * margin * h - 0.2 * h
+    x0 = {'LEFT': -margin * h, 'RIGHT': -w + margin * h}.get(halign, -0.5 * w)
+    top = {'BOTTOM': (n - 1) * 1.2 * h + h + margin * h, 'TOP': margin * h}.get(valign, 0.5 * ht)
+    c = [loc + X * (x0 + dx) + Y * (top - dy) for dx, dy in ((0, 0), (w, 0), (w, ht), (0, ht))]
+    return [(c[0], c[1]), (c[1], c[2]), (c[2], c[3]), (c[3], c[0])]
+
+
+def clip_line(pieces, a, b, lo=-1e9, hi=1e9):
+    """Morceaux (t0, t1) de la ligne a -> b (t en fractions de a -> b) gardés entre lo et hi, en segments."""
+    out = []
+    for t0, t1 in pieces:
+        t0, t1 = max(t0, lo), min(t1, hi)
+        if t1 - t0 > 1e-9:
+            out.append((a + (b - a) * t0, a + (b - a) * t1))
+    return out
+
+
+def units_scene(scene, on_detail=True):
+    """Scène dont les unités font foi pour « Scene default » : le modèle d'une mise en page pour une cote posée sur un
+    détail (elle mesure le modèle) ; hors des détails, le papier (mm)."""
+    if not on_detail:
+        return scene
+    try:
+        from .layout import is_layout, model_of
+        if is_layout(scene):
+            return model_of(scene) or scene
+    except (ImportError, AttributeError, ReferenceError):
+        pass
+    return scene
+
+
+def imperial_dim_unit(scene, on_detail=True):
     """'FEET' / 'INCHES' quand les cotes s'écrivent en pieds et pouces (réglage de la cote, ou unités de la scène
-    impériales avec « Scene default »), sinon None."""
+    impériales avec « Scene default » ; mise en page : celles de son modèle), sinon None."""
     try:
         st = scene.dessin
         if st.unite_cote in ('FEET', 'INCHES'):
             return st.unite_cote
         if st.unite_cote == 'SCENE':
-            us = scene.unit_settings
+            us = units_scene(scene, on_detail).unit_settings
             if us.system == 'IMPERIAL' and us.length_unit in ('FEET', 'INCHES', 'ADAPTIVE'):
                 return 'INCHES' if us.length_unit == 'INCHES' else 'FEET'
     except (AttributeError, ReferenceError):
         pass
     return None
+
+
+def text_frame(st, te, nrm, right, towards, v, horizontal_u=None):
+    """Repère du texte : (X, Y, Z) lisibles à l'écran. horizontal_u : direction « horizontale » du plan (texte horizontal)."""
+    t = horizontal_u.copy() if horizontal_u is not None else te.copy()
+    if t.dot(right) < 0 or (abs(t.dot(right)) < 1e-6 and t.dot(v) < 0):
+        t = -t
+    sign = 1.0 if nrm.dot(towards) >= 0 else -1.0
+    Z = nrm * sign
+    return t, Z.cross(t), Z
+
+
+def linear_dim_geometry(st, op, p0, p1, a, b, e, f, nrm, u, v, h, text):
+    """Dessin d'une cote linéaire comme un style de cote le règle : ligne de cote (masquable par moitié, dépassement des
+    traits obliques), flèches (une par bout, à l'extérieur si la place manque), lignes d'attache (masquables, longueur
+    fixe), texte (aligné, horizontal ou ISO ; au-dessus ou dans la ligne ; à côté si la place manque), cadre (tolérance
+    basique). Retourne (segments, sortes, repère du texte, alignement vertical)."""
+    gap, ext, arrow = st.decalage * h, st.prolongement * h, st.fleche_taille * h
+    e1 = (a - p0).normalized() if (a - p0).length > 1e-9 else f
+    e2 = (b - p1).normalized() if (b - p1).length > 1e-9 else f
+    L = (b - a).length
+    tw = text_width(text, h)
+    nlines = max(1, len(text.split("\n")))
+    # ---- ajustement : ce qui sort quand la place manque entre les lignes d'attache
+    need_text = tw + 2.0 * st.ecart_texte * h
+    need_arrows = 2.0 * arrow + 0.5 * h if st.fleche_style != 'AUCUN' else 0.0
+    arrows_out = text_out = False
+    fit = st.ajustement
+    if fit != 'KEEP' and L < need_text + need_arrows:
+        if fit == 'BEST':
+            if L >= need_text:
+                arrows_out = True
+            elif L >= need_arrows:
+                text_out = True
+            else:
+                arrows_out = text_out = True
+        elif fit == 'ARROWS':
+            arrows_out = True
+            text_out = L < need_text
+        elif fit == 'TEXT':
+            text_out = True
+            arrows_out = L < need_arrows
+        else:
+            arrows_out = text_out = True
+    horiz = st.alignement_texte == 'HORIZONTAL' or (st.alignement_texte == 'ISO' and text_out)
+    try:
+        right, towards = op.screen_right()
+    except AttributeError:
+        right, towards = Vector((1.0, 0.0, 0.0)), Vector((0.0, 0.0, 1.0))
+    X, Y, Z = text_frame(st, e, nrm, right, towards, v, u if horiz else None)
+    # ---- texte et coupure de la ligne de cote
+    pieces = [(0.0, 1.0)]
+    valign = 'BOTTOM'
+    centered = horiz or st.position_texte == 'CENTRE'
+    if not text_out:
+        mid = (a + b) * 0.5
+        if centered:
+            loc, valign = mid, 'CENTER'
+            # demi-largeur du texte le long de la ligne de cote (texte horizontal sur une ligne oblique : sa boîte)
+            half = abs(X.dot(e)) * tw * 0.5 + abs(Y.dot(e)) * nlines * h * 0.6 + st.ecart_texte * h
+            if L > 1e-12 and 2.0 * half < L:
+                k = half / L
+                pieces = [(0.0, 0.5 - k), (0.5 + k, 1.0)]
+        else:
+            loc = mid + Y * (st.ecart_texte * h)
+    else:
+        # texte à côté de la seconde ligne d'attache, sur un prolongement de la ligne de cote
+        start = (arrow * 2.0 if arrows_out else arrow) + st.ecart_texte * h
+        along = abs(X.dot(e)) * tw * 0.5 + abs(Y.dot(e)) * nlines * h * 0.6
+        tc = b + e * (start + along)
+        if centered:
+            loc, valign = tc, 'CENTER'
+            if L > 1e-12:
+                pieces.append((1.0, 1.0 + (start - st.ecart_texte * h * 0.5) / L))
+        else:
+            loc = tc + Y * (st.ecart_texte * h)
+            if L > 1e-12:
+                pieces.append((1.0, 1.0 + (start + 2.0 * along) / L))
+    if arrows_out and L > 1e-12:            # flèches dehors : courts prolongements de la ligne de cote
+        k = 2.0 * arrow / L
+        pieces.append((-k, 0.0))
+        if not text_out:
+            pieces.append((1.0, 1.0 + k))
+    elif st.fleche_style == 'TRAIT' and st.depassement_cote > 0.0 and L > 1e-12:
+        k = st.depassement_cote * h / L     # dépassement au-delà des traits obliques
+        pieces = [(t0 - k if t0 <= 0.0 else t0, t1 + k if t1 >= 1.0 else t1) for t0, t1 in pieces]
+    lo = 0.5 if st.masquer_cote1 else -1e9
+    hi = 0.5 if st.masquer_cote2 else 1e9
+    segs = clip_line(pieces, a, b, lo, hi)
+    kinds = "d" * len(segs)
+    # ---- lignes d'attache
+    for hide, p_, q_, e_ in ((st.masquer_attache1, p0, a, e1), (st.masquer_attache2, p1, b, e2)):
+        if hide:
+            continue
+        reach = (q_ - p_).length
+        st0 = min(gap, reach)
+        if st.attache_fixe:             # longueur fixe depuis la ligne de cote (sans dépasser le point mesuré)
+            st0 = max(st0, reach - st.longueur_attache * h)
+        segs.append((p_ + e_ * st0, q_ + e_ * ext))
+        kinds += "e"
+    # ---- flèches
+    for tip, sgn, which, hide in ((a, 1.0, 1, st.masquer_cote1), (b, -1.0, 2, st.masquer_cote2)):
+        if hide:
+            continue
+        inward = e * (sgn if not arrows_out else -sgn)
+        for sg in arrow_segs(arrow_style(st, which), tip, inward, f, arrow, tick=(e + f)):
+            segs.append(sg)
+            kinds += "a"
+    if st.tolerance == 'BASIC':
+        for sg in text_box(loc, X, Y, text, h, 'CENTER', valign):
+            segs.append(sg)
+            kinds += "a"
+    return segs, kinds, (X, Y, Z, loc), valign
+
+
+def radial_dim_geometry(st, op, info, c, r, u, nrm, wl, mode):
+    """Cote de rayon (mode 0), de diamètre (1) ou de rayon brisé (2) : (segments, sortes, repère, alignement, texte,
+    valeur, hauteur)."""
+    try:
+        right, towards = op.screen_right()
+    except AttributeError:
+        right, towards = Vector((1.0, 0.0, 0.0)), Vector((0.0, 0.0, 1.0))
+    try:
+        pu = Vector(plane_axes(getattr(op, "axis", 2))[0])
+    except (TypeError, IndexError, ValueError):
+        pu = Vector(info[3])
+    pu = pu - nrm * pu.dot(nrm)
+    pu = pu.normalized() if pu.length > 1e-6 else Vector(info[3])
+    pv = nrm.cross(pu)
+    h = op.text_height(c + u * r, u)
+    arrow = st.fleche_taille * h
+    f = nrm.cross(u)
+    P = c + u * r
+    segs, kinds = [], ""
+    if mode == 1:
+        text = "Ø" + op.text_for(2.0 * r)
+        value = 2.0 * r
+    else:
+        text = "R" + op.text_for(r)
+        value = r
+    tw = text_width(text, h)
+    nl = max(1, len(text.split("\n")))
+    outside = wl > r and mode != 1
+    horiz = st.alignement_texte == 'HORIZONTAL' or (st.alignement_texte == 'ISO' and outside)
+    X, Y, Z = text_frame(st, u, nrm, right, towards, pv, pu if horiz else None)
+    centered = horiz or st.position_texte == 'CENTRE'
+    valign = 'CENTER' if centered else 'BOTTOM'
+    if mode == 1:
+        A, B = c - u * r, c + u * r
+        loc = c if centered else c + Y * (st.ecart_texte * h)
+        half = abs(X.dot(u)) * tw * 0.5 + abs(Y.dot(u)) * nl * h * 0.6 + st.ecart_texte * h
+        if centered and 2.0 * half < 2.0 * r:
+            main = [(A, c - u * half), (c + u * half, B)]
+        else:
+            main = [(A, B)]
+        tips = [(A, u, 1), (B, -u, 2)]
+    else:
+        end = c + u * wl if outside else P
+        if outside:
+            along = abs(X.dot(u)) * tw * 0.5 + abs(Y.dot(u)) * nl * h * 0.6 + st.ecart_texte * h
+            loc = end + u * along
+            if not centered:
+                loc = end + u * (along - st.ecart_texte * h) + Y * (st.ecart_texte * h)
+                end = end + u * (2.0 * along - 2.0 * st.ecart_texte * h)      # la ligne passe sous le texte
+            main = [(c, end)] if mode == 0 else []
+        elif centered:
+            loc = (c + P) * 0.5
+            half = abs(X.dot(u)) * tw * 0.5 + abs(Y.dot(u)) * nl * h * 0.6 + st.ecart_texte * h
+            main = [(c, loc - u * half), (loc + u * half, P)] if 2.0 * half < r else [(c, P)]
+        else:
+            loc = (c + P) * 0.5 + Y * (st.ecart_texte * h)
+            main = [(c, P)]
+        if mode == 2:
+            # rayon brisé : la ligne part d'un centre déplacé (sur le bord de la vue de la cote) et se brise
+            jog = st.angle_brisure
+            cc = c + u * (r * 0.5)                # centre de remplacement, à mi-rayon
+            m1 = cc + u * (r * 0.15)              # brisure : un zigzag à l'angle de brisure
+            side = min(0.6 * h, 0.12 * r)
+            along = min(2.0 * side * math.cos(jog) / max(math.sin(jog), 0.2), 0.2 * r)
+            j1 = m1 + f * side
+            j2 = j1 + u * along - f * (2.0 * side)
+            back = j2 + f * side                  # retour sur l'axe de la cote
+            main = [(cc, m1), (m1, j1), (j1, j2), (j2, back), (back, P)]
+            if centered and not outside:          # le texte garde son passage dans la ligne
+                half = abs(X.dot(u)) * tw * 0.5 + abs(Y.dot(u)) * nl * h * 0.6 + st.ecart_texte * h
+                loc = back + (P - back) * 0.5
+                if 2.0 * half < (P - back).length:
+                    main = main[:-1] + [(back, loc - u * half), (loc + u * half, P)]
+            if outside:
+                main.append((P, c + u * wl))
+        tips = [(P, -u, 1)]
+    for sg in main:
+        segs.append(sg)
+        kinds += "d"
+    for tip, inward, which in tips:
+        for sg in arrow_segs(arrow_style(st, which), tip, inward, f, arrow):
+            segs.append(sg)
+            kinds += "a"
+    if mode == 0 and st.marque_centre != 'NONE':
+        sz = st.taille_centre * h
+        for d_ in (pu, pv):
+            segs.append((c - d_ * sz, c + d_ * sz))
+            kinds += "a"
+        if st.marque_centre == 'LINE':
+            for d_ in (pu, -pu, pv, -pv):
+                if r > 2.0 * sz:
+                    segs.append((c + d_ * (2.0 * sz), c + d_ * (r + sz)))
+                    kinds += "e"
+    if st.tolerance == 'BASIC':
+        for sg in text_box(loc, X, Y, text, h, 'CENTER', valign):
+            segs.append(sg)
+            kinds += "a"
+    return segs, kinds, (X, Y, Z, loc), valign, text, value, h
 
 
 class DESSIN_OT_cotation(DessinBase):
@@ -83,14 +426,14 @@ class DESSIN_OT_cotation(DessinBase):
             h, w = (u, v) if abs(view.dot(v)) >= abs(view.dot(u)) else (v, u)
             self.uvn = (h.copy(), n.copy(), w.copy())
             self._upright = True
-            self._mode0 = self.mode             # la mesure suit les deux points (une cote « horizontale » serait nulle)
+            self._dim_mode0 = self.mode         # la mesure suit les deux points (une cote « horizontale » serait nulle)
             self.mode = 0
             self.refresh(context)
 
     def end_upright(self):
         self.uvn = None
         self._upright = False
-        self.mode = getattr(self, "_mode0", self.mode)
+        self.mode = getattr(self, "_dim_mode0", self.mode)
 
     def reset_state(self):
         if getattr(self, "_upright", False):
@@ -107,34 +450,46 @@ class DESSIN_OT_cotation(DessinBase):
         return f"dimension line position   [D: {m}]   (click: create the dimension)"
 
     def unit_for_text(self):
-        st = bpy.context.scene.dessin
+        sc = bpy.context.scene
+        st = sc.dessin
         if st.unite_cote == 'SCENE':
-            return self.unit_f, self.unit_label
-        scale = bpy.context.scene.unit_settings.scale_length or 1.0
+            md = units_scene(sc, bool(getattr(self, "lfac", None)))
+            if md is sc:
+                return self.unit_f, self.unit_label
+            # mise en page : l'unité du modèle (une cote de 3 m d'un modèle en mètres se lit 3.00, pas 3000.00)
+            mu = md.unit_settings
+            if mu.system == 'NONE':
+                mpu, label = 1.0, ""
+            else:
+                mpu, label = UNIT_TO_M.get(mu.length_unit, 1.0), UNIT_LABEL.get(mu.length_unit, "")
+            return mpu / scene_scale(sc), label
+        scale = scene_scale(sc)
         return UNIT_TO_M[st.unite_cote] / scale, UNIT_LABEL[st.unite_cote]
 
-    def text_for(self, length):
+    def text_for(self, length, extras=True):
         st = bpy.context.scene.dessin
+        sc = bpy.context.scene
         length = length * layout_dim_factor(self)      # mise en page : cote posée sur un détail = longueur du modèle
-        arch = imperial_dim_unit(bpy.context.scene)
+        length *= st.facteur_mesure
+        arch = imperial_dim_unit(sc, bool(getattr(self, "lfac", None)))
+        metres = length * scene_scale(sc)
         if arch is not None:
             # pieds et pouces (architectural) : 10' - 6 1/2", fractions au 1/2^décimales de pouce
             from .units_text import denom_for_precision, format_imperial
-            sc = bpy.context.scene
-            metres = length * (sc.unit_settings.scale_length or 1.0)
-            return st.prefixe + format_imperial(metres, arch, denom_for_precision(st.decimales)) + st.suffixe
+            txt = st.prefixe + format_imperial(metres, arch, denom_for_precision(st.decimales)) + st.suffixe
+            if extras and st.unites_alt:
+                alt = length_text(st, 0.0, "", metres, True).split("[", 1)
+                if len(alt) == 2:
+                    txt += ("\n[" if st.position_alt == 'BELOW' else " [") + alt[1]
+            return txt
         factor, label = self.unit_for_text()
-        txt = f"{length / factor:.{st.decimales}f}"
-        if st.supprimer_zeros and "." in txt:
-            txt = txt.rstrip("0").rstrip(".")
-        if st.unite and label:
-            txt += f" {label}"
-        return st.prefixe + txt + st.suffixe
+        return length_text(st, length / factor, label, metres, extras)
 
     def text_height(self, mid, e):
         st = bpy.context.scene.dessin
+        from .settings import dim_text_height
         if st.taille_texte > 0.0:
-            return st.taille_texte
+            return dim_text_height(st)
         try:
             rv3d = region_rv3d(self.region, self.area)
             a = project_px(rv3d, self.region, mid)
@@ -191,46 +546,14 @@ class DESSIN_OT_cotation(DessinBase):
         a = p0 + f * off
         b = p0 + e * d.dot(e) + f * off
         mid = (a + b) * 0.5
-        right, towards = self.screen_right()
-        te = e.copy()
-        if te.dot(right) < 0 or (abs(te.dot(right)) < 1e-6 and te.dot(v) < 0):
-            te = -te
-        sign = 1.0 if nrm.dot(towards) >= 0 else -1.0
-        Z = nrm * sign
-        Y = Z.cross(te)
         h = self.text_height(mid, e)
-        gap, ext, arrow = st.decalage * h, st.prolongement * h, st.fleche_taille * h
-        e1 = (a - p0).normalized() if (a - p0).length > 1e-9 else f
-        e2 = (b - p1).normalized() if (b - p1).length > 1e-9 else f
         text = self.text_for(length)
-        if st.position_texte == 'CENTRE':
-            half = 0.5 * (len(text) * 0.62 * h) + st.ecart_texte * h
-            if 2.0 * half < (b - a).length:
-                main = [(a, mid - e * half), (mid + e * half, b)]
-            else:
-                main = [(a, b)]
-            loc = mid
-        else:
-            main = [(a, b)]
-            loc = mid + Y * (st.ecart_texte * h)
-        segs = main + [(p0 + e1 * min(gap, (a - p0).length), a + e1 * ext),
-                       (p1 + e2 * min(gap, (b - p1).length), b + e2 * ext)]
-        for tip, sgn in ((a, 1.0), (b, -1.0)):
-            extra_a = arrow_extra(st.fleche_style, tip, e * sgn, f, arrow)
-            if extra_a is not None:
-                segs.extend(extra_a)
-            elif st.fleche_style == 'TRAIT':
-                dd = (e + f).normalized() * (arrow * 0.5)
-                segs.append((tip - dd, tip + dd))
-            else:
-                back = tip + e * (arrow * sgn)
-                segs.append((tip, back + f * (arrow * 0.3)))
-                segs.append((tip, back - f * (arrow * 0.3)))
-        self.dim_label = (loc, text)
-        guides = [[x, y] for x, y in segs[len(main):]]
+        segs, kinds, frame, valign = linear_dim_geometry(st, self, p0, p1, a, b, e, f, nrm, u, v, h, text)
+        self.dim_label = (frame[3], text)
+        guides = [[x, y] for (x, y), k in zip(segs, kinds) if k != 'd']
         thickness = 0.05 * h * st.epaisseur_trait
-        spec = ("dim", {"segments": segs, "text": text, "length": length, "height": h,
-                        "frame": (te, Y, Z, loc), "thickness": thickness})
+        spec = ("dim", {"segments": segs, "kinds": kinds, "text": text, "length": length, "height": h, "valign": valign,
+                        "frame": frame, "thickness": thickness})
         return [a, b], guides, f"Dimension {text}", spec
 
     def build(self, context, spec):
@@ -246,6 +569,8 @@ class DESSIN_OT_cotation(DessinBase):
         obj = self.build(context, spec)
         if obj is not None and spec[0] == 'dim':
             dim_store_def(obj, self, spec)
+            from .param_shapes import associate_dimension
+            associate_dimension(obj)         # (posée sur les points d'une forme : elle la suit, comme une cote associative)
         self.dim_label = None
         self.reset_state()  # la commande reste active : on enchaîne les mesures
         self.refresh(context)
@@ -430,7 +755,7 @@ class DESSIN_OT_cotation_rayon(DessinBase):
     TITLE = "Radius / Diameter"
     NEEDED = 2
     HAS_MODE = True
-    MODES = ("Radius", "Diameter")
+    MODES = ("Radius", "Diameter", "Jogged radius")
     mode = 0
     PLANAR = False
     LOCK_OK = False
@@ -553,77 +878,21 @@ class DESSIN_OT_cotation_rayon(DessinBase):
                 return [], [], "No circle, arc or fillet under the cursor", None
             P = [Vector(p) for p in info[5]]
             r = float(info[1])
-            val = r if self.mode == 0 else 2.0 * r
-            return P, [], ("R " if self.mode == 0 else "Ø ") + self.text_for(val), None
+            val = 2.0 * r if self.mode == 1 else r
+            return P, [], ("Ø " if self.mode == 1 else "R ") + self.text_for(val), None
         info = self.circ
         if info is None:
             return [], [], "", None
         c, r, u, nrm, wl = self.geometry(info, self.cur)
         if r < 1e-9:
             return [], [], "", None
-        right, towards = self.screen_right()
-        te = u.copy()
-        if te.dot(right) < 0 or (abs(te.dot(right)) < 1e-6 and te.dot(towards) < 0):
-            te = -te
-        sign = 1.0 if nrm.dot(towards) >= 0 else -1.0
-        Z = nrm * sign
-        Y = Z.cross(te)
-        h = self.text_height(c + u * r, u)
-        arrow = st.fleche_taille * h
-        f = nrm.cross(u)
-        P = c + u * r
-        if self.mode == 0:
-            text = "R" + self.text_for(r)
-            end = c + u * wl if wl > r else P
-            value = r
-            if wl > r:
-                loc = end + te * (len(text) * 0.31 * h + st.ecart_texte * h) * (1.0 if te.dot(u) >= 0 else -1.0)
-                main = [(c, end)]
-            elif st.position_texte == 'CENTRE':
-                loc = (c + P) * 0.5
-                half = 0.5 * (len(text) * 0.62 * h) + st.ecart_texte * h
-                if 2.0 * half < r:
-                    main = [(c, loc - u * half), (loc + u * half, P)]
-                else:
-                    main = [(c, P)]
-            else:
-                loc = (c + P) * 0.5 + Y * (st.ecart_texte * h)
-                main = [(c, P)]
-            segs = list(main)
-            tips = [(P, -u)]
-            cross = 0.5 * arrow
-            segs.append((c - te * cross, c + te * cross))     # croix au centre
-            segs.append((c - Y * cross, c + Y * cross))
-        else:
-            text = "Ø" + self.text_for(2.0 * r)
-            value = 2.0 * r
-            A, B = c - u * r, c + u * r
-            loc = c if st.position_texte == 'CENTRE' else c + Y * (st.ecart_texte * h)
-            if st.position_texte == 'CENTRE':
-                half = 0.5 * (len(text) * 0.62 * h) + st.ecart_texte * h
-                if 2.0 * half < 2.0 * r:
-                    main = [(A, c - u * half), (c + u * half, B)]
-                else:
-                    main = [(A, B)]
-            else:
-                main = [(A, B)]
-            segs = list(main)
-            tips = [(A, u), (B, -u)]
-        for tip, inward in tips:
-            extra_a = arrow_extra(st.fleche_style, tip, inward, f, arrow)
-            if extra_a is not None:
-                segs.extend(extra_a)
-            elif st.fleche_style == 'TRAIT':
-                dd = (inward + f).normalized() * (arrow * 0.5)
-                segs.append((tip - dd, tip + dd))
-            else:
-                back = tip + inward * arrow
-                segs.append((tip, back + f * (arrow * 0.3)))
-                segs.append((tip, back - f * (arrow * 0.3)))
-        self.dim_label = (loc, text)
+        segs, kinds, frame, valign, text, value, h = radial_dim_geometry(st, self, info, c, r, u, nrm, wl, self.mode)
+        self.dim_label = (frame[3], text)
         thickness = 0.05 * h * st.epaisseur_trait
-        spec = ("dim", {"segments": segs, "text": text, "length": value, "height": h,
-                        "frame": (te, Y, Z, loc), "thickness": thickness})
+        spec = ("dim", {"segments": segs, "kinds": kinds, "text": text, "length": value, "height": h, "valign": valign,
+                        "frame": frame, "thickness": thickness})
+        main = [sg for sg, k in zip(segs, kinds) if k == 'd']
+        segs = main + [sg for sg, k in zip(segs, kinds) if k != 'd']
         ring = [Vector(p) for p in info[5]]
         return ring, [list(s) for s in segs[len(main):]], f"{text}", spec
 
@@ -769,11 +1038,7 @@ class DESSIN_OT_cotation_angle(DessinBase):
         return f"position of the arc   [D: {m}]   (click: create the dimension)"
 
     def angle_text(self, deg):
-        st = bpy.context.scene.dessin
-        txt = f"{deg:.{st.decimales}f}"
-        if st.supprimer_zeros and "." in txt:
-            txt = txt.rstrip("0").rstrip(".")
-        return st.prefixe + txt + "°" + st.suffixe
+        return angle_text_of(bpy.context.scene.dessin, deg)
 
     def geometry(self):
         """(c, ua, va, sweep, R, normale, legs) ou None."""
@@ -819,44 +1084,63 @@ class DESSIN_OT_cotation_angle(DessinBase):
         mid = c + dm * R
         h = self.text_height(mid, dm)
         gap, ext, arrow = st.decalage * h, st.prolongement * h, st.fleche_taille * h
+        right, towards = self.screen_right()
+        te = (-ua * math.sin(amid) + va * math.cos(amid)) * sgn
+        horiz = st.alignement_texte == 'HORIZONTAL'
+        pu = plane_axes(self.axis)[0]
+        pu = pu - nrm * pu.dot(nrm)
+        X, Y, Z = text_frame(st, te, nrm, right, towards, nrm.cross(te), pu.normalized() if horiz and pu.length > 1e-6 else None)
 
         def arc_pairs(t0, t1):
             k = max(2, int(abs(t1 - t0) / (math.pi / 48)) + 1)
             pts = [c + (ua * math.cos(t0 + (t1 - t0) * i / k) + va * math.sin(t0 + (t1 - t0) * i / k)) * R for i in range(k + 1)]
             return list(zip(pts[:-1], pts[1:]))
 
-        if st.position_texte == 'CENTRE':
-            half = min(abs(sweep) * 0.45, (len(text) * 0.62 * h * 0.5 + st.ecart_texte * h) / max(R, 1e-9))
-            main = arc_pairs(0.0, amid - sgn * half) + arc_pairs(amid + sgn * half, sweep)
-        else:
-            main = arc_pairs(0.0, sweep)
+        centered = horiz or st.position_texte == 'CENTRE'
+        tw = text_width(text, h)
+        lo_t, hi_t = (0.0, sweep) if sweep >= 0 else (sweep, 0.0)
+        cut = None
+        if centered:
+            along = abs(X.dot(te)) * tw * 0.5 + abs(Y.dot(te)) * h * 0.6 + st.ecart_texte * h
+            half = min(abs(sweep) * 0.45, along / max(R, 1e-9))
+            cut = (amid - half, amid + half)
+        # moitiés de l'arc : côté du premier point (0 -> amid), du second (amid -> sweep), masquables
+        spans = []
+        for s0, s1, hide in ((0.0, amid, st.masquer_cote1), (amid, sweep, st.masquer_cote2)):
+            if hide:
+                continue
+            p0_, p1_ = min(s0, s1), max(s0, s1)
+            if cut is not None:
+                c0, c1 = min(cut), max(cut)
+                for q0, q1 in ((p0_, min(p1_, c0)), (max(p0_, c1), p1_)):
+                    if q1 - q0 > 1e-9:
+                        spans.append((q0, q1))
+            else:
+                spans.append((p0_, p1_))
+        main = []
+        for q0, q1 in spans:
+            main += arc_pairs(q0, q1)
+        segs = list(main)
+        kinds = "d" * len(segs)
         d1 = ua
         d2 = ua * math.cos(sweep) + va * math.sin(sweep)
-        segs = list(main)
-        for d_i, L in ((d1, legs[0]), (d2, legs[1])):
-            if R > L + gap:
-                segs.append((c + d_i * (L + gap), c + d_i * (R + ext)))
+        for d_i, L, hide in ((d1, legs[0], st.masquer_attache1), (d2, legs[1], st.masquer_attache2)):
+            if R > L + gap and not hide:
+                st0 = L + gap
+                if st.attache_fixe:
+                    st0 = max(st0, R - st.longueur_attache * h)
+                segs.append((c + d_i * st0, c + d_i * (R + ext)))
+                kinds += "e"
         tg0 = va * sgn
         tg1 = (-ua * math.sin(sweep) + va * math.cos(sweep)) * -sgn
-        for tip, inward, side in ((c + d1 * R, tg0, d1), (c + d2 * R, tg1, d2)):
-            extra_a = arrow_extra(st.fleche_style, tip, inward, side, arrow)
-            if extra_a is not None:
-                segs.extend(extra_a)
-            elif st.fleche_style == 'TRAIT':
-                dd = (inward + side).normalized() * (arrow * 0.5)
-                segs.append((tip - dd, tip + dd))
-            else:
-                back = tip + inward * arrow
-                segs.append((tip, back + side * (arrow * 0.3)))
-                segs.append((tip, back - side * (arrow * 0.3)))
-        right, towards = self.screen_right()
-        te = (-ua * math.sin(amid) + va * math.cos(amid)) * sgn
-        if te.dot(right) < 0 or (abs(te.dot(right)) < 1e-6 and te.dot(towards) < 0):
-            te = -te
-        sign = 1.0 if nrm.dot(towards) >= 0 else -1.0
-        Z = nrm * sign
-        Y = Z.cross(te)
-        if st.position_texte == 'CENTRE':
+        for tip, inward, side, which, hide in ((c + d1 * R, tg0, d1, 1, st.masquer_cote1),
+                                               (c + d2 * R, tg1, d2, 2, st.masquer_cote2)):
+            if hide:
+                continue
+            for sg in arrow_segs(arrow_style(st, which), tip, inward, side, arrow):
+                segs.append(sg)
+                kinds += "a"
+        if centered:
             loc, valign = mid, 'CENTER'
         elif Y.dot(dm) >= 0:
             loc, valign = mid + Y * (st.ecart_texte * h), 'BOTTOM'
@@ -864,8 +1148,8 @@ class DESSIN_OT_cotation_angle(DessinBase):
             loc, valign = mid - Y * (st.ecart_texte * h), 'TOP'
         self.dim_label = (loc, text)
         thickness = 0.05 * h * st.epaisseur_trait
-        spec = ("dim", {"segments": segs, "text": text, "length": deg, "height": h, "valign": valign,
-                        "frame": (te, Y, Z, loc), "thickness": thickness})
+        spec = ("dim", {"segments": segs, "kinds": kinds, "text": text, "length": deg, "height": h, "valign": valign,
+                        "frame": (X, Y, Z, loc), "thickness": thickness})
         pre = [a for a, _b in main] + ([main[-1][1]] if main else [])
         return pre, [list(x) for x in segs[len(main):]], f"Angle {text}", spec
 
@@ -925,7 +1209,7 @@ def pick_dimension_at(op, kinds=None, px=16.0):
         try:
             if o.type != 'CURVE' or "dessin_dim" not in o.keys() or not o.visible_get():
                 continue
-            if kinds is not None and json.loads(o["dessin_dim"]).get("cls") not in kinds:
+            if kinds is not None and _norm_cls(json.loads(o["dessin_dim"]).get("cls")) not in kinds:
                 continue
             mw = o.matrix_world
             for sp in o.data.splines:
@@ -954,12 +1238,21 @@ def _dim_segments_world(spec):
 
 
 def _make_dim_from_def(context, data):
-    """Crée une cote à partir d'une définition (même format que celle mémorisée par les outils de cote)."""
-    spec = _dim_replay_spec(data)
-    if spec is None or spec[0] != 'dim':
-        return None
-    obj = build_cotation(context, spec[1])
+    """Crée une cote à partir d'une définition (même format que celle mémorisée par les outils de cote). Sans style :
+    celui des nouvelles cotes."""
+    from .settings import current_dim_style, dim_style_values
+    st = context.scene.dessin
+    if not data.get("style"):
+        data = dict(data, style=current_dim_style(st))
+    with dim_style_values(st, data["style"]):
+        spec = _dim_replay_spec(data)
+        if spec is None or spec[0] != 'dim':
+            return None
+        obj = build_cotation(context, spec[1])
     obj["dessin_dim"] = json.dumps(data)
+    if "shape" not in data:
+        from .param_shapes import associate_dimension
+        associate_dimension(obj)
     return obj
 
 
@@ -1035,9 +1328,10 @@ class DESSIN_OT_cotation_chain(DessinBase):
             off0 = (cur0 - p0).dot(f)
             sgn = 1.0 if off0 >= 0 else -1.0
             st = bpy.context.scene.dessin
-            h = st.taille_texte if st.taille_texte > 0.0 else float(b["h"])
+            from .settings import dim_text_height
+            h = dim_text_height(st) or float(b["h"])
             data["points"] = [list(p0), [float(x) for x in self.cur]]
-            data["cur"] = list(cur0 + f * (sgn * 2.5 * h * (self._k + 1)))
+            data["cur"] = list(cur0 + f * (sgn * st.espacement_base * h * (self._k + 1)))
         if (Vector(data["points"][1]) - Vector(data["points"][0])).dot(e) == 0:
             return None
         return data
@@ -1159,7 +1453,12 @@ class DESSIN_OT_cotation_ordinate(DessinBase):
         Y = Z.cross(te)
         loc = end + ld * (len(text) * 0.31 * h + st.ecart_texte * h)
         self.dim_label = (loc, text)
-        spec = ("dim", {"segments": segs, "text": text, "length": value, "height": h, "valign": 'CENTER',
+        kinds = "e" * len(segs)                  # la ligne de repère d'une ordonnée a l'aspect des lignes d'attache
+        if st.tolerance == 'BASIC':
+            for sg in text_box(loc, te, Y, text, h, 'CENTER', 'CENTER'):
+                segs.append(sg)
+                kinds += "a"
+        spec = ("dim", {"segments": segs, "kinds": kinds, "text": text, "length": value, "height": h, "valign": 'CENTER',
                         "frame": (te, Y, Z, loc), "thickness": 0.05 * h * st.epaisseur_trait})
         return [], [[a, b] for a, b in segs], f"{'X' if xdat else 'Y'} = {text}", spec
 
@@ -1276,27 +1575,22 @@ class DESSIN_OT_cotation_arc(DessinBase):
         arc = [c + (e1 * math.cos(a0 + sweep * i / k) + e2 * math.sin(a0 + sweep * i / k)) * R for i in range(k + 1)]
         segs = list(zip(arc[:-1], arc[1:]))
         nmain = len(segs)
+        kinds = "d" * nmain
         sgn = 1.0 if sweep >= 0 else -1.0
-        for ang in (a0, a0 + sweep):
+        for ang, hide in ((a0, st.masquer_attache1), (a0 + sweep, st.masquer_attache2)):
             dr = e1 * math.cos(ang) + e2 * math.sin(ang)
-            if abs(R - r) > gap:
+            if abs(R - r) > gap and not hide:
                 s_ = 1.0 if R > r else -1.0
                 segs.append((c + dr * (r + s_ * gap), c + dr * (R + s_ * ext)))
+                kinds += "e"
         tg0 = (-e1 * math.sin(a0) + e2 * math.cos(a0)) * sgn
         a1 = a0 + sweep
         tg1 = (e1 * math.sin(a1) - e2 * math.cos(a1)) * sgn
-        for tip, inward, ang in ((arc[0], tg0, a0), (arc[-1], tg1, a1)):
+        for tip, inward, ang, which in ((arc[0], tg0, a0, 1), (arc[-1], tg1, a1, 2)):
             side = e1 * math.cos(ang) + e2 * math.sin(ang)
-            extra_a = arrow_extra(st.fleche_style, tip, inward, side, arrow)
-            if extra_a is not None:
-                segs.extend(extra_a)
-            elif st.fleche_style == 'TRAIT':
-                dd = (inward + side).normalized() * (arrow * 0.5)
-                segs.append((tip - dd, tip + dd))
-            else:
-                back = tip + inward * arrow
-                segs.append((tip, back + side * (arrow * 0.3)))
-                segs.append((tip, back - side * (arrow * 0.3)))
+            for sg in arrow_segs(arrow_style(st, which), tip, inward, side, arrow):
+                segs.append(sg)
+                kinds += "a"
         right, towards = self.screen_right()
         te = (-e1 * math.sin(amid) + e2 * math.cos(amid)) * sgn
         if te.dot(right) < 0 or (abs(te.dot(right)) < 1e-6 and te.dot(towards) < 0):
@@ -1308,14 +1602,28 @@ class DESSIN_OT_cotation_arc(DessinBase):
         out = 1.0 if Y.dot(dm) >= 0 else -1.0
         loc = mid + Y * (out * st.ecart_texte * h)
         valign = 'BOTTOM' if out > 0 else 'TOP'
-        # symbole d'arc au-dessus du texte (petit arc, comme la cote de longueur d'arc d'AutoCAD)
-        sw = max(len(text) * 0.62 * h * 0.5, 0.6 * h)
-        sc_ = loc + Y * (out * 1.15 * h)
-        sym = [sc_ + te * (sw * math.cos(math.radians(t))) + Y * (out * 0.35 * h * math.sin(math.radians(t)))
-               for t in range(180, -1, -15)]
-        segs.extend(zip(sym[:-1], sym[1:]))
+        # symbole d'arc (petit arc) au-dessus du texte ou devant lui, comme la cote de longueur d'arc d'un logiciel de DAO
+        if st.symbole_arc == 'ABOVE':           # au-dessus du texte (côté +Y, le haut du texte à l'écran)
+            sw = max(len(text) * 0.62 * h * 0.5, 0.6 * h)
+            sc_ = loc + Y * (1.15 * h if out > 0 else 0.15 * h)
+            sym = [sc_ + te * (sw * math.cos(math.radians(t))) + Y * (0.35 * h * math.sin(math.radians(t)))
+                   for t in range(180, -1, -15)]
+        elif st.symbole_arc == 'BEFORE':
+            sw = 0.4 * h
+            sc_ = loc - te * (text_width(text, h) * 0.5 + 0.7 * h) + Y * (0.35 * h if valign == 'BOTTOM' else -0.65 * h)
+            sym = [sc_ + te * (sw * math.cos(math.radians(t))) + Y * (0.35 * h * math.sin(math.radians(t)))
+                   for t in range(180, -1, -15)]
+        else:
+            sym = []
+        for sg in zip(sym[:-1], sym[1:]):
+            segs.append(sg)
+            kinds += "a"
+        if st.tolerance == 'BASIC':
+            for sg in text_box(loc, te, Y, text, h, 'CENTER', valign):
+                segs.append(sg)
+                kinds += "a"
         self.dim_label = (loc, text)
-        spec = ("dim", {"segments": segs, "text": text, "length": value, "height": h, "valign": valign,
+        spec = ("dim", {"segments": segs, "kinds": kinds, "text": text, "length": value, "height": h, "valign": valign,
                         "frame": (te, Y, Z, loc), "thickness": 0.05 * h * st.epaisseur_trait})
         return [a for a, _b in segs[:nmain]] + [arc[-1]], [list(x) for x in segs[nmain:]], f"Arc length {text}", spec
 
@@ -1745,7 +2053,7 @@ class DESSIN_OT_dist(DessinBase):
         msg = (f"Distance = {self.fmt(L)},  Angle in XY plane = {ang:.2f}°,  Angle from XY plane = {elev:.2f}°   "
                f"Delta X = {self.fmt(du)},  Delta Y = {self.fmt(dv)},  Delta Z = {self.fmt(dn)}")
         try:
-            context.window_manager.clipboard = f"{L / self.unit_f:.6g}"
+            context.window_manager.clipboard = _num(L / self.unit_f)
         except (AttributeError, RuntimeError):
             pass
         cmd_result(msg)                     # dans la barre de commande (et la barre d'infos de Blender)
@@ -1793,7 +2101,7 @@ class DESSIN_OT_id_point(DessinBase):
         msg = self.coords_text(p)
         f = self.unit_f
         try:
-            context.window_manager.clipboard = f"{p.x / f:.6g}, {p.y / f:.6g}, {p.z / f:.6g}"
+            context.window_manager.clipboard = f"{_num(p.x / f)}, {_num(p.y / f)}, {_num(p.z / f)}"
         except (AttributeError, RuntimeError):
             pass
         cmd_result("ID: " + msg)
@@ -1803,8 +2111,8 @@ class DESSIN_OT_id_point(DessinBase):
 
 class DESSIN_OT_dimstyle_add(bpy.types.Operator):
     bl_idname = "dessin.dimstyle_add"
-    bl_label = "Save Dimension Style"
-    bl_description = "Saves the current text, arrow and unit settings as a named dimension style"
+    bl_label = "New Dimension Style"
+    bl_description = "Creates a dimension style starting from the current one, and makes it current"
     bl_options = {'REGISTER', 'UNDO'}
 
     name: bpy.props.StringProperty(name="Name", default="My style")
@@ -1813,10 +2121,12 @@ class DESSIN_OT_dimstyle_add(bpy.types.Operator):
         return context.window_manager.invoke_props_dialog(self, width=260)
 
     def execute(self, context):
+        from .settings import _unique_style_name
         st = context.scene.dessin
         ensure_dim_styles(st)
         it = st.dim_styles.add()
-        it.name = self.name.strip() or "Style"
+        it.name = _unique_style_name(st, self.name.strip() or "Style")
+        it["prev_name"] = it.name
         it.data = json.dumps(dimstyle_snapshot(st))
         st.dim_style_index = len(st.dim_styles) - 1
         return {'FINISHED'}
@@ -1850,10 +2160,42 @@ class DESSIN_OT_dimstyle_remove(bpy.types.Operator):
         st = context.scene.dessin
         return 0 <= st.dim_style_index < len(st.dim_styles)
 
+    @classmethod
+    def description(cls, context, properties):
+        return "Deletes the selected dimension style; its dimensions take the style that becomes current"
+
     def execute(self, context):
+        from .settings import dim_style_of
         st = context.scene.dessin
+        if len(st.dim_styles) < 2:
+            self.report({'WARNING'}, "A drawing keeps at least one dimension style")
+            return {'CANCELLED'}
+        gone = st.dim_styles[st.dim_style_index].name
         st.dim_styles.remove(st.dim_style_index)
+        st.dim_style_current = ""                       # (le style supprimé ne doit pas être réenregistré)
         st.dim_style_index = max(0, min(st.dim_style_index, len(st.dim_styles) - 1))
+        new = st.dim_styles[st.dim_style_index].name
+        from .settings import _RESTYLE, dimstyle_apply
+        busy = _RESTYLE["busy"]
+        _RESTYLE["busy"] = True
+        try:
+            dimstyle_apply(st, st.dim_styles[st.dim_style_index])
+        finally:
+            _RESTYLE["busy"] = busy
+        st.dim_style_current = new
+        n = 0
+        for o in list(dimension_objects(context.scene)):
+            try:
+                if o.type == 'CURVE' and "dessin_dim" in o.keys() and dim_style_of(o) == gone:
+                    data = json.loads(o["dessin_dim"])
+                    data["style"] = new
+                    o["dessin_dim"] = json.dumps(data)
+                    rebuild_dimension(context, o)
+                    n += 1
+            except (KeyError, ValueError, TypeError, ReferenceError, RuntimeError):
+                continue
+        if n:
+            self.report({'INFO'}, f"{n} dimension(s) now use the style « {new} »")
         return {'FINISHED'}
 
 
@@ -1927,6 +2269,33 @@ def selection_measure(context):
             for o in context.selected_objects:
                 if o.type not in {'MESH', 'CURVE'}:
                     continue
+                if "dessin_hatch" in o.keys():
+                    # hachure : l'aire de sa zone (contour moins trous), pas les traits de son motif
+                    try:
+                        from .properties_panel import measure_hatch
+                        mh = measure_hatch(o)
+                    except (ImportError, AttributeError, RuntimeError, ValueError, KeyError):
+                        mh = None
+                    if mh:
+                        perim += mh["Perimeter"][1]
+                        area += mh["Area"][1]
+                        pts_all.extend(o.matrix_world @ Vector(c) for c in o.bound_box)
+                        count += 1
+                    continue
+                if o.type == 'CURVE':
+                    # courbe : la vraie courbe (cercle exact, Bézier intégrée), comme le panneau, et non son tracé à
+                    # 96 côtés par tour (aire d'un cercle trop petite de 0,07 %)
+                    try:
+                        from .properties_panel import measure_curve
+                        mc = measure_curve(o)
+                    except (ImportError, AttributeError, RuntimeError):
+                        mc = None
+                    if mc:
+                        perim += mc.get("Length", ("", 0.0))[1]
+                        area += mc.get("Area", ("", 0.0))[1]
+                        pts_all.extend(o.matrix_world @ Vector(c) for c in o.bound_box)
+                        count += 1
+                        continue
                 try:
                     me = o.evaluated_get(dg).to_mesh()
                 except RuntimeError:
@@ -2027,7 +2396,7 @@ class DESSIN_OT_mesure_aire(DessinBase):
 
     def area_text(self, a):
         k = self.unit_f * self.unit_f
-        s = f"{a / k:.3f}".rstrip('0').rstrip('.')
+        s = fixed(a / k, 3).rstrip('0').rstrip('.')
         return f"{s} {self.unit_label}²".strip() if self.unit_label else s
 
     def dist_text(self, d):
@@ -2163,33 +2532,169 @@ class DESSIN_OT_cotations_supprimer(bpy.types.Operator):
 
 
 def draw_cotation_style(layout, st, compact=False):
-    col = layout.column(align=True)
-    col.prop(st, "couleur")
-    col.prop(st, "epaisseur_trait")
-    col.prop(st, "visible_rendu")
+    """Réglages du style de cote courant, en onglets comme la fenêtre de style de cote d'un logiciel de DAO."""
     if compact:
+        col = layout.column(align=True)
+        col.prop(st, "couleur")
         col.prop(st, "taille_texte")
         col.prop(st, "decimales")
         return
-    col.separator()
-    col.label(text="Text")
-    col.prop(st, "taille_texte")
-    col.prop(st, "ecart_texte")
-    col.prop(st, "position_texte", text="")
-    col.separator()
-    col.label(text="Lines and arrowheads")
-    col.prop(st, "decalage")
-    col.prop(st, "prolongement")
-    col.prop(st, "fleche_style", text="")
-    col.prop(st, "fleche_taille")
-    col.separator()
-    col.label(text="Units and format")
-    col.prop(st, "unite_cote", text="")
-    col.prop(st, "decimales")
-    col.prop(st, "supprimer_zeros")
-    col.prop(st, "unite")
-    col.prop(st, "prefixe")
-    col.prop(st, "suffixe")
+    row = layout.row(align=True)
+    row.prop(st, "dim_tab", expand=True)
+    box = layout.box()
+    _dim_group(box.column(align=True), st, st.dim_tab)
+
+
+DIM_GROUPS = (('LINES', "Lines", False), ('SYMBOLS', "Symbols and arrows", True), ('TEXT', "Text", True),
+              ('FIT', "Fit", True), ('UNITS', "Primary units", True), ('ALT', "Alternate units", True),
+              ('TOL', "Tolerances", True))
+
+
+def draw_dim_style_groups(layout, st, fold):
+    """Réglages du style de cote courant en panneaux repliables (un par onglet de la fenêtre de style de cote)."""
+    for key, title, closed in DIM_GROUPS:
+        body = fold(layout, "dim_" + key.lower(), title, closed)
+        _dim_group(body.column(align=True), st, key)
+
+
+def _dim_group(col, st, tab):
+    """Un groupe de réglages du style de cote (onglet)."""
+    if tab == 'LINES':
+        col.label(text="Dimension lines")
+        col.prop(st, "couleur")
+        col.prop(st, "type_ligne_cote", text="Linetype")
+        col.prop(st, "epaisseur_trait")
+        col.prop(st, "depassement_cote")
+        col.prop(st, "espacement_base")
+        r = col.row(align=True)
+        r.prop(st, "masquer_cote1", text="Hide line 1", toggle=True)
+        r.prop(st, "masquer_cote2", text="Hide line 2", toggle=True)
+        col.separator()
+        col.label(text="Extension lines")
+        col.prop(st, "couleurs_separees")
+        if st.couleurs_separees:
+            col.prop(st, "couleur_attache", text="Color")
+        col.prop(st, "type_ligne_attache", text="Linetype")
+        col.prop(st, "prolongement")
+        col.prop(st, "decalage")
+        r = col.row(align=True)
+        r.prop(st, "masquer_attache1", text="Hide line 1", toggle=True)
+        r.prop(st, "masquer_attache2", text="Hide line 2", toggle=True)
+        col.prop(st, "attache_fixe")
+        if st.attache_fixe:
+            col.prop(st, "longueur_attache")
+        col.separator()
+        col.prop(st, "visible_rendu")
+    elif tab == 'SYMBOLS':
+        col.label(text="Arrowheads")
+        col.prop(st, "fleche_style", text="First")
+        col.prop(st, "fleche_style2", text="Second")
+        col.prop(st, "fleche_taille")
+        col.separator()
+        col.label(text="Center marks")
+        col.prop(st, "marque_centre", text="")
+        if st.marque_centre != 'NONE':
+            col.prop(st, "taille_centre")
+        col.separator()
+        col.label(text="Arc length symbol")
+        col.prop(st, "symbole_arc", text="")
+        col.separator()
+        col.label(text="Radius jog dimension")
+        col.prop(st, "angle_brisure")
+    elif tab == 'TEXT':
+        col.label(text="Text appearance")
+        col.prop(st, "police")
+        if st.couleurs_separees:
+            col.prop(st, "couleur_texte", text="Text color")
+        else:
+            col.prop(st, "couleurs_separees", text="Own text color")
+        col.prop(st, "fond_texte")
+        if st.fond_texte == 'COLOR':
+            col.prop(st, "couleur_fond")
+        col.prop(st, "taille_texte")
+        col.separator()
+        col.label(text="Text placement")
+        col.prop(st, "position_texte", text="Vertical")
+        col.prop(st, "ecart_texte")
+        col.separator()
+        col.label(text="Text alignment")
+        col.prop(st, "alignement_texte", text="")
+    elif tab == 'FIT':
+        col.label(text="When there is not enough room between the extension lines, move outside:")
+        col.prop(st, "ajustement", text="")
+        col.separator()
+        col.label(text="Scale for dimension features")
+        col.prop(st, "echelle_cote")
+    elif tab == 'UNITS':
+        col.label(text="Linear dimensions")
+        col.prop(st, "unite_cote", text="Unit")
+        col.prop(st, "decimales")
+        col.prop(st, "separateur")
+        col.prop(st, "arrondi")
+        col.prop(st, "prefixe")
+        col.prop(st, "suffixe")
+        col.prop(st, "unite")
+        col.prop(st, "facteur_mesure")
+        r = col.row(align=True)
+        r.prop(st, "supprimer_zeros_tete", text="Leading zeros", toggle=True, invert_checkbox=False)
+        r.prop(st, "supprimer_zeros", text="Trailing zeros", toggle=True)
+        col.separator()
+        col.label(text="Angular dimensions")
+        col.prop(st, "format_angle", text="Format")
+        col.prop(st, "decimales_angle")
+    elif tab == 'ALT':
+        col.prop(st, "unites_alt")
+        sub = col.column(align=True)
+        sub.enabled = st.unites_alt
+        sub.prop(st, "unite_alt")
+        sub.prop(st, "decimales_alt")
+        sub.prop(st, "arrondi_alt")
+        sub.prop(st, "position_alt", text="")
+    elif tab == 'TOL':
+        col.prop(st, "tolerance", text="Method")
+        sub = col.column(align=True)
+        sub.enabled = st.tolerance not in ('NONE', 'BASIC')
+        sub.prop(st, "decimales_tol")
+        sub.prop(st, "tol_plus")
+        r = sub.row()
+        r.enabled = st.tolerance in ('DEVIATION', 'LIMITS')
+        r.prop(st, "tol_moins")
+
+
+class DESSIN_OT_dimstyle_assign(bpy.types.Operator):
+    bl_idname = "dessin.dimstyle_assign"
+    bl_label = "Apply Style to Selection"
+    bl_description = "Gives the selected dimensions the current dimension style"
+    bl_options = {'REGISTER', 'UNDO'}
+
+    @classmethod
+    def poll(cls, context):
+        return any(dim_owner(o) is not None for o in context.selected_objects)
+
+    def execute(self, context):
+        from .settings import current_dim_style
+        st = context.scene.dessin
+        name = current_dim_style(st)
+        done = set()
+        for o in list(context.selected_objects):
+            d = dim_owner(o)
+            if d is None or d.name in done:
+                continue
+            done.add(d.name)
+            try:
+                data = json.loads(d["dessin_dim"])
+            except (KeyError, ValueError, TypeError):
+                continue
+            data["style"] = name
+            d["dessin_dim"] = json.dumps(data)
+            new = rebuild_dimension(context, d)
+            if new:
+                try:
+                    new.select_set(True)
+                except (RuntimeError, ReferenceError):
+                    pass
+        self.report({'INFO'}, f"{len(done)} dimension(s) now use the style « {name} »")
+        return {'FINISHED'}
 
 
 class DESSIN_PT_cotation(bpy.types.Panel):
@@ -2203,13 +2708,13 @@ class DESSIN_PT_cotation(bpy.types.Panel):
         st = context.scene.dessin
         lay = self.layout
         box = lay.box()
-        box.label(text="Styles")
+        box.label(text="Styles  ·  the selected style is used by new dimensions; its settings below update its dimensions")
         row = box.row()
         row.template_list("DESSIN_UL_dimstyles", "", st, "dim_styles", st, "dim_style_index", rows=3)
         col = row.column(align=True)
         col.operator(DESSIN_OT_dimstyle_add.bl_idname, icon='ADD', text="")
         col.operator(DESSIN_OT_dimstyle_remove.bl_idname, icon='REMOVE', text="")
-        col.operator(DESSIN_OT_dimstyle_update.bl_idname, icon='FILE_REFRESH', text="")
+        box.operator(DESSIN_OT_dimstyle_assign.bl_idname, icon='CHECKMARK')
         draw_cotation_style(lay, st)        # (la cote sélectionnée : onglet Properties)
         lay.separator()
         lay.operator(DESSIN_OT_cotations_supprimer.bl_idname, icon='TRASH')
@@ -2258,3 +2763,18 @@ def _late_imports():
     from .cplane import cmd_log, cmd_result
     global layout_dim_factor
     from .layout import layout_dim_factor
+
+
+def _norm_cls(name):
+    from .settings import norm_cls
+    return norm_cls(name)
+
+
+def fixed(v, nd):
+    from .units_text import fixed as _f
+    return _f(v, nd)
+
+
+def _num(v):
+    from .units_text import num_text
+    return num_text(v, 6)

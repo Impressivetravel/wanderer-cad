@@ -703,6 +703,7 @@ class DESSIN_OT_tree_toggle_all(bpy.types.Operator):
 
 class DESSIN_OT_area_hover(bpy.types.Operator):
     """Retient la vue 3D sous la souris, barre d'outils comprise (le W de la barre bascule CETTE vue)."""
+    bl_description = "Remembers the 3D view under the mouse, toolbar included (the W of the bar switches this view)"
     bl_idname = "dessin.area_hover"
     bl_label = "Track the hovered view"
     bl_options = {'INTERNAL'}
@@ -753,6 +754,7 @@ def _flag_button(layout, context, kind, item, name, what):
 
 class DESSIN_PT_tree_filter(bpy.types.Panel):
     """Filtre de la liste des collections (comme celui de l'Outliner) : colonnes, objets enfants, types d'objets."""
+    bl_description = "Filter of the collection list: columns, child objects, object types"
     bl_label = "Filter"
     bl_idname = "DESSIN_PT_tree_filter"
     bl_space_type = 'VIEW_3D'

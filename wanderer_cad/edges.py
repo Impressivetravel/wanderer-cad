@@ -4,21 +4,24 @@ import bmesh
 import bpy
 import math
 import numpy as np
-from bpy_extras.view3d_utils import region_2d_to_origin_3d
+from .view3d_safe import region_2d_to_origin_3d
 from mathutils import Vector
 
+from .core import tag_view
 from .core import TAU, _link_object, build_bezier_arc, has_lt, idle_tool, plane_axes
 from .linetypes import base_wire_world
 from .drawing import find_window_region, px_scale, region_rv3d
 from .base import DessinBase
+from .history import HISTORY_KEY, history_label, history_on, history_set
+from .cplane import cmd_notice
 
 
 # --------------------------------------------------------------------------
 # Fillet Edge (congé sur arêtes de maillages)
 # --------------------------------------------------------------------------
 
-FILLET_STATE = {"radius": 0.05, "segments": 8}
-CHAMFER_STATE = {"radius": 0.02, "segments": 1}
+FILLET_STATE = {"radius": 0.05, "radius_m": 0.05, "segments": 8}
+CHAMFER_STATE = {"radius": 0.02, "radius_m": 0.02, "segments": 1}
 
 
 def mesh_edge_geometry(obj):
@@ -36,8 +39,21 @@ def mesh_edge_geometry(obj):
     return wco, ed.reshape(-1, 2)
 
 
+GENERATIVE_MODS = {'SOLIDIFY', 'SCREW', 'ARRAY', 'MIRROR', 'SUBSURF', 'MULTIRES', 'SKIN', 'WIREFRAME', 'REMESH', 'NODES',
+                   'BOOLEAN', 'DECIMATE', 'WELD', 'SIMPLE_DEFORM', 'LATTICE', 'SURFACE_DEFORM', 'CURVE', 'SHRINKWRAP'}
+
+
+def built_by_modifiers(obj):
+    """Les arêtes visibles de l'objet sont produites par ses modificateurs (pas celles de son maillage de base)."""
+    try:
+        return any(m.type in GENERATIVE_MODS and m.show_viewport and m.name != "Wanderer Linetype" for m in obj.modifiers)
+    except (AttributeError, ReferenceError):
+        return False
+
+
 class DessinEdgeRound(DessinBase):
     """Base de Fillet Edge / Chamfer Edge (classe non enregistrée)."""
+    DYN_NO_ARROW = True     # (flèches : rayon)
 
     STATE = FILLET_STATE
     CHAMFER = False
@@ -81,6 +97,11 @@ class DessinEdgeRound(DessinBase):
         self.committed = False
         self.anchor = None
         self.mouse_moved = False
+        self.history = history_on(self.bl_idname)
+        # rayon mémorisé en mètres (5 cm, 2 cm en chanfrein au premier usage) : il garde sa taille réelle d'un fichier en
+        # mètres à un fichier en millimètres (0,05 unité y ferait 0,05 mm)
+        scale = context.scene.unit_settings.scale_length or 1.0
+        self.STATE["radius"] = self.STATE.get("radius_m", 0.05) / scale
         result = super().invoke(context, event)
         if 'RUNNING_MODAL' not in result:
             if self.reenter_edit:
@@ -92,6 +113,13 @@ class DessinEdgeRound(DessinBase):
         for name, idx in pre.items():
             if idx:
                 self.sel[name] = set(idx)
+        blocked = [o.name for o in context.selected_objects if o.type == 'MESH' and built_by_modifiers(o)]
+        if blocked:
+            # ses arêtes visibles sont calculées (Extrude History, Array, Mirror, SubD…) : un congé posé sur la forme de
+            # base arrondirait autre chose que l'arête montrée (le haut ET le bas d'une extrusion, par exemple)
+            cmd_notice(f"{self.TITLE}: “{blocked[0]}” is built by modifiers (Extrude History, Array, Mirror, SubD…): its "
+                       "edges are computed. Freeze its modifiers first (Properties > Modifiers > Freeze)"
+                       + (", or use creases for SubD" if any(m.type == 'SUBSURF' for m in bpy.data.objects[blocked[0]].modifiers) else ""))
         if self.total_selected():
             self.begin_radius(context)
         else:
@@ -166,7 +194,7 @@ class DessinEdgeRound(DessinBase):
         return g
 
     def candidates(self, context):
-        objs = [o for o in context.view_layer.objects if o.type == 'MESH' and o.visible_get()]
+        objs = [o for o in context.view_layer.objects if o.type == 'MESH' and o.visible_get() and not built_by_modifiers(o)]
         chosen = [o for o in objs if o.select_get()]
         return chosen or objs
 
@@ -270,7 +298,7 @@ class DessinEdgeRound(DessinBase):
             a_, b_ = ed[e]
             pt = Vector(wco[a_]) + (Vector(wco[b_]) - Vector(wco[a_])) * t
             rv3d = region_rv3d(self.region, self.area)
-            from bpy_extras.view3d_utils import location_3d_to_region_2d
+            from .view3d_safe import location_3d_to_region_2d
             sp = location_3d_to_region_2d(self.region, rv3d, pt)
             if sp is None:
                 return False
@@ -382,14 +410,15 @@ class DessinEdgeRound(DessinBase):
         return True
 
     def prompt(self):
+        hist = f"   [{history_label(getattr(self, 'history', False))}]"
         if self.phase == 'pick':
             return (f"click or drag a box to select the edges ({self.total_selected()} selected), then Enter   "
                     "[click: the whole edge, Ctrl+click: one segment, click a selected edge: remove it  |  "
-                    "box to the right: inside, to the left: touching, Ctrl/Cmd: deselect]")
+                    "box to the right: inside, to the left: touching, Ctrl/Cmd: deselect]" + hist)
         if self.CHAMFER:
-            return f"type the distance <{self.fmt(self.STATE['radius'])}>, Enter to confirm"
+            return f"type the distance <{self.fmt(self.STATE['radius'])}>, Enter to confirm" + hist
         return (f"type the radius <{self.fmt(self.STATE['radius'])}>, Tab, segments, Enter to confirm   "
-                "[↑/↓: segments]")
+                "[↑/↓: segments]" + hist)
 
     def compute(self):
         if self.phase == 'pick':
@@ -461,6 +490,10 @@ class DessinEdgeRound(DessinBase):
             return
         self.STATE["radius"] = self.radius_now()
         self.STATE["segments"] = self.segments_now()
+        self.STATE["radius_m"] = self.STATE["radius"] * (context.scene.unit_settings.scale_length or 1.0)
+        if getattr(self, "history", False):
+            self.finish_history(context)
+            return
         self.apply_preview()
         for name, orig in self.orig.items():
             work = self.work.get(name)
@@ -471,6 +504,21 @@ class DessinEdgeRound(DessinBase):
             if orig.users == 0:
                 bpy.data.meshes.remove(orig)
                 work.name = base
+        self.committed = True
+        self.finished = True
+
+    def finish_history(self, context):
+        """History = Yes : la forme garde ses arêtes vives ; un modificateur Bevel arrondit les arêtes choisies (marquées
+        par un poids), son rayon reste modifiable dans Properties > Modifiers."""
+        r, n = self.radius_now(), (1 if self.CHAMFER else self.segments_now())
+        sel = {k: set(v) for k, v in self.sel.items()}
+        self.restore_all()
+        word = "Chamfer" if self.CHAMFER else "Fillet"
+        for name, idx in sel.items():
+            obj = bpy.data.objects.get(name)
+            if obj is None or obj.type != 'MESH' or not idx:
+                continue
+            add_bevel_history(obj, idx, r, n, self.CHAMFER, word)
         self.committed = True
         self.finished = True
 
@@ -515,7 +563,7 @@ class DessinEdgeRound(DessinBase):
                     if self.box is not None or math.hypot(mx - px0, my - py0) > 5.0 * px_scale():
                         self.box = (px0, py0, mx, my)
                         try:
-                            self.area.tag_redraw()
+                            tag_view(self.area)
                         except ReferenceError:
                             pass
                     return {'RUNNING_MODAL'}
@@ -530,6 +578,11 @@ class DessinEdgeRound(DessinBase):
                         self.click(context)
                     self.refresh(context)
                     return {'RUNNING_MODAL'}
+        if inside and event.value == 'PRESS' and event.type == 'H' and not (event.ctrl or event.alt or event.oskey or event.shift):
+            self.history = not self.history
+            history_set(self.bl_idname, self.history)
+            self.refresh(context)
+            return {'RUNNING_MODAL'}
         if inside and event.value == 'PRESS':
             if event.type in {'RET', 'NUMPAD_ENTER', 'SPACE'}:
                 if self.phase == 'pick':
@@ -577,6 +630,75 @@ def fillet_mesh(src, dst, edge_idx, radius, segments, chamfer=False):
     bm.to_mesh(dst)
     bm.free()
     dst.update()
+
+
+def fillet_offset(me, edge_idx, radius, chamfer=False):
+    """Retrait moyen d'un congé de rayon `radius` sur ces arêtes (comme fillet_mesh)."""
+    bm = bmesh.new()
+    bm.from_mesh(me)
+    bm.edges.ensure_lookup_table()
+    bm.normal_update()
+    offs = []
+    for i in edge_idx:
+        if i >= len(bm.edges):
+            continue
+        e = bm.edges[i]
+        if len(e.link_faces) == 2:
+            a = e.link_faces[0].normal.angle(e.link_faces[1].normal, 0.0)
+            offs.append(radius if chamfer else (radius * math.tan(a / 2.0) if a > 1e-3 else 0.0))
+        else:
+            offs.append(radius)
+    bm.free()
+    return sum(offs) / len(offs) if offs else radius
+
+
+def add_bevel_history(obj, edge_idx, radius, segments, chamfer, word):
+    """Marque les arêtes d'un poids propre à ce congé et pose un modificateur Bevel qui l'utilise. Chaque Fillet Edge
+    garde son rayon : un nouveau congé crée son propre modificateur (« Fillet », « Fillet.001 »...)."""
+    me = obj.data
+    k = 1
+    while me.attributes.get(f"wd_{word.lower()}_{k}") is not None:
+        k += 1
+    att_name = f"wd_{word.lower()}_{k}"
+    w = np.zeros(len(me.edges), dtype=np.float32)
+    idx = np.fromiter((i for i in edge_idx if i < len(me.edges)), dtype=np.int64)
+    w[idx] = 1.0
+    off = fillet_offset(me, edge_idx, radius, chamfer)
+    md = obj.modifiers.new(word, 'BEVEL')
+    md.offset_type = 'OFFSET'
+    md.width = off
+    md.segments = max(1, int(segments))
+    md.profile = 0.5
+    md.use_clamp_overlap = True
+    md.limit_method = 'WEIGHT'
+    try:
+        att = me.attributes.new(att_name, 'FLOAT', 'EDGE')
+        md.edge_weight = att_name
+    except (AttributeError, TypeError, RuntimeError):
+        att = me.attributes.get("bevel_weight_edge") or me.attributes.new("bevel_weight_edge", 'FLOAT', 'EDGE')
+    att.data.foreach_set("value", np.maximum(w, _attr_values(att)) if att.name == "bevel_weight_edge" else w)
+    _keep_lt_last(obj)
+    obj[HISTORY_KEY] = obj.get(HISTORY_KEY) or word
+    me.update()
+    return md
+
+
+def _attr_values(att):
+    v = np.zeros(len(att.data), dtype=np.float32)
+    att.data.foreach_get("value", v)
+    return v
+
+
+def _keep_lt_last(obj):
+    """Le modificateur du type de ligne reste le dernier de la pile (il dessine le trait de la forme finale)."""
+    from .core import is_lt_mod
+    try:
+        for i, m in enumerate(list(obj.modifiers)):
+            if is_lt_mod(m) and i != len(obj.modifiers) - 1:
+                obj.modifiers.move(i, len(obj.modifiers) - 1)
+                break
+    except (AttributeError, RuntimeError, ReferenceError):
+        pass
 
 
 class DESSIN_OT_fillet_edge(DessinEdgeRound):
@@ -715,7 +837,39 @@ def chain_normal(P, closed, fallback):
     return n
 
 
+# angles vifs, comme AutoCAD et Rhino (Sharp) : les côtés décalés se prolongent jusqu'à leur intersection, même pour un
+# angle très aigu (longue pointe). Seul un demi-tour presque complet (pointe quasi infinie) est coupé.
+MITER_MIN = 1e-4
+
+
 def offset_polyline(P, closed, n, d):
+    """Points confondus consécutifs (un point en double dans la polyligne) : le décalage est calculé sans eux, puis chaque
+    point en double reprend le point décalé de son jumeau (même nombre de points qu'au départ, comme AutoCAD)."""
+    pts = [Vector(p) for p in P]
+    m = len(pts)
+    if m >= 2:
+        span = max((pts[i] - pts[0]).length for i in range(m)) or 1.0
+        eps = 1e-9 * max(span, 1.0)
+        keep = [0]
+        for i in range(1, m):
+            if (pts[i] - pts[keep[-1]]).length > eps:
+                keep.append(i)
+        wrap = None
+        if closed and len(keep) > 1 and (pts[keep[-1]] - pts[keep[0]]).length <= eps:
+            wrap = keep.pop()                 # derniers points = le premier (contour refermé à la main)
+        if len(keep) < m and len(keep) >= 2:
+            Q = _offset_polyline_core([pts[i] for i in keep], closed, n, d)
+            if len(Q) == len(keep):
+                out, k = [], 0
+                for i in range(m):
+                    while k + 1 < len(keep) and keep[k + 1] <= i:
+                        k += 1
+                    out.append(Q[0].copy() if wrap is not None and i >= wrap else Q[k].copy())
+                return out
+    return _offset_polyline_core(pts, closed, n, d)
+
+
+def _offset_polyline_core(P, closed, n, d):
     """Décale la chaîne P (plan de normale n) de d vers la gauche du sens de parcours (angles en onglet).
     Les segments devenus trop courts pour la distance (un petit chanfrein, une facette d'arc plus petite que d) disparaissent,
     leurs voisins se rejoignent : le décalage ne se retourne pas sur lui-même."""
@@ -740,7 +894,7 @@ def offset_polyline(P, closed, n, d):
                 continue
             l0, l1 = Lf[(i - 1) % cnt], Lf[i % cnt]
             den = 1.0 + l0.dot(l1)
-            if den >= 0.1:
+            if den >= MITER_MIN:
                 M[i] = (l0 + l1) * (d / den)
         bad = None
         for i in range(cnt):
@@ -782,7 +936,7 @@ def _offset_raw(P, closed, n, d):
         else:
             l0, l1 = L[(i - 1) % cnt], L[i % cnt]
             den = 1.0 + l0.dot(l1)
-            if den < 0.1:
+            if den < MITER_MIN:
                 out.append(P[i] + l0 * d)
                 out.append(P[i] + l1 * d)
             else:
@@ -811,7 +965,30 @@ def offset_collapsed(P, closed, Q, d):
         t = np.clip(np.einsum('kij,ij->ki', w, ab) / np.where(l2 > 1e-18, l2, 1.0), 0.0, 1.0)
         proj = A0[None, :, :] + t[:, :, None] * ab[None, :, :]
         best[i:i + 512] = np.linalg.norm(chunk[:, None, :] - proj, axis=2).min(axis=1)
-    return bool(best.min() < d * (1.0 - 2e-3) - 1e-9)
+    # marge : 0,2 % de la distance, mais au moins l'imprécision des coordonnées (simple précision : ~1e-7 de la taille de la
+    # forme) ; sans elle, un décalage de 0,001 sur une pièce d'un mètre était jugé effondré
+    span = float(np.ptp(A, axis=0).max()) if len(A) else 0.0
+    if best.min() < d - max(d * 2e-3, 4e-7 * span) - 1e-12:
+        return True
+    # angles vifs prolongés en pointe (comme AutoCAD) : une pointe peut rester à bonne distance tout en traversant la forme
+    # (croissant décalé vers l'intérieur) ; un décalage qui se recoupe est aussi à nettoyer
+    if len(B) <= 6000:
+        try:
+            nrm = np.zeros(3)
+            for i in range(len(A)):
+                a, b = A[i], A[(i + 1) % len(A)]
+                nrm += np.cross(a, b)
+            if np.linalg.norm(nrm) < 1e-18:
+                nrm = np.cross(A[1] - A[0], A[-1] - A[0])
+            nrm = nrm / (np.linalg.norm(nrm) or 1.0)
+            e1, e2 = _plane_basis(Vector(nrm))
+            X = np.stack([B @ np.array(e1), B @ np.array(e2)], axis=1)
+            verts, segs = _self_crossings(X, closed)
+            if any(segs.values()):
+                return True
+        except (ValueError, TypeError, IndexError):
+            pass
+    return False
 
 
 def _plane_basis(n):
@@ -1128,6 +1305,7 @@ class DESSIN_OT_offset_edge(DessinEdgeRound):
         opt = ""
         if self.smooth_source():
             opt = f"   [B: Bezier = {'Yes' if self.STATE.get('bezier', True) else 'No (polyline)'}]"
+        opt += f"   [{history_label(getattr(self, 'history', False))}: rectangles, circles, polygons...]"
         return "move the mouse to choose the side and the distance, or type the distance   (click / Enter: confirm)" + opt
 
     @staticmethod
@@ -1226,6 +1404,18 @@ class DESSIN_OT_offset_edge(DessinEdgeRound):
         for name, Q, closed, _d, P in res:
             by_obj.setdefault(name, []).append((Q, closed))
             src_of.setdefault(name, []).append((P, closed))
+        if getattr(self, "history", False) and not self.reenter_edit:
+            # forme paramétrique (rectangle, cercle...) : le décalage reste une forme qui suit la source (History)
+            from .param_shapes import is_parametric, make_offset
+            for name in list(by_obj):
+                src = bpy.data.objects.get(name)
+                if src is None or not is_parametric(src) or len(by_obj[name]) != 1:
+                    continue
+                (Q, _cq), (P, _cp) = by_obj[name][0], src_of[name][0]
+                size = lambda pts: max((a - b).length for a in pts for b in pts[:: max(1, len(pts) // 16)])
+                sign = 1.0 if size(Q) >= size(P) else -1.0
+                if make_offset(context, src, sign * self.STATE["dist"]) is not None:
+                    del by_obj[name]
         self.split_faces = 0
         split_curves = []
         for name in list(by_obj):
@@ -1258,10 +1448,15 @@ class DESSIN_OT_offset_edge(DessinEdgeRound):
                     if not offset_arc_object(context, src, P, Q, closed, self.STATE["dist"]):
                         rest.append((Q, closed))
                 if rest and self.STATE.get("bezier", True) and self.is_smooth_curve(src):
-                    # courbe lisse : le décalage reste une Bézier (ajustée à 0,02 % de sa taille près), pas une polyligne dense
+                    # courbe lisse : le décalage reste une Bézier, pas une polyligne dense ; recalé sur la vraie courbe, il
+                    # est ajusté à 0,002 % de sa taille près (0,02 % sans recalage : la polyligne n'est pas plus précise)
+                    srcP = {id(Q): P for (Q, _c), (P, _c2) in zip(chains, src_of.get(name, []))}
+                    fine = [refine_offset_on_curve(src, Q, cq, self.STATE["dist"], srcP.get(id(Q))) for Q, cq in rest]
+                    exact = all(F is not Q for F, (Q, _c) in zip(fine, rest))
+                    rest = [(F, cq) for F, (_Q, cq) in zip(fine, rest)]
                     pts = np.array([tuple(q) for Q, _c in rest for q in Q], dtype=np.float64)
                     diag = float(np.linalg.norm(pts.max(axis=0) - pts.min(axis=0))) if len(pts) else 0.0
-                    build_beziers(context, "Offset", rest, max(1e-6, diag * 2e-4))
+                    build_beziers(context, "Offset", rest, max(1e-6, diag * (2e-5 if exact else 2e-4)))
                 elif rest:
                     build_polylines(context, "Offset", rest)
             elif self.reenter_edit:
@@ -1345,19 +1540,29 @@ def _bz_generate(P, u, t1, t2):
     return [p0, p0 + t1 * a1, p3 + t2 * a2, p3]
 
 
+def _bz_pts(b, u):
+    """Points, dérivées premières et secondes de la Bézier b aux paramètres u (vectorisé)."""
+    u = u[:, None]
+    s = 1.0 - u
+    p = (s * s * s) * b[0] + (3 * s * s * u) * b[1] + (3 * s * u * u) * b[2] + (u * u * u) * b[3]
+    d1 = 3 * s * s * (b[1] - b[0]) + 6 * s * u * (b[2] - b[1]) + 3 * u * u * (b[3] - b[2])
+    d2 = 6 * s * (b[2] - 2 * b[1] + b[0]) + 6 * u * (b[3] - 2 * b[2] + b[1])
+    return p, d1, d2
+
+
 def _bz_max_error(P, b, u):
-    d = np.array([np.linalg.norm(_bz_eval(b, t) - p) for p, t in zip(P, u)])
+    d = np.linalg.norm(_bz_pts(b, u)[0] - P, axis=1)
     i = int(np.argmax(d))
     return float(d[i]), i
 
 
 def _bz_reparam(P, b, u):
-    out = []
-    for p, t in zip(P, u):
-        q, q1, q2 = _bz_eval(b, t) - p, _bz_d1(b, t), _bz_d2(b, t)
-        den = q1.dot(q1) + q.dot(q2)
-        out.append(min(1.0, max(0.0, t - q.dot(q1) / den)) if abs(den) > 1e-18 else t)
-    return np.array(out)
+    p, q1, q2 = _bz_pts(b, u)
+    q = p - P
+    den = np.einsum('ij,ij->i', q1, q1) + np.einsum('ij,ij->i', q, q2)
+    num = np.einsum('ij,ij->i', q, q1)
+    ok_ = np.abs(den) > 1e-18
+    return np.where(ok_, np.clip(u - num / np.where(ok_, den, 1.0), 0.0, 1.0), u)
 
 
 def _bz_chord(P):
@@ -1444,6 +1649,189 @@ def fit_bezier_path(P, closed, tol, corner_deg=35.0):
         sharp = (np.linalg.norm(a) > 1e-12 and np.linalg.norm(b) > 1e-12 and _bz_unit(a).dot(_bz_unit(b)) < 0.999)
         out.append((co, hl, hr, sharp))
     return out
+
+
+def _bezier_dense(obj, per_seg=512):
+    """Échantillons denses (monde) des splines de Bézier de la courbe : [(points (n, 3), dérivées, fermée)] ; None si elle a
+    d'autres splines (NURBS, polyligne : la courbe évaluée est alors tout ce qu'on a)."""
+    try:
+        if obj is None or obj.type != 'CURVE' or not obj.data.splines:
+            return None
+        mw = np.array(obj.matrix_world, dtype=np.float64)
+        t = np.linspace(0.0, 1.0, per_seg, endpoint=False)[:, None]
+        s = 1.0 - t
+        out = []
+        for sp in obj.data.splines:
+            if sp.type != 'BEZIER' or len(sp.bezier_points) < 2:
+                return None
+            B = [(np.array(p.co), np.array(p.handle_left), np.array(p.handle_right)) for p in sp.bezier_points]
+            pairs = list(zip(B, B[1:])) + ([(B[-1], B[0])] if sp.use_cyclic_u else [])
+            pts = [a[0] * s ** 3 + a[2] * 3 * s * s * t + b[1] * 3 * s * t * t + b[0] * t ** 3 for a, b in pairs]
+            der = [(a[2] - a[0]) * 3 * s * s + (b[1] - a[2]) * 6 * s * t + (b[0] - b[1]) * 3 * t * t for a, b in pairs]
+            if not sp.use_cyclic_u:
+                pts.append(B[-1][0][None, :])
+                der.append((B[-1][0] - B[-1][1])[None, :] * 3)
+            out.append((np.vstack(pts) @ mw[:3, :3].T + mw[:3, 3], np.vstack(der) @ mw[:3, :3].T, bool(sp.use_cyclic_u)))
+        return out
+    except (AttributeError, ReferenceError, ValueError):
+        return None
+
+
+def _foot_on(dense, pts):
+    """Pour chaque point : (distance, pied, vraie tangente) du point le plus proche sur les splines échantillonnées
+    (sommet le plus proche par un arbre, puis projection sur les cordes voisines)."""
+    from mathutils.kdtree import KDTree
+    S = np.asarray(pts, dtype=np.float64)
+    bestd = np.full(len(S), np.inf)
+    foot = np.zeros_like(S)
+    tang = np.zeros_like(S)
+    for P, D, pc in dense:
+        k = len(P)
+        kd = KDTree(k)
+        for i, p in enumerate(P):
+            kd.insert(p, i)
+        kd.balance()
+        near = np.array([kd.find(q)[1] for q in S], dtype=np.int64)
+        for off in range(-3, 3):                  # cordes autour du sommet le plus proche
+            j0 = near + off
+            if pc:
+                j0 %= k
+                j1 = (j0 + 1) % k
+            else:
+                ok_ = (j0 >= 0) & (j0 + 1 < k)
+                j0 = np.clip(j0, 0, k - 2)
+                j1 = j0 + 1
+            ab = P[j1] - P[j0]
+            l2 = np.einsum('ij,ij->i', ab, ab)
+            tt = np.clip(np.einsum('ij,ij->i', S - P[j0], ab) / np.where(l2 > 1e-30, l2, 1.0), 0.0, 1.0)
+            proj = P[j0] + tt[:, None] * ab
+            dist = np.linalg.norm(S - proj, axis=1)
+            better = dist < bestd
+            if not pc:
+                better &= ok_
+            idx = np.nonzero(better)[0]
+            bestd[idx] = dist[idx]
+            foot[idx] = proj[idx]
+            tk = tt[idx][:, None]                 # (vraie tangente au pied, et non la direction de la corde)
+            tang[idx] = D[j0[idx]] * (1 - tk) + D[j1[idx]] * tk
+    return bestd, foot, tang
+
+
+def _perp_to(v, tg, d):
+    """v rendu perpendiculaire à la tangente tg, de longueur d (None si impossible)."""
+    tn = float(np.dot(tg, tg))
+    if tn > 1e-30:
+        v = v - tg * (np.dot(v, tg) / tn)
+    nv = float(np.linalg.norm(v))
+    return v * (d / nv) if nv > 1e-12 else None
+
+
+def refine_offset_on_curve(src, Q, closed, d, P_src=None, sub=None):
+    """Décalage Q (polyligne à d de la courbe évaluée de src, une suite de cordes : il s'écarte du vrai décalage de
+    ~2e-4 de la taille) recalé sur la vraie courbe de Bézier : chaque segment est redivisé en `sub` et chaque point remis
+    exactement à d de la courbe, sur sa perpendiculaire (sub : par défaut selon la longueur des segments). Les coins (décalage découpé, angle vif prolongé) sont refaits à
+    l'intersection des deux branches recalées ; les bouts d'une chaîne ouverte (P_src : la chaîne d'origine) sont sur la
+    normale à la vraie tangente. Retourne les nouveaux points, ou Q tel quel si src n'est pas faite de Béziers."""
+    dense = _bezier_dense(src)
+    if not dense or len(Q) < 2 or d <= 0:
+        return Q
+    X = np.array([tuple(q) for q in Q], dtype=np.float64)
+    m = len(X)
+    nseg = m if closed else m - 1
+    if sub is None:
+        # échantillons tous les 1/250 de la taille au plus : l'ajustement n'est contrôlé qu'en ces points
+        L = np.linalg.norm(np.roll(X, -1, axis=0) - X, axis=1)[:nseg]
+        sub = int(min(16, max(4, math.ceil(float(L.max()) * 250.0 / (float(np.ptp(X, axis=0).max()) or 1.0)))))
+    cos30 = math.cos(math.radians(30))
+
+    def turn(i):
+        u, w = X[i] - X[(i - 1) % m], X[(i + 1) % m] - X[i]
+        nu, nw = np.linalg.norm(u), np.linalg.norm(w)
+        return nu > 1e-12 and nw > 1e-12 and np.dot(u, w) / (nu * nw) < cos30
+    pts = [X[0]]
+    for i in range(nseg):
+        a, b = X[i], X[(i + 1) % m]
+        for k in range(1, sub + 1):
+            pts.append(a + (b - a) * (k / sub))
+    S = np.array(pts[:-1] if closed else pts)
+    n = len(S)
+    corner = np.zeros(n, dtype=bool)
+    for i in range(m):
+        if (closed or 0 < i < m - 1) and turn(i):
+            corner[i * sub] = True
+    bestd, foot, tang = _foot_on(dense, S)
+    out = S.copy()
+    drop = set()
+    for g in range(n):
+        if corner[g] or bestd[g] < 1e-12:
+            continue
+        w = S[g] - foot[g]
+        tn = float(np.linalg.norm(tang[g]))
+        if tn > 1e-30 and abs(float(np.dot(w, tang[g]))) > 0.05 * tn * bestd[g] and (closed or 0 < g < n - 1):
+            drop.add(g)               # (pied sur un angle vif de la courbe : point de la pointe prolongée, refaite plus bas)
+            continue
+        v = _perp_to(w, tang[g], d)
+        if v is not None:
+            out[g] = foot[g] + v
+    if not closed and P_src is not None and len(P_src) >= 2:
+        ends = np.array([tuple(P_src[0]), tuple(P_src[-1])], dtype=np.float64)
+        _bd, ft, tg = _foot_on(dense, ends)
+        for g, k in ((0, 0), (n - 1, 1)):
+            v = _perp_to(S[g] - ft[k], tg[k], d)
+            if v is not None:
+                out[g] = ft[k] + v
+    # coins : à l'intersection des deux branches recalées (et non au coin de la polyligne) ; un point redivisé qui
+    # dépasse ce coin est retiré
+    def kept(g, step, count):
+        res, k = [], g
+        for _ in range(4 * sub + 4):
+            k += step
+            if not closed and not 0 <= k < n:
+                break
+            if (k % n) not in drop and not corner[k % n]:
+                res.append(k % n)
+                if len(res) == count:
+                    break
+        return res
+    for g in np.nonzero(corner)[0]:
+        g = int(g)
+        hit = None
+        before, after = kept(g, -1, 3), kept(g, 1, 3)
+        for a_ in (0, 1):                 # branche avant le coin : par ses derniers points, ou un cran avant s'il dépasse
+            for b_ in (0, 1):
+                if len(before) < a_ + 2 or len(after) < b_ + 2:
+                    continue
+                # droites : par le dernier point de chaque branche, le long de la vraie tangente (pointe prolongée en
+                # droite, comme les angles vifs du décalage de polyligne)
+                p0, p1 = out[before[a_ + 1]], out[before[a_]]
+                q0, q1 = out[after[b_ + 1]], out[after[b_]]
+                tp, tq = tang[before[a_]], tang[after[b_]]
+                if np.dot(tp, p1 - p0) < 0:
+                    tp = -tp
+                if np.dot(tq, q1 - q0) < 0:
+                    tq = -tq
+                if np.linalg.norm(tp) < 1e-12 or np.linalg.norm(tq) < 1e-12:
+                    continue
+                hm = _line_meet(Vector(tuple(p1)), Vector(tuple(tp)).normalized(), Vector(tuple(q1)), Vector(tuple(tq)).normalized())
+                if hm is not None and hm[1] > -1e-9 and hm[2] > -1e-9:
+                    hit = (a_, b_, np.array(tuple(hm[0])))
+                    break
+            if hit is not None:
+                break
+        reach = np.linalg.norm(S[(g + 1) % n] - S[(g - 1) % n])
+        if hit is None or np.linalg.norm(hit[2] - S[g]) > 2 * reach + 0.5 * d:
+            continue                      # (pas trouvé : le coin de la polyligne reste)
+        out[g] = hit[2]
+        if hit[0] == 1:
+            drop.add(before[0])
+        if hit[1] == 1:
+            drop.add(after[0])
+    span = float(np.ptp(X, axis=0).max()) or 1.0
+    regular = ~corner
+    regular[list(drop)] = False
+    if not np.all(np.abs(bestd[regular] - d) < 0.25 * d + 5e-3 * span):
+        return Q                    # (point loin de la courbe : ce n'est pas un simple décalage d'elle, on n'y touche pas)
+    return [Vector(tuple(p)) for g, p in enumerate(out) if g not in drop]
 
 
 def build_beziers(context, name, chains, tol):

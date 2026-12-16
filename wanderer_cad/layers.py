@@ -483,8 +483,12 @@ class DESSIN_OT_layer_set(bpy.types.Operator):
         return {'FINISHED'}
 
 
-def layer_copy_tree(src, parent, context):
-    """Copie d'un calque : sous-calques, objets (copies indépendantes) et couleur."""
+def layer_copy_tree(src, parent, context, _map=None):
+    """Copie d'un calque : sous-calques, objets (copies indépendantes) et couleur. Les objets copiés gardent leurs liens
+    entre eux (parent, découpes, axes des réseaux) : ils visent les copies, pas les originaux."""
+    top = _map is None
+    if top:
+        _map = {}
     new = bpy.data.collections.new(src.name)
     parent.children.link(new)
     new.dessin_layer.color = src.dessin_layer.color
@@ -500,8 +504,21 @@ def layer_copy_tree(src, parent, context):
             except (AttributeError, RuntimeError):
                 pass
         new.objects.link(o2)
+        _map[o] = o2
     for ch in src.children:
-        layer_copy_tree(ch, new, context)
+        layer_copy_tree(ch, new, context, _map)
+    if top:
+        for o, o2 in _map.items():
+            if o.parent in _map:
+                mw = o2.matrix_world.copy()
+                o2.parent = _map[o.parent]
+                o2.matrix_parent_inverse = o.matrix_parent_inverse.copy()
+                o2.matrix_world = mw
+        try:
+            from .subd import _copy_history_links
+            _copy_history_links(_map)
+        except (ImportError, RuntimeError, ReferenceError):
+            pass
     return new
 
 
@@ -791,8 +808,24 @@ class DESSIN_OT_layer_rename(bpy.types.Operator):
 
     def execute(self, context):
         if self.new_name.strip():
-            context.view_layer.active_layer_collection.collection.name = self.new_name.strip()
+            col = context.view_layer.active_layer_collection.collection
+            old = col.name
+            col.name = self.new_name.strip()
+            if col.name != old:
+                layer_renamed_in_details(old, col.name)
         return {'FINISHED'}
+
+
+def layer_renamed_in_details(old, new):
+    """Calque renommé : les détails des mises en page qui le masquaient le masquent encore (ils le retiennent par son nom)."""
+    for o in bpy.data.objects:
+        d = getattr(o, "dessin_detail", None)
+        try:
+            names = [n for n in d.hidden_layers.split("\n") if n] if d is not None else []
+            if old in names:
+                d.hidden_layers = "\n".join(new if n == old else n for n in names)
+        except (AttributeError, ReferenceError, RuntimeError, TypeError):
+            pass
 
 
 def layer_snapshot(context):
@@ -1049,8 +1082,34 @@ LAYISO_KEY = "wd_layiso"          # état des calques (œil) avant l'isolement, 
 ISO_LAST_KEY = "wd_iso_last"      # dernier isolement : 'LAYER' (calques) ou 'OBJECT' (objets) ; Unisolate annule celui-là
 
 
+_SEL_LAYERS = {"key": None, "val": None}
+
+
 def selection_layers(context):
-    """Calques (collections) des objets sélectionnés ; la scène elle-même n'est pas un calque."""
+    """Calques (collections) des objets sélectionnés ; la scène elle-même n'est pas un calque. Gardé en mémoire tant que
+    la scène ne change pas (lu plusieurs fois par affichage du panneau, par ses boutons : 7 ms pour 50 objets)."""
+    try:
+        from .drawing import _HOVER
+        sel = getattr(context, "selected_objects", []) or []
+        key = (_HOVER["version"], context.scene.as_pointer(), len(sel), sel[0].as_pointer() if sel else 0)
+    except (ImportError, AttributeError, ReferenceError, KeyError):
+        key = None
+    if key is not None and _SEL_LAYERS["key"] == key:
+        return [c for c in _SEL_LAYERS["val"] if _alive(c)]
+    out = _selection_layers(context)
+    _SEL_LAYERS.update(key=key, val=out)
+    return out
+
+
+def _alive(c):
+    try:
+        c.name
+        return True
+    except ReferenceError:
+        return False
+
+
+def _selection_layers(context):
     out = []
     root = context.scene.collection
     for o in getattr(context, "selected_objects", []) or []:
@@ -1442,13 +1501,23 @@ def tool_families():
     ]
 
 
+_SHORT_LABELS = {"key": None, "val": None}
+
+
 def tool_short_labels(fams):
-    """Libellé court (avant la parenthèse) quand il reste unique, sinon le libellé complet."""
-    full = [c.bl_label for _t, cl in fams for c in cl]
+    """Libellé court (avant la parenthèse) quand il reste unique, sinon le libellé complet. Gardé en mémoire tant que la
+    liste des outils ne change pas (recalculé à chaque dessin du panneau, il coûtait 11 à 15 ms)."""
+    from collections import Counter
+    tools = [c for _t, cl in fams for c in cl]
+    key = tuple((c.bl_idname, c.bl_label) for c in tools)
+    if _SHORT_LABELS["key"] == key:
+        return _SHORT_LABELS["val"]
+    count = Counter(c.bl_label.split(" (")[0] for c in tools)
     out = {}
-    for c in (c for _t, cl in fams for c in cl):
+    for c in tools:
         short = c.bl_label.split(" (")[0]
-        out[c.bl_idname] = short if sum(1 for f in full if f.split(" (")[0] == short) == 1 else c.bl_label
+        out[c.bl_idname] = short if count[short] == 1 else c.bl_label
+    _SHORT_LABELS.update(key=key, val=out)
     return out
 
 

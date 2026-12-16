@@ -3,7 +3,7 @@ aux commandes « on clique dans une zone fermée » (Area par point, Hatch Regio
 
 import bpy
 import numpy as np
-from bpy_extras.view3d_utils import region_2d_to_origin_3d, region_2d_to_vector_3d
+from .view3d_safe import region_2d_to_origin_3d, region_2d_to_vector_3d
 from mathutils import Vector
 
 from .core import build_polyline, local_view_token, obj_visible, plane_axes

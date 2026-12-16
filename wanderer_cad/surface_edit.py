@@ -614,6 +614,13 @@ class DESSIN_OT_edge_srf(_ProfileOp, bpy.types.Operator):
                                          description="Deletes the curves used (surfaces whose edges were used are kept)")
 
     # ---- choix des bords, un clic par bord ----
+    def cancel(self, context):
+        """Blender arrête la commande lui-même (fichier chargé, fenêtre fermée) : on retire ce qu'elle dessine."""
+        try:
+            self.end_modal(context)
+        except (ReferenceError, AttributeError, RuntimeError, ValueError, TypeError):
+            pass
+
     def invoke(self, context, event):
         if _EDGESRF["on"]:
             return {'CANCELLED', 'PASS_THROUGH'}
@@ -842,6 +849,8 @@ class DESSIN_OT_thicken(_ProfileOp, bpy.types.Operator):
         if not [o for o in context.selected_objects if has_surface(o)]:
             self.report({'INFO'}, "Click the surfaces to thicken, then Enter")
             return {'CANCELLED'}
+        from .core import scene_sized
+        scene_sized(self, "thickness", 0.02, context)
         return context.window_manager.invoke_props_dialog(self, width=300)
 
     def draw(self, context):
@@ -1348,6 +1357,43 @@ def cap_mesh(me, planar_only=True):
     return capped, skipped
 
 
+def _shape_built_by_mods(obj):
+    """Révolution ou extrusion History : la surface visible vient d'un modificateur (Screw / Solidify), pas du maillage."""
+    try:
+        from .drafting import _is_shape_mod
+        return any(_is_shape_mod(m) and m.show_viewport for m in obj.modifiers)
+    except (ImportError, AttributeError):
+        return False
+
+
+def _cap_baked(context, obj, planar_only):
+    """Ferme une surface History (révolution ouverte par exemple) : comme en NURBS, fermer la surface met fin à son
+    historique — les modificateurs sont appliqués, puis les trous plans sont bouchés. Rien ne change s'il n'y a rien à
+    boucher."""
+    import bmesh as _bm
+    dg = context.evaluated_depsgraph_get()
+    ev = obj.evaluated_get(dg)
+    me = bpy.data.meshes.new_from_object(ev, preserve_all_data_layers=True, depsgraph=dg)
+    c, s = cap_mesh(me, planar_only)
+    if not c:
+        bpy.data.meshes.remove(me)
+        return 0, s
+    b = _bm.new()
+    b.from_mesh(me)
+    _bm.ops.recalc_face_normals(b, faces=b.faces)
+    b.to_mesh(me)
+    b.free()
+    old = obj.data
+    obj.modifiers.clear()
+    obj.data = me
+    for k in ("wanderer_history",):
+        if k in obj.keys():
+            del obj[k]
+    if old.users == 0:
+        bpy.data.meshes.remove(old)
+    return c, s
+
+
 class DESSIN_OT_cap(_ProfileOp, bpy.types.Operator):
     bl_idname = "dessin.cap"
     bl_label = "Cap"
@@ -1366,10 +1412,18 @@ class DESSIN_OT_cap(_ProfileOp, bpy.types.Operator):
             self.report({'INFO'}, "Click the open surfaces to cap, then Enter")
             return {'CANCELLED'}
         done = skipped = 0
+        baked = 0
         for obj in targets:
-            c, s = cap_mesh(obj.data, self.planar_only)
+            if _shape_built_by_mods(obj):
+                c, s = _cap_baked(context, obj, self.planar_only)
+                baked += bool(c)
+            else:
+                c, s = cap_mesh(obj.data, self.planar_only)
             done += c
             skipped += s
+        if baked:
+            self.report({'INFO'}, f"{done} hole(s) capped; the History of {baked} object(s) was applied to make a solid")
+            return {'FINISHED'}
         if not done:
             self.report({'WARNING'}, "Nothing to cap" + (f" ({skipped} hole(s) not flat)" if skipped else ""))
             return {'CANCELLED'}
@@ -1731,6 +1785,13 @@ class DESSIN_OT_blend_srf(_ProfileOp, bpy.types.Operator):
     delete_input: bpy.props.BoolProperty(name="Delete input", default=False)
 
     # ---- sélection interactive des bords ----
+    def cancel(self, context):
+        """Blender arrête la commande lui-même (fichier chargé, fenêtre fermée) : on retire ce qu'elle dessine."""
+        try:
+            self.end_modal(context)
+        except (ReferenceError, AttributeError, RuntimeError, ValueError, TypeError):
+            pass
+
     def invoke(self, context, event):
         if _BLEND["on"]:
             return {'CANCELLED', 'PASS_THROUGH'}
@@ -2356,11 +2417,17 @@ class DESSIN_OT_shell(_ProfileOp, bpy.types.Operator):
                                              ('LARGEST', "Largest face", "Removes the face with the largest area"),
                                              ('SELECTED', "Selected faces", "Removes the faces selected in Edit Mode")))
     delete_input: bpy.props.BoolProperty(name="Delete input", default=True)
+    history: bpy.props.BoolProperty(name="History", default=False,
+                                    description="Keeps the wall thickness editable (Properties > Modifiers) with a Solidify modifier")
 
     def invoke(self, context, event):
         if not [o for o in context.selected_objects if o.type == 'MESH' and len(o.data.polygons)]:
             self.report({'INFO'}, "Click the solids to hollow out, then Enter")
             return {'CANCELLED'}
+        from .history import history_on
+        from .core import scene_sized
+        self.history = history_on(self.bl_idname)
+        scene_sized(self, "thickness", 0.02, context)
         return context.window_manager.invoke_props_dialog(self, width=300)
 
     def draw(self, context):
@@ -2369,17 +2436,27 @@ class DESSIN_OT_shell(_ProfileOp, bpy.types.Operator):
         col.prop(self, "side", expand=True)
         col.prop(self, "open_face", text="")
         col.prop(self, "delete_input")
+        col.prop(self, "history")
 
     def execute(self, context):
+        from .history import HISTORY_KEY, history_set
+        history_set(self.bl_idname, self.history)
         targets = [o for o in context.selected_objects if o.type == 'MESH' and len(o.data.polygons)]
         if not targets:
             self.report({'INFO'}, "Click the solids to hollow out, then Enter")
             return {'CANCELLED'}
         made = []
         for obj in targets:
-            me = shell_mesh(obj, self.thickness, self.side == 'INSIDE', self.open_face)
+            me = shell_mesh(obj, self.thickness, self.side == 'INSIDE', self.open_face, solidify=not self.history)
             new = bpy.data.objects.new("Shell " + obj.name, me)
             new.matrix_world = obj.matrix_world.copy()
+            if self.history:
+                md = new.modifiers.new("Shell", 'SOLIDIFY')
+                md.thickness = abs(self.thickness)
+                md.offset = -1.0 if self.side == 'INSIDE' else 1.0
+                md.use_even_offset = True
+                md.use_quality_normals = True
+                new[HISTORY_KEY] = "Shell"
             for c in (obj.users_collection or [context.scene.collection]):
                 c.objects.link(new)
             made.append(new)
@@ -2392,7 +2469,7 @@ class DESSIN_OT_shell(_ProfileOp, bpy.types.Operator):
         return {'FINISHED'}
 
 
-def shell_mesh(obj, thickness, inside, open_face):
+def shell_mesh(obj, thickness, inside, open_face, solidify=True):
     """Maillage évidé : retire la ou les faces d'ouverture puis donne une épaisseur de paroi."""
     me = obj.data
     bm = bmesh.new()
@@ -2427,8 +2504,9 @@ def shell_mesh(obj, thickness, inside, open_face):
         loose_v = [v for v in bm.verts if not v.link_edges]
         if loose_v:
             bmesh.ops.delete(bm, geom=loose_v, context='VERTS')
-    t = abs(thickness) if inside else -abs(thickness)
-    bmesh.ops.solidify(bm, geom=list(bm.faces), thickness=t)
+    if solidify:
+        t = abs(thickness) if inside else -abs(thickness)
+        bmesh.ops.solidify(bm, geom=list(bm.faces), thickness=t)
     out = bpy.data.meshes.new("Shell " + me.name)
     bm.to_mesh(out)
     bm.free()

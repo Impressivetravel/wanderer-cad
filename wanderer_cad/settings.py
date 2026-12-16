@@ -60,17 +60,66 @@ def cotation_material(color=None):
     return mat
 
 
+def _style_thickness(st, owner, cache):
+    """Épaisseur de trait du style d'une cote."""
+    name = dim_style_of(owner) if owner is not None else ""
+    if not name or name == st.dim_style_current:
+        return st.epaisseur_trait
+    if name not in cache:
+        it = dim_style_item(st, name)
+        try:
+            cache[name] = float(json.loads(it.data).get("epaisseur_trait", st.epaisseur_trait)) if it else st.epaisseur_trait
+        except (ValueError, TypeError):
+            cache[name] = st.epaisseur_trait
+    return cache[name]
+
+
 def _cotation_thickness_update(self, context):
+    """Épaisseur des traits des cotes (chacune avec celle de son style)."""
+    if _RESTYLE["busy"]:
+        return
+    if context is not None:
+        dim_style_autosave(self)
+    cache = {}
     for o in dimension_objects(self.id_data):
-        if o.type == 'CURVE' and "dessin_cotation" in o.keys():
+        try:
+            owner = o if "dessin_dim" in o.keys() else o.parent
+            t = _style_thickness(self, owner, cache)
             h = o.get("dessin_hauteur", 0.0)
-            o.data.bevel_depth = 0.05 * h * self.epaisseur_trait if self.epaisseur_trait > 0.0 else 0.0
-            o.data.bevel_resolution = 0
-        elif o.type == 'FONT' and "dessin_cotation_texte" in o.keys():
-            h = o.get("dessin_hauteur", 0.0)
-            o.data.fill_mode = 'BOTH'
-            o.data.bevel_depth = 0.05 * h * self.epaisseur_trait if self.epaisseur_trait > 0.0 else 0.0
-            o.data.bevel_resolution = 0
+            if o.type == 'CURVE' and "dessin_cotation" in o.keys():
+                o.data.bevel_depth = 0.05 * h * t if t > 0.0 else 0.0
+                o.data.bevel_resolution = 0
+            elif o.type == 'FONT' and "dessin_cotation_texte" in o.keys():
+                o.data.fill_mode = 'BOTH'
+                o.data.bevel_depth = 0.05 * h * t if t > 0.0 else 0.0
+                o.data.bevel_resolution = 0
+        except (ReferenceError, RuntimeError, AttributeError, TypeError):
+            continue
+
+
+DIM_TABS = (('LINES', "Lines", "Dimension lines and extension lines"),
+            ('SYMBOLS', "Symbols", "Arrowheads, center marks, arc length symbol, jog"),
+            ('TEXT', "Text", "Text appearance, placement and alignment"),
+            ('FIT', "Fit", "Overall scale, and what moves out when there is not enough room"),
+            ('UNITS', "Units", "Primary units: format, precision, rounding, angles"),
+            ('ALT', "Alternate", "Alternate units"),
+            ('TOL', "Tolerances", "Tolerance format and values"))
+_LT_ITEMS = []
+_STYLE_MENU = {"items": []}
+
+
+def _dim_style_menu_items(st):
+    items = [(str(i), it.name, "", i) for i, it in enumerate(st.dim_styles)] or [("0", "Standard", "", 0)]
+    _STYLE_MENU["items"] = items                    # (gardée en mémoire : menu dynamique)
+    return items
+
+
+def _lt_items():
+    """Types de ligne (liste gardée en mémoire : Blender exige que la liste d'un menu dynamique reste vivante)."""
+    if not _LT_ITEMS:
+        from .linetypes import LINETYPES
+        _LT_ITEMS.extend((k, n, d, i) for i, (k, n, d, _p) in enumerate(LINETYPES))
+    return _LT_ITEMS
 
 
 def _cotation_render_update(self, context):
@@ -78,28 +127,175 @@ def _cotation_render_update(self, context):
         o.hide_render = not self.visible_rendu
 
 
+def dim_material(color):
+    """Matériau des cotes d'une couleur (rendu) : un par couleur, les styles de cote n'ont pas tous la même."""
+    c = tuple(max(0.0, min(1.0, float(x))) for x in color[:3])
+    name = "Dimension %02X%02X%02X" % tuple(int(round(x * 255)) for x in c)
+    mat = bpy.data.materials.get(name)
+    if mat is None:
+        mat = bpy.data.materials.new(name)
+        try:
+            mat.use_nodes = True
+        except Exception:
+            pass
+        mat.diffuse_color = (c[0], c[1], c[2], 1.0)
+        nt = getattr(mat, "node_tree", None)
+        node = nt.nodes.get("Principled BSDF") if nt is not None else None
+        if node is not None:
+            for nm in ("Base Color", "Emission Color", "Emission"):
+                sock = node.inputs.get(nm)
+                if sock is not None and sock.type == 'RGBA':
+                    sock.default_value = (c[0], c[1], c[2], 1.0)
+            strength = node.inputs.get("Emission Strength")
+            if strength is not None:
+                strength.default_value = 1.0
+    return mat
+
+
+def dim_part_color(st, part):
+    """Couleur d'une partie de cote : ligne de cote et flèches, lignes d'attache, texte."""
+    if st.couleurs_separees and part == "ext":
+        return tuple(st.couleur_attache)
+    if st.couleurs_separees and part == "text":
+        return tuple(st.couleur_texte)
+    return tuple(st.couleur)
+
+
+def _recolor(obj, color):
+    try:
+        obj.color = (color[0], color[1], color[2], 1.0)
+        data = obj.data
+        if data is not None and hasattr(data, "materials"):
+            mat = dim_material(color)
+            if len(data.materials):
+                data.materials[0] = mat
+            else:
+                data.materials.append(mat)
+    except (AttributeError, ReferenceError, RuntimeError, TypeError):
+        pass
+
+
 def _cotation_color_update(self, context):
-    """Changer la couleur met aussi à jour les cotations déjà tracées (matériau partagé)."""
-    cotation_material(tuple(self.couleur))
-    for o in dimension_objects(self.id_data):
-        o.color = (self.couleur[0], self.couleur[1], self.couleur[2], 1.0)
+    """Couleurs du style courant : les cotes de ce style sont recolorées (les autres styles gardent les leurs)."""
+    if _RESTYLE["busy"]:
+        return
+    dim_style_autosave(self)
+    cur = self.dim_style_current
+    for o in list(dimension_objects(self.id_data)):
+        try:
+            if o.type != 'CURVE' or "dessin_dim" not in o.keys():
+                continue
+            if dim_style_of(o) not in ("", cur):
+                continue
+            _recolor(o, dim_part_color(self, "line"))
+            for ch in o.children:
+                part = "text" if ch.get("dessin_cotation_texte") else ch.get("dessin_cotation_part", "line")
+                if part == "bg":
+                    continue
+                _recolor(ch, dim_part_color(self, part))
+        except (ReferenceError, RuntimeError, ValueError, KeyError):
+            continue
 
 
 _RESTYLE = {"busy": False}
+_SWAP = {}              # réglages d'une scène momentanément aux valeurs d'un autre style : {pointeur: nom du style}
+
+
+def dim_style_of(obj):
+    """Nom du style d'une cote posée ('' : cote d'une version plus ancienne, qui suit le style courant)."""
+    try:
+        return str(json.loads(obj["dessin_dim"]).get("style", "") or "")
+    except (KeyError, ValueError, TypeError):
+        return ""
+
+
+def dim_style_item(st, name):
+    for it in st.dim_styles:
+        if it.name == name:
+            return it
+    return None
+
+
+def dim_style_autosave(st):
+    """Les réglages affichés sont ceux du style courant : ils y sont enregistrés à chaque changement (comme dans le
+    gestionnaire de styles de cote d'un logiciel de DAO, modifier le style met à jour ses cotes)."""
+    it = dim_style_item(st, st.dim_style_current) if st.dim_style_current else None
+    if it is not None:
+        try:
+            it.data = json.dumps(dimstyle_snapshot(st))
+        except (TypeError, ValueError):
+            pass
+
+
+class dim_style_values:
+    """Contexte : les réglages de la scène prennent le temps d'un calcul les valeurs d'un autre style (celui d'une cote),
+    puis reviennent. Les mises à jour (reconstruction des cotes) sont suspendues pendant ce temps."""
+
+    def __init__(self, st, name):
+        self.st, self.name, self.saved = st, name, None
+
+    def __enter__(self):
+        st = self.st
+        active = _SWAP.get(st.as_pointer())
+        if not self.name or (active is None and self.name == st.dim_style_current) or self.name == active:
+            return st                       # (déjà les valeurs de ce style : rien à faire, même imbriqué)
+        it = dim_style_item(st, self.name)
+        if it is None:
+            return st
+        try:
+            vals = json.loads(it.data)
+        except (ValueError, TypeError):
+            return st
+        if not isinstance(vals, dict):
+            return st
+        self.busy = _RESTYLE["busy"]
+        self.prev_active = active
+        _RESTYLE["busy"] = True
+        try:
+            self.saved = dimstyle_snapshot(st)
+            for k, v in vals.items():
+                if k in DIM_STYLE_FIELDS:
+                    try:
+                        setattr(st, k, v)
+                    except (TypeError, ValueError, AttributeError):
+                        pass
+            _SWAP[st.as_pointer()] = self.name
+        except Exception:
+            self.__exit__()
+            raise
+        return st
+
+    def __exit__(self, *exc):
+        if self.saved is not None:
+            for k, v in self.saved.items():
+                try:
+                    setattr(self.st, k, v)
+                except (TypeError, ValueError, AttributeError):
+                    pass
+            self.saved = None
+            if self.prev_active is None:
+                _SWAP.pop(self.st.as_pointer(), None)
+            else:
+                _SWAP[self.st.as_pointer()] = self.prev_active
+            _RESTYLE["busy"] = self.busy
+        return False
 
 
 def _cotation_restyle_update(self, context):
-    """Un réglage de style de cote change : les cotes déjà posées sont reconstruites avec le nouveau style."""
+    """Un réglage de style de cote change : il est enregistré dans le style courant, et les cotes de ce style sont
+    reconstruites (les cotes des autres styles ne changent pas)."""
     if _RESTYLE["busy"]:
         return
+    dim_style_autosave(self)
     _RESTYLE["busy"] = True
     try:
         ctx = bpy.context
         if self.id_data != ctx.scene:
             return          # les cotes sont reconstruites avec le style de la scène affichée : pas depuis une autre scène
+        cur = self.dim_style_current
         for o in list(dimension_objects(self.id_data)):
             try:
-                if o.type == 'CURVE' and "dessin_dim" in o.keys():
+                if o.type == 'CURVE' and "dessin_dim" in o.keys() and dim_style_of(o) in ("", cur):
                     rebuild_dimension(ctx, o)
             except (RuntimeError, ReferenceError, ValueError, TypeError, KeyError, AttributeError):
                 continue
@@ -137,7 +333,29 @@ def _update_layer_sort_color(self, context):
 
 
 DIM_STYLE_FIELDS = ("taille_texte", "ecart_texte", "position_texte", "prolongement", "decalage", "fleche_style", "fleche_taille",
-                    "unite_cote", "decimales", "supprimer_zeros", "unite", "prefixe", "suffixe")
+                    "unite_cote", "decimales", "supprimer_zeros", "unite", "prefixe", "suffixe", "echelle_cote",
+                    "masquer_attache1", "masquer_attache2", "attache_fixe", "longueur_attache",
+                    # lignes
+                    "couleur", "epaisseur_trait", "couleurs_separees", "couleur_attache", "couleur_texte",
+                    "type_ligne_cote", "type_ligne_attache", "masquer_cote1", "masquer_cote2", "depassement_cote",
+                    "espacement_base",
+                    # symboles et flèches
+                    "fleche_style2", "marque_centre", "taille_centre", "symbole_arc", "angle_brisure",
+                    # texte et ajustement
+                    "police", "fond_texte", "couleur_fond", "alignement_texte", "ajustement",
+                    # unités principales
+                    "arrondi", "facteur_mesure", "supprimer_zeros_tete", "separateur", "format_angle", "decimales_angle",
+                    # unités secondaires
+                    "unites_alt", "unite_alt", "decimales_alt", "arrondi_alt", "position_alt",
+                    # tolérances
+                    "tolerance", "tol_plus", "tol_moins", "decimales_tol")
+
+
+def dim_text_height(st):
+    """Hauteur du texte des cotes (unités Blender) : hauteur réglée x échelle globale ; 0 = automatique (à l'écran)."""
+    if st.taille_texte <= 0.0:
+        return 0.0
+    return st.taille_texte * (st.echelle_cote if st.echelle_cote > 0.0 else 1.0)
 DIM_STYLE_DEFAULTS = (
     ("Standard", {"fleche_style": 'FLECHE', "fleche_taille": 0.8, "position_texte": 'AU_DESSUS', "ecart_texte": 0.3,
                   "prolongement": 0.5, "decalage": 0.25, "decimales": 2, "supprimer_zeros": False}),
@@ -154,6 +372,8 @@ def dimstyle_apply(st, name_or_item):
         data = json.loads(name_or_item.data)
     except (ValueError, AttributeError, TypeError):
         return
+    if not isinstance(data, dict):
+        return
     for k, v in data.items():
         try:
             setattr(st, k, v)
@@ -168,29 +388,206 @@ def dimstyle_snapshot(st):
             v = getattr(st, k)
         except AttributeError:
             continue
+        if not isinstance(v, (str, int, float, bool)):
+            try:
+                v = [float(x) for x in v]          # couleurs
+            except TypeError:
+                continue
         out[k] = v
     return out
 
 
 def _dimstyle_index_update(self, context):
+    """Choisir un style : il devient le style des nouvelles cotes (les cotes posées gardent le leur)."""
     try:
         item = self.dim_styles[self.dim_style_index]
     except (IndexError, KeyError):
         return
-    dimstyle_apply(self, item)
+    if item.name == self.dim_style_current:
+        return
+    _dim_styles_stamp(self)                 # cotes d'une version plus ancienne : elles gardent le style qu'elles avaient
+    dim_style_autosave(self)
+    busy = _RESTYLE["busy"]
+    _RESTYLE["busy"] = True
+    try:
+        dimstyle_apply(self, item)
+    finally:
+        _RESTYLE["busy"] = busy
+    self.dim_style_current = item.name
+
+
+def _dim_styles_stamp(st, force=False):
+    """Les cotes sans style (posées avant les styles par cote) reçoivent le style courant, qui est créé au besoin avec
+    les réglages actuels : leur aspect ne change pas."""
+    scene = st.id_data
+    loose = []
+    for o in dimension_objects(scene):
+        try:
+            if o.type == 'CURVE' and "dessin_dim" in o.keys() and not dim_style_of(o):
+                loose.append(o)
+        except (ReferenceError, RuntimeError):
+            continue
+    name = st.dim_style_current
+    it = dim_style_item(st, name) if name else None
+    if it is None and not loose and not force:
+        return
+    if it is None:
+        snap = dimstyle_snapshot(st)
+        it = _style_matching(st, snap)
+        if it is None:
+            it = st.dim_styles.add()
+            it.name = _unique_style_name(st, "Current")
+            it.data = json.dumps(snap)
+        st.dim_style_current = it.name
+    for o in loose:
+        try:
+            data = json.loads(o["dessin_dim"])
+            data["style"] = it.name
+            o["dessin_dim"] = json.dumps(data)
+        except (KeyError, ValueError, TypeError):
+            continue
+
+
+def _same(a, b):
+    if isinstance(a, (list, tuple)) and isinstance(b, (list, tuple)):
+        return len(a) == len(b) and all(_same(x, y) for x, y in zip(a, b))
+    if isinstance(a, float) or isinstance(b, float):
+        try:
+            return abs(float(a) - float(b)) <= 1e-6 * max(1.0, abs(float(a)))
+        except (TypeError, ValueError):
+            return False
+    return a == b
+
+
+def _style_matching(st, snap):
+    for it in st.dim_styles:
+        try:
+            vals = json.loads(it.data)
+        except (ValueError, TypeError):
+            continue
+        if all(_same(vals.get(k, snap[k]), snap[k]) for k in snap):
+            return it
+    return None
+
+
+def _unique_style_name(st, base):
+    names = {it.name for it in st.dim_styles}
+    if base not in names:
+        return base
+    k = 2
+    while f"{base} ({k})" in names:
+        k += 1
+    return f"{base} ({k})"
+
+
+def dim_style_rename(st, old, new):
+    """Un style renommé : ses cotes suivent le nouveau nom."""
+    if not old or old == new:
+        return
+    for o in dimension_objects(st.id_data):
+        try:
+            if o.type == 'CURVE' and "dessin_dim" in o.keys() and dim_style_of(o) == old:
+                data = json.loads(o["dessin_dim"])
+                data["style"] = new
+                o["dessin_dim"] = json.dumps(data)
+        except (KeyError, ValueError, TypeError, ReferenceError):
+            continue
+    if st.dim_style_current == old:
+        st.dim_style_current = new
 
 
 def ensure_dim_styles(st):
-    """Styles de cotation prêts à l'emploi (créés une fois, dans une scène qui n'en a pas)."""
-    if len(st.dim_styles):
-        return
-    base = dimstyle_snapshot(st)
-    for name, vals in DIM_STYLE_DEFAULTS:
-        it = st.dim_styles.add()
-        it.name = name
-        d = dict(base)
-        d.update(vals)
-        it.data = json.dumps(d)
+    """Styles de cotation prêts à l'emploi (créés une fois, dans une scène qui n'en a pas), et style courant : celui des
+    réglages affichés (les cotes sans style le reçoivent)."""
+    if not len(st.dim_styles):
+        base = dimstyle_snapshot(st)
+        for name, vals in DIM_STYLE_DEFAULTS:
+            it = st.dim_styles.add()
+            it.name = name
+            d = dict(base)
+            d.update(vals)
+            it.data = json.dumps(d)
+    for it in st.dim_styles:
+        if "prev_name" not in it.keys():
+            it["prev_name"] = it.name
+    _dim_styles_migrate(st)
+    if not st.dim_style_current or dim_style_item(st, st.dim_style_current) is None:
+        _dim_styles_stamp(st, force=True)
+        names = [it.name for it in st.dim_styles]
+        if st.dim_style_current in names and st.dim_style_index != names.index(st.dim_style_current):
+            busy = _RESTYLE["busy"]
+            _RESTYLE["busy"] = True
+            try:
+                st["dim_style_index"] = names.index(st.dim_style_current)      # (sans appliquer : c'est déjà lui)
+            finally:
+                _RESTYLE["busy"] = busy
+
+
+def _dim_styles_migrate(st):
+    """Fichier d'une version plus ancienne : ses cotes gardent leur aspect. L'ajustement (texte et flèches sortis quand
+    la place manque) n'existait pas : ses styles, et les réglages affichés s'il y a déjà des cotes, restent « dedans »."""
+    try:
+        sc = st.id_data
+        defaults = style_field_defaults(st)
+        snap = dimstyle_snapshot(st)
+        for it in st.dim_styles:              # styles enregistrés par une version plus ancienne : réglages manquants
+            try:
+                vals = json.loads(it.data)
+            except (ValueError, TypeError):
+                vals = {}
+            if not isinstance(vals, dict):
+                vals = {}
+            missing = [k for k in DIM_STYLE_FIELDS if k not in vals]
+            if not missing:
+                continue
+            for k in missing:
+                if k in ("couleur", "epaisseur_trait"):
+                    vals[k] = snap.get(k, defaults.get(k))       # (réglages communs à toutes les cotes avant)
+                elif k == "ajustement":
+                    vals[k] = 'KEEP'
+                elif k in defaults:
+                    vals[k] = defaults[k]
+            it.data = json.dumps(vals)
+        if sc.get("wd_dim_v3"):
+            return
+        has_dims = any(o.type == 'CURVE' and "dessin_dim" in o.keys() for o in dimension_objects(sc))
+        if has_dims:
+            busy = _RESTYLE["busy"]
+            _RESTYLE["busy"] = True
+            try:
+                st.ajustement = 'KEEP'
+            finally:
+                _RESTYLE["busy"] = busy
+        sc["wd_dim_v3"] = 1
+    except (AttributeError, ReferenceError, TypeError):
+        pass
+
+
+def style_field_defaults(st):
+    """Valeurs par défaut des réglages de style de cote."""
+    out = {}
+    for k in DIM_STYLE_FIELDS:
+        try:
+            pr = st.bl_rna.properties[k]
+        except KeyError:
+            continue
+        if getattr(pr, "is_array", False):
+            out[k] = [float(x) for x in pr.default_array]
+        elif pr.type == 'ENUM':
+            out[k] = pr.default if pr.default else getattr(st, k)
+        else:
+            out[k] = pr.default
+    return out
+
+
+def current_dim_style(st):
+    """Nom du style des nouvelles cotes."""
+    if not st.dim_style_current:
+        try:
+            ensure_dim_styles(st)
+        except (AttributeError, RuntimeError, TypeError):
+            pass
+    return st.dim_style_current
 
 
 # --------------------------------------------------------------------------
@@ -269,7 +666,7 @@ def dim_owner(obj):
     try:
         if obj is None:
             return None
-        if obj.type == 'FONT' and "dessin_cotation_texte" in obj.keys():
+        if ("dessin_cotation_texte" in obj.keys() or "dessin_cotation_part" in obj.keys()) and obj.parent is not None:
             obj = obj.parent
         if obj is not None and obj.type == 'CURVE' and "dessin_dim" in obj.keys():
             return obj
@@ -278,33 +675,166 @@ def dim_owner(obj):
     return None
 
 
+_DIM_TXT = {}
+
+
+def dim_text_flush():
+    """Applique les textes de cotes saisis (reconstruction des cotes concernées). Appelé par un minuteur juste après la
+    saisie ; les tests peuvent l'appeler directement."""
+    pending = dict(_DIM_TXT)
+    _DIM_TXT.clear()
+    for name, text in pending.items():
+        obj = bpy.data.objects.get(name)
+        if obj is None or "dessin_dim" not in obj.keys():
+            continue
+        try:
+            data = json.loads(obj["dessin_dim"])
+            data["txt"] = text
+            obj["dessin_dim"] = json.dumps(data)
+            new = rebuild_dimension(bpy.context, obj)
+            if new:
+                try:
+                    bpy.context.view_layer.objects.active = new
+                    new.select_set(True)
+                except (RuntimeError, ReferenceError, AttributeError):
+                    pass
+        except (KeyError, ValueError, RuntimeError, ReferenceError, TypeError, AttributeError):
+            pass
+    return None
+
+
 def _dim_text_update(self, context):
-    """Texte personnalisé d'une cote (<> = valeur mesurée) : la cote est reconstruite avec ce texte."""
+    """Texte personnalisé d'une cote (<> = valeur mesurée) : la cote est reconstruite avec ce texte. Après coup (minuteur) :
+    reconstruire remplace l'objet même dont Blender est en train d'écrire le champ (objet libéré sous ses pieds)."""
     if _DIM_EDIT["busy"]:
         return
-    obj = self.id_data
+    first = not _DIM_TXT
+    _DIM_TXT[self.id_data.name] = self.text
+    if first:
+        bpy.app.timers.register(dim_text_flush, first_interval=0.0)
+
+
+def _dim_value_get(self):
     try:
-        data = json.loads(obj["dessin_dim"])
-        data["txt"] = self.text
-        obj["dessin_dim"] = json.dumps(data)
-        new = rebuild_dimension(bpy.context, obj)
-        if new:
-            try:
+        data = json.loads(self.id_data["dessin_dim"])
+        if dim_cls(data) != "dessin.cotation":
+            return 0.0
+        from .param_shapes import dim_measure
+        return float(dim_measure(data))
+    except (KeyError, ValueError, TypeError, ImportError):
+        return 0.0
+
+
+def _dim_value_set(self, value):
+    """Cote pilotante : la forme paramétrique mesurée change pour que la cote prenne cette valeur (après coup : la cote
+    est reconstruite, elle ne peut pas l'être pendant que Blender écrit sa propre valeur)."""
+    name = self.id_data.name
+
+    def run():
+        from .param_shapes import drive_dimension
+        o = bpy.data.objects.get(name)
+        if o is not None:
+            msg = drive_dimension(o, float(value))
+            if msg:
+                try:
+                    from .cplane import cmd_log
+                    cmd_log("Dimension: " + msg)
+                except ImportError:
+                    print("Dimension:", msg)
+        return None
+    bpy.app.timers.register(run, first_interval=0.0)
+
+
+def _dim_style_items(self, context):
+    try:
+        st = context.scene.dessin
+        items = [(it.name, it.name, "") for it in st.dim_styles]
+    except AttributeError:
+        items = []
+    _STYLE_MENU["dim"] = items or [("", "(none)", "")]
+    return _STYLE_MENU["dim"]
+
+
+def _dim_style_get(self):
+    try:
+        name = dim_style_of(self.id_data)
+        names = [it.name for it in bpy.context.scene.dessin.dim_styles]
+        return names.index(name) if name in names else 0
+    except (AttributeError, ValueError):
+        return 0
+
+
+def _dim_style_set(self, value):
+    try:
+        names = [it.name for it in bpy.context.scene.dessin.dim_styles]
+        name = names[int(value)]
+    except (AttributeError, IndexError, ValueError, TypeError):
+        return
+    obj_name = self.id_data.name
+
+    def run():
+        o = bpy.data.objects.get(obj_name)
+        if o is None or "dessin_dim" not in o.keys():
+            return None
+        try:
+            data = json.loads(o["dessin_dim"])
+            data["style"] = name
+            o["dessin_dim"] = json.dumps(data)
+            new = rebuild_dimension(bpy.context, o)
+            if new:
                 bpy.context.view_layer.objects.active = new
                 new.select_set(True)
-            except (RuntimeError, ReferenceError, AttributeError):
-                pass
-    except (KeyError, ValueError, RuntimeError, ReferenceError, TypeError, AttributeError):
-        pass
+        except (KeyError, ValueError, RuntimeError, ReferenceError, AttributeError):
+            pass
+        return None
+    bpy.app.timers.register(run, first_interval=0.0)        # (reconstruire remplace l'objet dont on écrit le réglage)
 
 
 class DESSIN_PG_dim(bpy.types.PropertyGroup):
+    style: bpy.props.EnumProperty(name="Dimension style", items=_dim_style_items, get=_dim_style_get, set=_dim_style_set,
+                                  description="Dimension style of this dimension")
     text: bpy.props.StringProperty(name="Text", default="", update=_dim_text_update,
                                    description="Text of the dimension: <> is the measured value (e.g. 4x <> or <> TYP). Empty: the value only")
+    value: bpy.props.FloatProperty(name="Value", subtype='DISTANCE', unit='LENGTH', min=0.0, get=_dim_value_get, set=_dim_value_set,
+                                   description="Measured length. On the points of a parametric shape (rectangle, circle, polygon, "
+                                               "ellipse), typing a value changes the shape: the dimension drives it")
+
+
+def _dimstyle_name_update(self, context):
+    """Un style renommé : ses cotes suivent (l'ancien nom est gardé à côté du nom)."""
+    old = self.get("prev_name", "")
+    new = self.name.strip()
+    try:
+        st = self.id_data.dessin
+        others = {it.name for it in st.dim_styles if it.as_pointer() != self.as_pointer()}
+    except (AttributeError, ReferenceError):
+        others = set()
+    if not new or new in others:            # nom vide ou déjà pris : l'ancien nom, ou un nom unique
+        if not new and old:
+            new = old
+        else:
+            base, k = new or "Style", 2
+            while f"{base} ({k})" in others:
+                k += 1
+            new = f"{base} ({k})" if (new or "Style") in others else (new or "Style")
+    if new != self.name:
+        self["prev_name"] = new
+        self.name = new                     # (rappelle cette fonction : prev_name est déjà le nouveau nom)
+        if old and old != new:
+            dim_style_rename(self.id_data.dessin, old, new)
+        return
+    self["prev_name"] = new
+    try:
+        st = self.id_data.dessin
+        if old and old != new:
+            dim_style_rename(st, old, new)
+    except (AttributeError, ReferenceError):
+        pass
 
 
 class DESSIN_PG_dimstyle(bpy.types.PropertyGroup):
-    name: bpy.props.StringProperty(name="Name", default="Style")
+    name: bpy.props.StringProperty(name="Name", default="Style", update=_dimstyle_name_update,
+                                   description="Name of the dimension style (its dimensions follow a new name)")
     data: bpy.props.StringProperty(default="{}")
 
 
@@ -337,6 +867,7 @@ class DESSIN_PG_settings(bpy.types.PropertyGroup):
     match_material: bpy.props.BoolProperty(name="Material", default=True, description="Match Properties: copies the materials")
     match_text: bpy.props.BoolProperty(name="Text", default=True, description="Match Properties: text to text, copies the size, font and alignment")
     match_hatch: bpy.props.BoolProperty(name="Hatch", default=True, description="Match Properties: hatch to hatch, copies the pattern, scale and rotation")
+    match_modifiers: bpy.props.BoolProperty(name="Modifiers", default=True, description="Match Properties: copies the modifiers (thickness, fillet, array, boolean...) when the source has some; the target's own modifiers are replaced")
     linetype_scale: bpy.props.FloatProperty(
         name="Linetype Scale", default=50.0, min=1.0, max=100000.0, soft_max=1000.0, precision=0,
         update=_update_linetype_scale,
@@ -359,7 +890,7 @@ class DESSIN_PG_settings(bpy.types.PropertyGroup):
     couleur: bpy.props.FloatVectorProperty(
         name="Color", subtype='COLOR', size=3, min=0.0, max=1.0, default=(0.1, 0.6, 1.0),
         update=_cotation_color_update,
-        description="Color of lines and text (also updates existing dimensions)")
+        description="Color of the dimension lines, arrowheads and text (also updates the dimensions of this style)")
     epaisseur_trait: bpy.props.FloatProperty(
         name="Line thickness", default=0.0, min=0.0, soft_max=5.0, update=_cotation_thickness_update,
         description="Line thickness multiplier (0 = single wire, no thickness: this is what keeps dimensions out of renders)")
@@ -489,6 +1020,22 @@ class DESSIN_PG_settings(bpy.types.PropertyGroup):
     fleche_taille: bpy.props.FloatProperty(
         name="Arrowhead size", default=0.8, min=0.0, soft_max=4.0,
         description="Size of arrows / ticks (in text heights)", update=_cotation_restyle_update)
+    masquer_attache1: bpy.props.BoolProperty(
+        name="Hide extension line 1", default=False, update=_cotation_restyle_update,
+        description="Hides the extension line on the side of the first measured point")
+    masquer_attache2: bpy.props.BoolProperty(
+        name="Hide extension line 2", default=False, update=_cotation_restyle_update,
+        description="Hides the extension line on the side of the second measured point")
+    attache_fixe: bpy.props.BoolProperty(
+        name="Fixed-length extension lines", default=False, update=_cotation_restyle_update,
+        description="Extension lines keep the same length from the dimension line, however far the measured points are")
+    longueur_attache: bpy.props.FloatProperty(
+        name="Length", default=1.0, min=0.0, soft_max=10.0, update=_cotation_restyle_update,
+        description="Length of the fixed-length extension lines, from the dimension line (in text heights)")
+    echelle_cote: bpy.props.FloatProperty(
+        name="Overall scale", default=1.0, min=0.0001, soft_max=500.0, update=_cotation_restyle_update,
+        description="Multiplies all the sizes of the dimensions (text, arrowheads, gaps, offsets). Type the sizes as printed, "
+                    "and the drawing scale here (50 for a 1:50 drawing)")
     # --- unités et format
     unite_cote: bpy.props.EnumProperty(
         name="Unit", default='CENTIMETERS',
@@ -503,6 +1050,156 @@ class DESSIN_PG_settings(bpy.types.PropertyGroup):
     unite: bpy.props.BoolProperty(name="Show unit", default=False, update=_cotation_restyle_update)
     prefixe: bpy.props.StringProperty(name="Prefix", default="", update=_cotation_restyle_update)
     suffixe: bpy.props.StringProperty(name="Suffix", default="", update=_cotation_restyle_update)
+    # --- lignes (comme l'onglet Lignes d'un style de cote)
+    couleurs_separees: bpy.props.BoolProperty(
+        name="Separate colors", default=False, update=_cotation_restyle_update,
+        description="Gives the extension lines and the text their own colors (off: the whole dimension has the dimension color)")
+    couleur_attache: bpy.props.FloatVectorProperty(
+        name="Extension lines", subtype='COLOR', size=3, min=0.0, max=1.0, default=(0.1, 0.6, 1.0),
+        update=_cotation_color_update, description="Color of the extension lines")
+    couleur_texte: bpy.props.FloatVectorProperty(
+        name="Text", subtype='COLOR', size=3, min=0.0, max=1.0, default=(0.1, 0.6, 1.0),
+        update=_cotation_color_update, description="Color of the dimension text")
+    type_ligne_cote: bpy.props.EnumProperty(
+        name="Dimension line type", items=lambda self, context: _lt_items(), default=0, update=_cotation_restyle_update,
+        description="Linetype of the dimension lines (dashes drawn as printed, at the linetype scale of the scene)")
+    type_ligne_attache: bpy.props.EnumProperty(
+        name="Extension line type", items=lambda self, context: _lt_items(), default=0, update=_cotation_restyle_update,
+        description="Linetype of the extension lines (dashes drawn as printed, at the linetype scale of the scene)")
+    masquer_cote1: bpy.props.BoolProperty(
+        name="Hide dimension line 1", default=False, update=_cotation_restyle_update,
+        description="Hides the half of the dimension line, and its arrowhead, on the side of the first measured point")
+    masquer_cote2: bpy.props.BoolProperty(
+        name="Hide dimension line 2", default=False, update=_cotation_restyle_update,
+        description="Hides the half of the dimension line, and its arrowhead, on the side of the second measured point")
+    depassement_cote: bpy.props.FloatProperty(
+        name="Extend beyond ticks", default=0.0, min=0.0, soft_max=3.0, update=_cotation_restyle_update,
+        description="With oblique ticks: the dimension line goes past the extension lines by this length (in text heights)")
+    espacement_base: bpy.props.FloatProperty(
+        name="Baseline spacing", default=2.5, min=0.1, soft_max=10.0, update=_cotation_restyle_update,
+        description="Distance between stacked baseline dimensions (in text heights)")
+    # --- symboles et flèches
+    fleche_style2: bpy.props.EnumProperty(
+        name="Second arrowhead", default='SAME', update=_cotation_restyle_update,
+        items=(('SAME', "Same as first", "The second arrowhead is the same as the first"), ('FLECHE', "Open arrow", ""),
+               ('TRAIT', "Oblique tick", ""), ('FERME', "Closed arrow", ""), ('POINT', "Dot", ""), ('AUCUN', "None", "")),
+        description="Arrowhead at the second end of the dimension line")
+    marque_centre: bpy.props.EnumProperty(
+        name="Center marks", default='MARK', update=_cotation_restyle_update,
+        items=(('NONE', "None", "No center mark on radius dimensions"),
+               ('MARK', "Mark", "A small cross at the center of radius dimensions"),
+               ('LINE', "Line", "A cross whose center lines go past the circle or arc")),
+        description="Center mark drawn by radius dimensions")
+    taille_centre: bpy.props.FloatProperty(
+        name="Size", default=0.4, min=0.0, soft_max=3.0, update=_cotation_restyle_update,
+        description="Half size of the center mark cross (in text heights)")
+    symbole_arc: bpy.props.EnumProperty(
+        name="Arc length symbol", default='ABOVE', update=_cotation_restyle_update,
+        items=(('BEFORE', "Before the text", "The arc symbol is written before the length"),
+               ('ABOVE', "Above the text", "The arc symbol is drawn over the length"),
+               ('NONE', "None", "No arc symbol")),
+        description="Symbol of the arc length dimensions")
+    angle_brisure: bpy.props.FloatProperty(
+        name="Jog angle", default=math.radians(45.0), min=math.radians(5.0), max=math.radians(90.0), subtype='ANGLE',
+        update=_cotation_restyle_update, description="Angle of the jog of the jogged radius dimensions")
+    # --- texte
+    police: bpy.props.StringProperty(
+        name="Font", default="", subtype='FILE_PATH', update=_cotation_restyle_update,
+        description="Font file of the dimension text (.ttf, .otf). Empty: the default font")
+    fond_texte: bpy.props.EnumProperty(
+        name="Text fill", default='NONE', update=_cotation_restyle_update,
+        items=(('NONE', "None", "Lines behind the text stay visible"),
+               ('BACKGROUND', "Background", "A patch of the viewport background color hides what is behind the text"),
+               ('COLOR', "Color", "A patch of the fill color hides what is behind the text")),
+        description="Fill behind the dimension text")
+    couleur_fond: bpy.props.FloatVectorProperty(
+        name="Fill color", subtype='COLOR', size=3, min=0.0, max=1.0, default=(1.0, 1.0, 1.0),
+        update=_cotation_restyle_update, description="Color of the patch behind the text")
+    alignement_texte: bpy.props.EnumProperty(
+        name="Text alignment", default='ALIGNED', update=_cotation_restyle_update,
+        items=(('ALIGNED', "Aligned with dimension line", "The text follows the direction of the dimension line"),
+               ('HORIZONTAL', "Horizontal", "The text is always horizontal (in the plane of the dimension), in a break of "
+                                            "the dimension line"),
+               ('ISO', "ISO standard", "Aligned when the text is between the extension lines, horizontal when it is outside")),
+        description="Direction of the dimension text")
+    # --- ajustement
+    ajustement: bpy.props.EnumProperty(
+        name="Fit", default='BEST', update=_cotation_restyle_update,
+        items=(('BEST', "Best fit", "When the space between the extension lines is too small, the arrowheads, the text or both "
+                                    "move outside, whichever fits"),
+               ('ARROWS', "Arrowheads", "The arrowheads move outside first"),
+               ('TEXT', "Text", "The text moves outside first"),
+               ('BOTH', "Both text and arrowheads", "Both move outside together"),
+               ('KEEP', "Always keep inside", "Text and arrowheads always stay between the extension lines")),
+        description="What moves outside the extension lines when there is not enough room for the text and the arrowheads")
+    # --- unités principales
+    arrondi: bpy.props.FloatProperty(
+        name="Round off", default=0.0, min=0.0, soft_max=100.0, update=_cotation_restyle_update,
+        description="Rounds the measurements to the nearest multiple of this value, in the dimension unit (0: no rounding)")
+    facteur_mesure: bpy.props.FloatProperty(
+        name="Scale factor", default=1.0, min=1e-6, soft_max=1000.0, update=_cotation_restyle_update,
+        description="Multiplies the measured lengths before they are written (angles are not changed)")
+    supprimer_zeros_tete: bpy.props.BoolProperty(
+        name="Remove leading zeros", default=False, update=_cotation_restyle_update,
+        description="Writes .50 instead of 0.50")
+    separateur: bpy.props.EnumProperty(
+        name="Decimal separator", default='.', update=_cotation_restyle_update,
+        items=(('.', "Period ( . )", ""), (',', "Comma ( , )", ""), (' ', "Space (   )", "")),
+        description="Character between the whole number and the decimals")
+    format_angle: bpy.props.EnumProperty(
+        name="Angle format", default='DEG', update=_cotation_restyle_update,
+        items=(('DEG', "Decimal degrees", "45.5°"), ('DMS', "Degrees Minutes Seconds", "45°30'0\""),
+               ('GRAD', "Gradians", "50.56g"), ('RAD', "Radians", "0.79r")),
+        description="How angular dimensions are written")
+    decimales_angle: bpy.props.IntProperty(
+        name="Angle precision", default=-1, min=-1, max=6, update=_cotation_restyle_update,
+        description="Decimals of the angles (-1: same as the lengths; degrees minutes seconds: 0 = degrees, 1 = minutes, "
+                    "2 = seconds, more = decimals of seconds)")
+    # --- unités secondaires
+    unites_alt: bpy.props.BoolProperty(
+        name="Alternate units", default=False, update=_cotation_restyle_update,
+        description="Also writes each length in a second unit, in brackets (e.g. 25 [0.98 in])")
+    unite_alt: bpy.props.EnumProperty(
+        name="Unit", default='INCHES', update=_cotation_restyle_update,
+        items=(('MILLIMETERS', "Millimeters", ""), ('CENTIMETERS', "Centimeters", ""), ('METERS', "Meters", ""),
+               ('INCHES', "Inches", ""), ('FEET', "Feet", "Decimal feet")),
+        description="Unit of the alternate values")
+    decimales_alt: bpy.props.IntProperty(
+        name="Precision", default=2, min=0, max=6, update=_cotation_restyle_update,
+        description="Decimals of the alternate values")
+    arrondi_alt: bpy.props.FloatProperty(
+        name="Round off", default=0.0, min=0.0, soft_max=100.0, update=_cotation_restyle_update,
+        description="Rounds the alternate values to the nearest multiple of this value (0: no rounding)")
+    position_alt: bpy.props.EnumProperty(
+        name="Placement", default='AFTER', update=_cotation_restyle_update,
+        items=(('AFTER', "After primary value", "25 [0.98]"), ('BELOW', "Below primary value", "The alternate value "
+                                                                                                    "on a second line")),
+        description="Where the alternate value is written")
+    # --- tolérances
+    tolerance: bpy.props.EnumProperty(
+        name="Tolerance", default='NONE', update=_cotation_restyle_update,
+        items=(('NONE', "None", "No tolerance"), ('SYMMETRICAL', "Symmetrical", "25 ±0.1"),
+               ('DEVIATION', "Deviation", "25 +0.1/-0.05"), ('LIMITS', "Limits", "The largest and the smallest value, "
+                                                                                  "one above the other"),
+               ('BASIC', "Basic", "The theoretically exact value, in a box")),
+        description="Tolerance written with the lengths")
+    tol_plus: bpy.props.FloatProperty(
+        name="Upper value", default=0.0, min=0.0, soft_max=100.0, update=_cotation_restyle_update,
+        description="Upper deviation, in the dimension unit (symmetrical: the ± value)")
+    tol_moins: bpy.props.FloatProperty(
+        name="Lower value", default=0.0, min=0.0, soft_max=100.0, update=_cotation_restyle_update,
+        description="Lower deviation, in the dimension unit (written with a minus sign)")
+    decimales_tol: bpy.props.IntProperty(
+        name="Precision", default=2, min=0, max=6, update=_cotation_restyle_update,
+        description="Decimals of the tolerance values")
+    dim_tab: bpy.props.EnumProperty(
+        name="Tab", default='LINES', items=DIM_TABS, description="Group of dimension style settings")
+    dim_style_menu: bpy.props.EnumProperty(
+        name="Dimension style", items=lambda self, context: _dim_style_menu_items(self), get=lambda self: self.dim_style_index,
+        set=lambda self, v: setattr(self, "dim_style_index", int(v)),
+        description="Dimension style of the new dimensions")
+    dim_style_current: bpy.props.StringProperty(
+        default="", options={'HIDDEN'}, description="Dimension style shown by the settings (style of the new dimensions)")
     dim_styles: bpy.props.CollectionProperty(type=DESSIN_PG_dimstyle)
     # --- blocs
     block_insert: bpy.props.EnumProperty(name="Block", items=lambda self, context: _block_items(self, context),
@@ -563,57 +1260,207 @@ def arrow_extra(style, tip, inward, side, size):
     return None
 
 
+def arrow_style(st, which=1):
+    """Pointe de flèche d'un bout de cote (1 : premier point, 2 : second)."""
+    if which == 2 and st.fleche_style2 != 'SAME':
+        return st.fleche_style2
+    return st.fleche_style
+
+
+def arrow_segs(style, tip, inward, side, size, tick=None):
+    """Segments d'une pointe : tip, la pointe ; inward, vers l'intérieur de la ligne de cote ; side, perpendiculaire.
+    tick : direction du trait oblique (les deux traits d'une cote linéaire sont parallèles)."""
+    extra = arrow_extra(style, tip, inward, side, size)
+    if extra is not None:
+        return extra
+    if style == 'TRAIT':
+        t = tick if tick is not None else (inward + side)
+        dd = t.normalized() * (size * 0.5) if t.length > 1e-12 else side * (size * 0.5)
+        return [(tip - dd, tip + dd)]
+    back = tip + inward * size
+    return [(tip, back + side * (size * 0.3)), (tip, back - side * (size * 0.3))]
+
+
+def dash_segments(segs, key, scale):
+    """Segments tracés avec un type de ligne (tirets comme imprimés : motif en mm x scale)."""
+    if not key or key == 'CONTINUOUS':
+        return list(segs)
+    from .linetypes import PATTERN
+    pat = [max(float(x) * scale, 1e-9) for x in PATTERN.get(key, ())]
+    if not pat:
+        return list(segs)
+    out = []
+    k, left, prev = 0, pat[0], None
+    n = 0
+    for a, b in segs:
+        a, b = Vector(a), Vector(b)
+        ln = (b - a).length
+        if ln <= 1e-12:
+            continue
+        if prev is None or (a - prev).length > 1e-9 * max(1.0, ln):
+            k, left = 0, pat[0]                 # nouveau trait : le motif repart ; trait suivi (arc) : il continue
+        d = (b - a) / ln
+        t = 0.0
+        while t < ln - 1e-12:
+            step = min(left, ln - t)
+            if k % 2 == 0:
+                out.append((a + d * t, a + d * (t + step)))
+            t += step
+            left -= step
+            if left <= 1e-12:
+                k = (k + 1) % len(pat)
+                left = pat[k]
+            n += 1
+            if n > 50000:
+                return out
+        prev = b
+    # tirets coupés au raccord de deux segments : ils restent deux segments (même aspect)
+    return out
+
+
+def dim_owner_part(obj):
+    """La cote dont obj est une partie (texte, lignes d'attache, fond), ou obj lui-même."""
+    try:
+        if obj is not None and obj.parent is not None and (obj.get("dessin_cotation_texte") or obj.get("dessin_cotation_part")):
+            return obj.parent
+    except ReferenceError:
+        return None
+    return obj
+
+
+def _font(path):
+    if not path:
+        return None
+    try:
+        return bpy.data.fonts.load(bpy.path.abspath(path), check_existing=True)
+    except (RuntimeError, OSError):
+        return None
+
+
+def _bg_color(st):
+    if st.fond_texte == 'COLOR':
+        return tuple(st.couleur_fond)
+    try:
+        th = bpy.context.preferences.themes[0].view_3d.space.gradients
+        return tuple(th.high_gradient)
+    except (AttributeError, IndexError):
+        return (0.25, 0.25, 0.25)
+
+
 def build_cotation(context, d):
-    """Crée une cote : courbe (lignes) + texte, rangés dans la collection « Cotations »."""
+    """Crée une cote : courbe (ligne de cote, flèches, lignes d'attache) + texte, rangés dans la collection « Dimensions ».
+    d["kinds"] : une lettre par segment (d : ligne de cote, e : ligne d'attache, a : flèche ou symbole). Avec des couleurs
+    séparées, les lignes d'attache forment un objet enfant ; un fond derrière le texte est une face enfant."""
     st = context.scene.dessin
     col = cotation_collection(context)
-    mat = cotation_material(tuple(st.couleur))
-    rgba = (st.couleur[0], st.couleur[1], st.couleur[2], 1.0)
-    cu = bpy.data.curves.new("Dimension", 'CURVE')
-    cu.dimensions = '3D'
-    if d["thickness"] > 0.0:
-        cu.bevel_depth = d["thickness"]
-        cu.bevel_resolution = 0
-    cu.materials.append(mat)
-    # l'origine de la cote est placée sur le texte : la ligne de parenté (pointillés) devient invisible
-    org = Vector(d["frame"][3])
-    for a, b in d["segments"]:
-        sp = cu.splines.new('POLY')
-        sp.points.add(1)
-        a, b = Vector(a) - org, Vector(b) - org
-        sp.points[0].co = (a.x, a.y, a.z, 1.0)
-        sp.points[1].co = (b.x, b.y, b.z, 1.0)
-    obj = bpy.data.objects.new(d.get("name") or ("Dimension " + d["text"]), cu)
+    segs = list(d["segments"])
+    kinds = d.get("kinds")
+    if not kinds or len(kinds) != len(segs):
+        kinds = "d" * len(segs)
+    try:
+        from .linetypes import lt_scale
+        lts = lt_scale(context.scene)
+    except (ImportError, AttributeError):
+        lts = 0.05
+    main, ext = [], []
+    for (a, b), k in zip(segs, kinds):
+        if k == 'e':
+            ext.extend(dash_segments([(a, b)], st.type_ligne_attache, lts))
+        elif k == 'd':
+            main.extend(dash_segments([(a, b)], st.type_ligne_cote, lts))
+        else:
+            main.append((a, b))
+    if not st.couleurs_separees:
+        main, ext = main + ext, []
+    org = Vector(d["frame"][3])          # l'origine de la cote est placée sur le texte : la ligne de parenté est invisible
+    hide_render = not st.visible_rendu
+
+    def curve_obj(name, pairs, color):
+        cu = bpy.data.curves.new(name, 'CURVE')
+        cu.dimensions = '3D'
+        if d["thickness"] > 0.0:
+            cu.bevel_depth = d["thickness"]
+            cu.bevel_resolution = 0
+        cu.materials.append(dim_material(color))
+        for a, b in pairs:
+            sp = cu.splines.new('POLY')
+            sp.points.add(1)
+            a, b = Vector(a) - org, Vector(b) - org
+            sp.points[0].co = (a.x, a.y, a.z, 1.0)
+            sp.points[1].co = (b.x, b.y, b.z, 1.0)
+        ob = bpy.data.objects.new(name, cu)
+        ob["dessin_cotation"] = d["length"]
+        ob["dessin_hauteur"] = d["height"]
+        ob.color = (color[0], color[1], color[2], 1.0)
+        ob.hide_render = hide_render
+        return ob
+
+    obj = curve_obj(d.get("name") or ("Dimension " + d["text"]), main, dim_part_color(st, "line"))
     obj.location = org
-    obj["dessin_cotation"] = d["length"]
-    obj["dessin_hauteur"] = d["height"]
-    obj.color = rgba
-    obj.hide_render = not st.visible_rendu
     col.objects.link(obj)
+
+    def child(o):
+        col.objects.link(o)
+        o.parent = obj
+        o.matrix_parent_inverse = Matrix.Translation(-org)    # (matrix_world de obj n'est pas encore à jour ici)
+
+    if ext:
+        eo = curve_obj("Dimension extension lines", ext, dim_part_color(st, "ext"))
+        eo["dessin_cotation_part"] = "ext"
+        eo.location = org
+        child(eo)
     if d.get("notext"):          # repère de centre : lignes seules, pas de texte
         return obj
+    X, Y, Z, loc = d["frame"]
+    X, Y, Z, loc = Vector(X), Vector(Y), Vector(Z), Vector(loc)
+    h = d["height"]
+    tcol = dim_part_color(st, "text")
     fc = bpy.data.curves.new("Dimension text", 'FONT')
     fc.body = d["text"]
-    fc.size = d["height"]
+    fc.size = h
     fc.align_x = d.get("halign", 'CENTER')
     fc.align_y = d.get("valign") or ('BOTTOM' if st.position_texte == 'AU_DESSUS' else 'CENTER')
-    fc.materials.append(mat)
+    fnt = _font(st.police)
+    if fnt is not None:
+        fc.font = fnt
+    fc.materials.append(dim_material(tcol))
     # Texte plein (Fill Mode : Both) ; le contour garde l'épaisseur des lignes de cote
     fc.fill_mode = 'BOTH'
     if d["thickness"] > 0.0:
         fc.bevel_depth = d["thickness"]
         fc.bevel_resolution = 0
+    lift = 0.0
+    if st.fond_texte != 'NONE' and d["text"].strip():
+        lift = 0.004 * h                    # le texte devant le fond, le fond devant les lignes
+        lines = d["text"].split("\n")
+        w = max(len(t) for t in lines) * 0.62 * h + 0.5 * h
+        ht = len(lines) * 1.2 * h + 0.3 * h
+        x0 = {'LEFT': -0.25 * h, 'RIGHT': -w + 0.25 * h}.get(fc.align_x, -0.5 * w)
+        y0 = {'BOTTOM': -0.15 * h, 'TOP': -ht + 0.15 * h}.get(fc.align_y, -0.5 * ht + 0.25 * h * (len(lines) - 1))
+        quad = [loc + X * (x0 + dx) + Y * (y0 + dy) + Z * (0.5 * lift) for dx, dy in ((0, 0), (w, 0), (w, ht), (0, ht))]
+        me = bpy.data.meshes.new("Dimension text fill")
+        me.from_pydata([tuple(q - org) for q in quad], [], [(0, 1, 2, 3)])
+        bc = _bg_color(st)
+        me.materials.append(dim_material(bc))
+        bo = bpy.data.objects.new("Dimension text fill", me)
+        bo["dessin_cotation_part"] = "bg"
+        bo["dessin_cotation"] = d["length"]
+        bo["dessin_hauteur"] = h
+        bo.color = (bc[0], bc[1], bc[2], 1.0)
+        bo.hide_render = hide_render
+        bo.location = org
+        child(bo)
     tobj = bpy.data.objects.new("Dimension text " + d["text"], fc)
     tobj["dessin_cotation_texte"] = True
-    tobj["dessin_hauteur"] = d["height"]
-    tobj.color = rgba
-    tobj.hide_render = not st.visible_rendu
-    X, Y, Z, loc = d["frame"]
-    tobj.matrix_world = Matrix(((X.x, Y.x, Z.x, loc.x), (X.y, Y.y, Z.y, loc.y),
-                                (X.z, Y.z, Z.z, loc.z), (0.0, 0.0, 0.0, 1.0)))
+    tobj["dessin_hauteur"] = h
+    tobj.color = (tcol[0], tcol[1], tcol[2], 1.0)
+    tobj.hide_render = hide_render
+    lp = loc + Z * lift
+    tobj.matrix_world = Matrix(((X.x, Y.x, Z.x, lp.x), (X.y, Y.y, Z.y, lp.y),
+                                (X.z, Y.z, Z.z, lp.z), (0.0, 0.0, 0.0, 1.0)))
     col.objects.link(tobj)
     tobj.parent = obj
-    tobj.matrix_parent_inverse = Matrix.Translation(-org)     # (matrix_world de obj n'est pas encore à jour ici)
+    tobj.matrix_parent_inverse = Matrix.Translation(-org)
     return obj
 
 
@@ -629,12 +1476,25 @@ DIM_DEF_EXTRA = ("fixed_e", "arc_param", "lfac")    # attributs supplémentaires
 # lfac : [facteur] appliqué à la longueur mesurée (cote posée sur un détail d'une mise en page : échelle du détail)
 
 
+def norm_cls(name):
+    """Nom d'outil d'une cote au format « dessin.xxx » (une commande en cours donne « DESSIN_OT_xxx »)."""
+    name = str(name or "")
+    if "_OT_" in name:
+        a, b = name.split("_OT_", 1)
+        return a.lower() + "." + b
+    return name
+
+
+def dim_cls(data):
+    return norm_cls((data or {}).get("cls"))
+
+
 def dim_store_def(obj, op, spec):
     """Mémorise dans la cote ce qu'il faut pour la reconstruire quand le style change."""
     try:
         right, towards = op.screen_right()
         circ = getattr(op, "circ", None)
-        data = {"cls": op.bl_idname, "points": [[float(x) for x in p] for p in op.points],
+        data = {"cls": norm_cls(op.bl_idname), "points": [[float(x) for x in p] for p in op.points],
                 "cur": [float(x) for x in op.cur], "mode": int(getattr(op, "mode", 0)), "axis": op.axis,
                 "uf": float(getattr(op, "unit_f", 1.0) or 1.0), "ul": str(getattr(op, "unit_label", "") or ""),
                 "h": float(spec[1]["height"]), "right": [float(x) for x in right], "towards": [float(x) for x in towards]}
@@ -644,7 +1504,12 @@ def dim_store_def(obj, op, spec):
             val = getattr(op, key, None)
             if val is not None:
                 data[key] = [float(x) for x in val]
-        if circ is not None and op.bl_idname in ("dessin.cotation_rayon", "dessin.cotation_arc"):
+        if getattr(op, "wd", None) is not None:
+            data["wd"] = op.wd
+        if getattr(op, "ldet", None):
+            data["ldet"] = op.ldet
+        data["style"] = current_dim_style(bpy.context.scene.dessin)
+        if circ is not None and norm_cls(op.bl_idname) in ("dessin.cotation_rayon", "dessin.cotation_arc"):
             data["circ"] = [[float(x) for x in circ[0]], float(circ[1]), [float(x) for x in circ[2]],
                             [float(x) for x in circ[3]], [float(x) for x in circ[4]]]
         obj["dessin_dim"] = json.dumps(data)
@@ -659,11 +1524,23 @@ def _dim_classes():
               DESSIN_OT_cotation_ordinate, DESSIN_OT_cotation_arc):
         out[c.bl_idname] = c
         out[c.__name__] = c
+    try:
+        from .annotations import DESSIN_OT_level, DESSIN_OT_mtag
+        for c in (DESSIN_OT_mtag, DESSIN_OT_level):
+            out[c.bl_idname] = c
+    except ImportError:
+        pass
     return out
 
 
 def _dim_replay_spec(data):
-    cls = _dim_classes().get(data.get("cls"))
+    st = bpy.context.scene.dessin
+    with dim_style_values(st, data.get("style", "")):
+        return _dim_replay_spec_in(data)
+
+
+def _dim_replay_spec_in(data):
+    cls = _dim_classes().get(dim_cls(data))
     if cls is None:
         return None
     st = bpy.context.scene.dessin
@@ -679,14 +1556,19 @@ def _dim_replay_spec(data):
     for key in DIM_DEF_EXTRA:
         setattr(fake, key, data.get(key))
     fake.ldet = data.get("ldet")          # mise en page : détail auquel la cote est attachée (son échelle fait foi)
+    fake.wd = dict(data["wd"]) if data.get("wd") else None     # étiquette de matériau / repère de niveau
     fake.screen_right = lambda: (right, towards)
-    fake.text_height = lambda mid, e: st.taille_texte if st.taille_texte > 0.0 else h0
-    for name in ("unit_for_text", "text_for", "angle_text", "geometry", "arc_geometry", "compute"):
+    hk = float(data.get("hk", 1.0) or 1.0)      # facteur de hauteur propre à la cote (surcharge DIMSCALE d'un fichier)
+    fake.text_height = lambda mid, e: (dim_text_height(st) * hk) or h0
+    for name in ("unit_for_text", "text_for", "angle_text", "geometry", "arc_geometry", "compute", "frame", "value_text"):
         f = getattr(cls, name, None)
         if f is not None:
             setattr(fake, name, types.MethodType(f, fake))
-    spec = fake.compute()[3]
     txt = data.get("txt")
+    if dim_cls(data) == "dessin.level" and fake.wd is not None:
+        fake.wd["label"] = txt or ""                  # repère de niveau : le texte de la cote est son libellé
+        txt = None
+    spec = fake.compute()[3]
     if spec is not None and spec[0] == 'dim' and txt:
         spec[1]["text"] = txt.replace("<>", spec[1]["text"])     # texte personnalisé : <> = valeur mesurée
     return spec
@@ -695,6 +1577,11 @@ def _dim_replay_spec(data):
 def rebuild_dimension(context, obj):
     """Reconstruit une cote déjà posée avec les réglages de style actuels (texte, flèches, prolongements, format)."""
     data = json.loads(obj["dessin_dim"])
+    with dim_style_values(context.scene.dessin, data.get("style", "")):
+        return _rebuild_dimension_in(context, obj, data)
+
+
+def _rebuild_dimension_in(context, obj, data):
     spec = _dim_replay_spec(data)
     if spec is None or spec[0] != 'dim':
         return False
@@ -702,11 +1589,19 @@ def rebuild_dimension(context, obj):
         was_sel = obj.select_get()
     except (RuntimeError, ReferenceError):
         was_sel = False
-    for o in [obj] + list(obj.children):
-        d = o.data
+    olds = list(obj.children) + [obj]
+    datas = [o.data for o in olds]
+    keep = _dim_placement(obj)
+    for o in olds:
         bpy.data.objects.remove(o, do_unlink=True)
-        if d is not None and d.users == 0:
-            bpy.data.curves.remove(d)
+    for d in datas:                      # les données ne partent qu'une fois tous les objets retirés
+        try:
+            if isinstance(d, bpy.types.Curve) and d.users == 0:
+                bpy.data.curves.remove(d)
+            elif isinstance(d, bpy.types.Mesh) and d.users == 0:
+                bpy.data.meshes.remove(d)
+        except (ReferenceError, RuntimeError):
+            pass
     new = build_cotation(context, spec[1])
     new["dessin_dim"] = json.dumps(data)
     _DIM_EDIT["busy"] = True
@@ -716,12 +1611,53 @@ def rebuild_dimension(context, obj):
         pass
     finally:
         _DIM_EDIT["busy"] = False
+    _dim_restore_placement(new, keep)
     if was_sel:
         try:
             new.select_set(True)
         except (RuntimeError, ReferenceError):
             pass
     return new
+
+
+def _dim_placement(obj):
+    """Ce que l'utilisateur a réglé sur une cote et qu'une reconstruction ne doit pas perdre : son calque (collection),
+    son groupe (parent), son masquage, son verrouillage."""
+    try:
+        return {"cols": list(obj.users_collection), "parent": obj.parent, "hide": obj.hide_get(),
+                "hide_viewport": obj.hide_viewport, "hide_select": obj.hide_select}
+    except (RuntimeError, ReferenceError, AttributeError):
+        return None
+
+
+def _dim_restore_placement(new, keep):
+    if not keep:
+        return
+    try:
+        objs = [new] + list(new.children)
+        cols = [c for c in keep["cols"] if c is not None]
+        now = list(new.users_collection)
+        if cols and set(c.name_full for c in cols) != set(c.name_full for c in now):
+            for o in objs:
+                for c in cols:
+                    if o.name not in c.objects:
+                        c.objects.link(o)
+                for c in now:
+                    if c not in cols and o.name in c.objects:
+                        c.objects.unlink(o)
+        par = keep["parent"]
+        if par is not None:
+            mw = new.matrix_basis.copy()             # (sans parent : matrice monde = matrice de base)
+            new.parent = par
+            new.matrix_parent_inverse = par.matrix_world.inverted_safe()
+            new.matrix_basis = mw
+        for o in objs:
+            o.hide_viewport = keep["hide_viewport"]
+            o.hide_select = keep["hide_select"]
+            if keep["hide"]:
+                o.hide_set(True)
+    except (RuntimeError, ReferenceError, AttributeError, TypeError):
+        pass
 
 
 def _late_imports():

@@ -4,16 +4,18 @@ import bpy
 import math
 import time
 import numpy as np
-from bpy_extras.view3d_utils import region_2d_to_origin_3d, region_2d_to_vector_3d
+from .view3d_safe import region_2d_to_origin_3d, region_2d_to_vector_3d
 from mathutils import Vector, geometry
 
+from .core import tag_view
 from .core import (
     AXES3, IDLE_FALLBACK, IDLE_TOOL, SNAP_NAMES, idle_tool_id, TAU, TRACK_DWELL, TRACK_MAX, TRACK_RADIUS, _LAST_TYPED, arc_samples,
-    build_bezier_arc, build_polyline, build_shape_mesh, drawing_axis, edit_add_geometry, grid_snap_len, grid_snap_point,
+    build_bezier_arc, build_polyline, build_shape_mesh, recenter_origin, drawing_axis, edit_add_geometry, grid_snap_len, grid_snap_point,
     grid_snap_step, idle_tool, last_typed, oneshot_clear, oneshot_keys, osnap, plane_axes, plane_origin, pref, shape_output,
-    scene_imperial, scene_m_per_unit, typed_length, unit_info,
+    scene_imperial, scene_m_per_unit, scene_scale, typed_length, unit_info,
 )
 from .units_text import typing_add
+from .dyn_input import constrain as dyn_constrain, handle as dyn_handle
 from .snapping import collect_snap_points
 from .drawing import (
     _HOVER, draw_pixel_cb, draw_view_cb, find_snap_in, find_window_region, main_window_region, over_nav_gizmo,
@@ -97,6 +99,8 @@ class DessinBase(bpy.types.Operator):
     HAS_MODE = False
     EDIT_OK = True  # la commande fonctionne aussi en mode édition (maillage) : elle ajoute alors de la géométrie
     COORD_OK = True  # saisie #x,y / @x,y / d<angle
+    DYN_POLAR = False    # Dynamic Input : le point suivant se donne en distance et angle depuis le dernier point
+    DYN_NO_ARROW = False  # Dynamic Input : les flèches servent déjà à la commande (pas de menu des options)
     LOCK_OK = True  # X / Y / Z : verrouille le déplacement du curseur sur un axe à partir du dernier point posé
     CORNER_STAGES = ()   # étapes où l'on pose le coin opposé d'un rectangle : Ortho / Polar ne s'y appliquent pas
     PLANAR = True  # False : les points accrochés gardent leur vraie position 3D
@@ -283,6 +287,15 @@ class DessinBase(bpy.types.Operator):
 
     def cleanup(self, context):
         try:
+            from .cplane import area_alive
+            if getattr(self, "area", None) is not None and not area_alive(self.area):
+                # sa vue a été fermée pendant la commande : on oublie la zone (libérée) au lieu d'y écrire
+                _CMD["op"].pop(self.area.as_pointer(), None)
+                self.area = None
+                self.region = None
+        except (ImportError, ReferenceError, AttributeError):
+            pass
+        try:
             if _CMD["op"].get(self.area.as_pointer()) is self:
                 del _CMD["op"][self.area.as_pointer()]
         except (AttributeError, ReferenceError):
@@ -302,11 +315,16 @@ class DessinBase(bpy.types.Operator):
                 bpy.types.SpaceView3D.draw_handler_remove(h, 'WINDOW')
                 setattr(self, attr, None)
         try:
-            set_prompt(self.area, None)
-            context.workspace.status_text_set(None)
-            self.area.tag_redraw()
-        except (ReferenceError, AttributeError):
+            if context.window is not None and context.workspace is not None:     # (sans fenêtre : Blender plante)
+                context.workspace.status_text_set(None)
+        except (ReferenceError, AttributeError, RuntimeError):
             pass
+        if getattr(self, "area", None) is not None:
+            try:
+                set_prompt(self.area, None)
+                self.area.tag_redraw()
+            except (ReferenceError, AttributeError):
+                pass
 
     def cancel(self, context):
         self.cleanup(context)
@@ -387,7 +405,7 @@ class DessinBase(bpy.types.Operator):
             self.snap_kind = None
             _CMD["mouse"].pop(self.area.as_pointer(), None)     # plus de réticule hors de la vue
             try:
-                self.area.tag_redraw()
+                tag_view(self.area)
             except ReferenceError:
                 pass
             return
@@ -462,6 +480,7 @@ class DessinBase(bpy.types.Operator):
             sp = project_px(rv3d, region, self.cur)
             if sp is not None:
                 self.track_screen = (sp.x, sp.y)
+        dyn_constrain(self)          # Dynamic Input : angle tapé, le point glisse sur sa direction
         self.refresh(context)
 
     def grid_snap_on_line(self, context, region, rv3d):
@@ -581,8 +600,9 @@ class DessinBase(bpy.types.Operator):
         return [0, 1, 2]
 
     def track_midpoint(self, region, rv3d, mx, my, n, origin):
-        """Milieu de deux points posés / acquis : le curseur s'y accroche quand il passe à proximité."""
-        pts = list(self.points) + list(self.track_pts)
+        """Milieu de deux points acquis (survolés) : le curseur s'y accroche quand il passe à proximité. Les points posés
+        dans la commande ne comptent pas d'eux-mêmes (comme Rhino, SmartOrtho éteint, et AutoCAD) : il faut les survoler."""
+        pts = list(self.track_pts)
         if len(pts) < 2:
             return False
         here = Vector((mx, my))
@@ -652,10 +672,10 @@ class DessinBase(bpy.types.Operator):
         return out
 
     def track_snap(self, region, rv3d, mx, my, p):
-        """Le curseur suit une ligne de repérage X / Y / Z d'un point posé (ou acquis) et une accroche se présente à côté :
+        """Le curseur suit une ligne de repérage X / Y / Z d'un point acquis et une accroche se présente à côté :
         le point reste sur la ligne, à hauteur de l'accroche (sa projection), comme SmartTrack de Rhino. Sans cela, en
         montant un objet le long de son propre tube, chaque sommet survolé arrachait le curseur de la ligne."""
-        origins = list(self.points) + list(self.track_pts)
+        origins = list(self.track_pts)
         found = track_lines_near(origins, self.track_dirs(), rv3d, region, mx, my)
         if not found or self.snap_screen is None:
             return False
@@ -686,9 +706,11 @@ class DessinBase(bpy.types.Operator):
         return True
 
     def track_cursor(self, region, rv3d, mx, my, ray_o, ray_v, origin, n):
-        """Accroche le curseur aux lignes alignées (X/Y/Z) issues des points posés et des points acquis, et aux
-        prolongements des segments qui finissent en ces points."""
-        origins = list(self.points) + list(self.track_pts)
+        """Accroche le curseur aux lignes alignées (X/Y/Z) issues des points acquis, et aux prolongements des segments
+        qui finissent en ces points. Comme Rhino (SmartOrtho éteint) et le repérage d'AutoCAD : seuls les points survolés
+        un instant donnent des lignes ; les points déjà posés n'en donnent pas d'eux-mêmes (sinon le curseur s'alignait
+        sans arrêt sur chaque sommet précédent). Depuis le dernier point, Ortho et Polar restent là pour cela."""
+        origins = list(self.track_pts)
         if not origins:
             return
         found = track_lines_near(origins, self.track_dirs(), rv3d, region, mx, my, extra=self.track_ext_dirs)
@@ -742,14 +764,14 @@ class DessinBase(bpy.types.Operator):
             return
         if now - self._hover_t < TRACK_DWELL:
             return
-        for q in list(self.points) + self.track_pts:
+        for q in self.track_pts:        # (un point déjà posé peut s'acquérir : il ne donne plus de lignes de lui-même)
             if (q - p).length < 1e-6:
                 return
         self.track_pts.append(p.copy())
         if len(self.track_pts) > TRACK_MAX:
             self.track_pts.pop(0)
         try:
-            self.area.tag_redraw()
+            tag_view(self.area)
         except ReferenceError:
             pass
 
@@ -822,7 +844,7 @@ class DessinBase(bpy.types.Operator):
             _CMD.setdefault("tool_prompt", {})[self.tool_id] = f"{self.TITLE} : {self.prompt()}   |   S: snap ON   |   Esc: cancel   Enter/Space: quit"
         try:
             set_prompt(self.area, txt)
-            self.area.tag_redraw()
+            tag_view(self.area)
         except ReferenceError:
             pass
 
@@ -831,12 +853,13 @@ class DessinBase(bpy.types.Operator):
             sc = bpy.context.scene
             if scene_imperial(sc) and sc.unit_settings.length_unit in ('FEET', 'INCHES', 'ADAPTIVE'):
                 from .units_text import format_imperial      # pieds et pouces : 10' - 6 1/2"
-                return format_imperial(value * (sc.unit_settings.scale_length or 1.0),
+                return format_imperial(value * scene_scale(sc),
                                        'INCHES' if sc.unit_settings.length_unit == 'INCHES' else 'FEET', 16)
         except (AttributeError, ReferenceError):
             pass
         x = value / self.unit_f
-        s = f"{x:.3f}".rstrip('0').rstrip('.')
+        from .units_text import fixed
+        s = fixed(x, 3).rstrip('0').rstrip('.')
         return f"{s} {self.unit_label}".strip()
 
     # ---- saisie numérique ----
@@ -907,9 +930,12 @@ class DessinBase(bpy.types.Operator):
         if fb is not None:
             txt = self.coord.strip().replace(' ', '')
             body = txt[1:] if txt[:1] == '@' else txt
+            raw = self.coord.strip()
+            raw = raw[1:].strip() if raw[:1] == '@' else raw
             try:            # distance seule : le long de la direction base -> curseur (comme la distance directe d'AutoCAD)
-                d = float(body.replace(',', '.')) * self.unit_f if body and not any(c in body for c in ',;<#') else None
-            except ValueError:
+                # (pieds et pouces acceptés : 6', 6-1/2", 10' 6")
+                d = typed_length(raw, self.unit_f) if body and not any(c in body for c in ',;<#') else None
+            except (ValueError, TypeError):
                 d = None
             if d is not None:
                 ref = self._from_dir if self._from_dir is not None else fb + u
@@ -986,6 +1012,9 @@ class DessinBase(bpy.types.Operator):
                 return None          # clic sur la barre de commande : pour elle
         except (ReferenceError, AttributeError):
             return None
+        res = dyn_handle(self, context, event)        # Dynamic Input : champs près du curseur, comme AutoCAD
+        if res is not None:
+            return res
         if (et == 'LEFTMOUSE' and self.from_state == 'OFFSET' and not self.coord
                 and not (event.ctrl or event.alt or event.oskey)):
             self.from_state, self.from_base = None, None   # clic pendant le décalage : point cliqué normal
@@ -1101,6 +1130,28 @@ class DessinBase(bpy.types.Operator):
         kind = spec[0]
         if context.mode == 'EDIT_MESH':
             return self.build_edit(context, spec)
+        obj = self.build_object(context, spec)
+        # origine de l'objet au centre de la forme (centre du cercle, de l'arc, de l'ellipse, du polygone ; milieu du
+        # rectangle, de la ligne), et non à l'origine du monde : le Gizmo, la rotation et la symétrie partent de là
+        if obj is not None:
+            if kind in {'circle', 'arc', 'ellipse'}:
+                recenter_origin(obj, spec[1])
+            elif kind in {'poly', 'rect', 'line'}:
+                P = [Vector(q) for q in (spec[1] if kind != 'line' else (spec[1], spec[2]))]
+                recenter_origin(obj, sum(P, Vector()) / len(P))
+            else:
+                recenter_origin(obj)
+            if kind in {'rect', 'poly', 'circle', 'arc', 'ellipse'}:
+                # forme paramétrique : ses dimensions restent modifiables (Properties > Shape)
+                from .param_shapes import tag_shape
+                try:
+                    tag_shape(obj, kind, spec)
+                except (RuntimeError, AttributeError, TypeError, ValueError):
+                    pass
+        return obj
+
+    def build_object(self, context, spec):
+        kind = spec[0]
         mode = shape_output(context)
         if mode != 'CURVE' and kind in {'ellipse', 'poly', 'rect', 'line', 'circle', 'arc'}:
             # contour en maillage (arêtes, avec ou sans face) au lieu d'une courbe

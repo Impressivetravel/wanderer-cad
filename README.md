@@ -2,7 +2,7 @@
 
 Precision drawing and modeling tools for Blender, with a workflow that feels familiar if you come from other CAD software: a command line, object snaps, tracking, dimensions, hatches, blocks and layers.
 
-> **Status: stable (2.96.131).** Free and open source (GPL-3.0-or-later). Feedback and bug reports are very welcome.
+> **Status: stable (2.96.132).** Free and open source (GPL-3.0-or-later). Feedback and bug reports are very welcome.
 >
 > **Now on [Blender Extensions](https://extensions.blender.org/add-ons/wanderer/):** install and update it from inside Blender.
 >
@@ -26,22 +26,25 @@ Precision drawing and modeling tools for Blender, with a workflow that feels fam
 
 ## Features
 
-- **Command line** at the bottom of the viewport: type a command name or an alias, then Enter or Space. Typed values (lengths, angles, coordinates) work with most tools, and **Ctrl/Cmd + V pastes numbers or a whole list of coordinates** into the running command. You can add **your own aliases** (`aliasedit`, as in AutoCAD and Rhino), and the interface speaks **eleven languages**, each with the command aliases that language uses in AutoCAD and Rhino. With **Quick Type** (the switch at the end of the line, or `Shift + Q`), any letter starts a command, and Space on an empty line repeats the last one.
+- **Command line** at the bottom of the viewport: type a command name or an alias, then Enter or Space. Typed values (lengths, angles, coordinates) work with most tools, and **Ctrl/Cmd + V pastes numbers or a whole list of coordinates** into the running command. You can add **your own aliases** (`aliasedit`, as in AutoCAD and Rhino), and the interface and its tooltips speak **eleven languages**, each with the command aliases that language uses in AutoCAD and Rhino. With **Quick Type** (the switch at the end of the line, or `Shift + Q`), any letter starts a command, and Space on an empty line repeats the last one.
 - **Drawing**: polylines, control point curves, interpolated curves, rectangles, circles, ellipses, arcs, polygons, points, construction lines. `C` closes a curve, `F3` switches object snaps, **Enter repeats the last typed value**.
 - **Curve editing**: join, explode, trim, split, divide, overkill, fillet, chamfer, extend, offset, rebuild, simplify, change degree, insert and remove control points, match and blend curves.
 - **Curves from objects**: Intersect, Section, Contour, Duplicate Border, Duplicate Edge, Project.
-- **Transform**: move, copy, rotate, scale (reference points, 1D, 2D, to size), mirror, rectangular and polar arrays, align, stretch, **Orient**. Move, rotate and scale also work on curve points in Edit Mode.
+- **Transform**: move, copy, rotate, scale (reference points, 1D, 2D, to size), mirror, rectangular and polar arrays, align, stretch, **Orient**. Move, rotate and scale also work on curve points in Edit Mode. After a Gizmo copy, type `*5` or `/5` for a series of copies.
 - **Gizmo**: move, rotate and scale handles on the selection, plus an **extrusion sphere** and a **cut handle**: a closed flat curve cuts the solids on its way, or adds to them with Ctrl/Cmd.
 - **Surfaces and solids**: planar, edge and network surfaces, patch, extrude (straight, along a curve, both sides, tapered, to a point), revolve, loft, sweep, **Pipe**, booleans (each result is checked: closed solid, coherent volume), **PushPull on flat and curved faces**, fillet and chamfer on edges and between surfaces, extend, split at isocurve, untrim, offset surface, **Extract Surface**, **Merge All Faces**, **Unroll Surface**, **Rebuild Surface**. Explode separates a solid into its smooth surfaces.
+- **Non-destructive deformations**: Bend, Twist, Taper, Stretch, Flow and Array Along Curve, Cage Edit, with their values still editable in the modifier list (move up / down, remove, freeze). Merge Points and Reduce Mesh clean heavy imports.
+- **Parametric shapes**: rectangles, circles, arcs, polygons and ellipses keep their dimensions; change them in Properties > Shape and what depends on them (extrusions, offsets, dimensions) follows.
 - **History** (option `H`, off by default) keeps the result editable: Extrude, Revolve, Thicken, Pipe and the booleans create a Blender modifier instead of a fixed mesh, so the height, the angle, the thickness or the radius can still be changed in the Modifiers tab, and a boolean follows its operand when you move it.
 - **SubD**: boxes, spheres, cylinders, cones, tori and planes, loft, sweep, revolve and MultiPipe over a quad control cage, with cage editing tools (crease, insert edge, bevel, inset, bridge...) and live symmetry.
 - **Precision**: object snaps (End, Near, Point, Mid, Cen, Int, Perp, Tan, Quad, Knot, Vertex) from the status bar or the OSnap menu, **one-shot snaps** (hold Shift over the snap boxes and click the ones you want for the next point), **Grid Snap** (`F9`, 10 cm by default), Ortho, axis locks (`X` / `Y` / `Z`), smart tracking (X / Y / Z lines and **the extension of the segment that ends at a tracked point**), polar tracking. A snap budget keeps very large scenes responsive.
-- **Annotation**: linear, continued / baseline, ordinate, radius, angle and arc length dimensions, center marks, text, area and length measurement, **Make 2D** drawings from a 3D model.
+- **Dynamic Input** as in AutoCAD: distance, angle and coordinate fields next to the cursor, with the options of the running command (Gizmo menu or `dynmode`).
+- **Annotation**: linear, continued / baseline, ordinate, radius, angle and arc length dimensions with **dimension styles** (lines, arrowheads, text, fit, units, alternate units, tolerances), center marks, text, **material tags** and **level markers** that read the model, area and length measurement, **Make 2D** drawings from a 3D model.
 - **Layouts**: paper sheets (A5 to A0, Letter, ANSI, Arch, custom) with **viewports on the model at scale** (hidden lines removed or dashed), with grips and a double-click to work inside them as in AutoCAD, a title block, dimensions on the sheet that give the length of the model and follow their viewport, and vector **PDF / SVG / DXF** export.
-- **DXF**: import a drawing with its layers, colors, blocks and text; export the model (lines, polylines, true arcs and circles, 3D faces, text) or the sheets. Read and written by the add-on itself, nothing to install. For a DWG, save it as DXF from your CAD program first.
-- **Hatches**: ten patterns with scale, rotation and spacing, hatch by picking a point, match, base point, boundary, explode.
+- **DXF**: import a drawing with its layers, colors, blocks and text; export the model (lines, polylines, true arcs and circles, 3D faces, text, and dimensions as real DXF dimensions with their style) or the sheets. Read and written by the add-on itself, nothing to install. For a DWG, save it as DXF from your CAD program first.
+- **Hatches**: 22 patterns with scale, rotation and spacing, hatch by picking a point, match, base point, boundary, explode.
 - **Blocks**: make, insert, edit in place (every copy follows), explode, select copies.
-- **Layers** built on Blender collections: colors, sublayers, visibility and lock, saved layer states.
+- **Layers** built on Blender collections (a layer *is* a collection): colors, sublayers, visibility and lock, saved layer states, and the AutoCAD layer commands (LAYISO, LAYFRZ, LAYOFF, LAYLCK, LAYMCUR, LAYCUR, LAYMCH, COPYTOLAYER, LAYMRG, LAYDEL, LAYNEW...).
 - **Selection**: select, box, circle, lasso, selection filters, and `Ctrl/Cmd + Shift` sub-object selection (vertex, edge, face, or an area of points) straight into Edit Mode.
 - **Sidebar (N)**: a **Properties** tab (the selection's layer, color, material slots as in Blender, size, areas and volumes), **Layers** and an **Outliner**, and a **Wanderer** tab with every tool by family, the selection filters and the layouts.
 - **Back to Blender**: the **W** at the top of the toolbar switches one viewport to Blender's own tools and shortcuts, and back.
@@ -50,7 +53,7 @@ Precision drawing and modeling tools for Blender, with a workflow that feels fam
 - **Four views** as in Rhino (Top, Perspective, Front, Right), each with its own display, the toolbar full height at the left and one set of bars under them.
 - **Lock** objects as in Rhino (Freeze in 3ds Max): still visible and snappable, no longer selectable; Unlock All and Unlock Selected from the right-click menu.
 - **Mac**: `Cmd` acts as `Ctrl` in every gesture.
-- **Look**: icon styles Wanderer Classic, Wanderer Blueprint and Wanderer Ochre. A **Presets** row sets the whole workflow to Rhino, AutoCAD, 3ds Max or Blender in one click.
+- **Look**: icon styles Wanderer Classic, Wanderer Blueprint and Wanderer Ochre. A **Presets** row sets the whole workflow to Rhino, AutoCAD, 3ds Max or Blender in one click, and the + button saves your own presets.
 
 ## Video tutorials
 
@@ -137,7 +140,7 @@ See [CHANGELOG.md](CHANGELOG.md).
 
 ## Source layout
 
-The add-on is a package of 56 modules in `wanderer_cad/` (one per family of tools: `tools_draw`, `transform`, `booleans`, `gumball`, `pushpull`, `rhino_commands`, `layers`, `layout`...). `__init__.py` only loads them.
+The add-on is a package of 72 modules in `wanderer_cad/` (one per family of tools: `tools_draw`, `transform`, `booleans`, `gumball`, `pushpull`, `rhino_commands`, `layers`, `layout`...). `__init__.py` only loads them.
 
 ## Build the zip yourself
 

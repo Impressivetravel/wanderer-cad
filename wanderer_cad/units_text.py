@@ -160,10 +160,38 @@ def is_imperial(system, length_unit):
     return system == 'IMPERIAL' and length_unit in ('FEET', 'INCHES', 'ADAPTIVE', 'MILES', 'THOU')
 
 
+def fixed(v, nd=2):
+    """Nombre à nd décimales, arrondi « au plus près, la moitié vers le haut » comme sur un plan (12.5 -> 13 ; 1.125 -> 1.13),
+    et non à l'entier pair comme Python (12.5 -> 12). Le bruit des calculs (100.49999999999999) est d'abord effacé."""
+    from decimal import Decimal, ROUND_HALF_UP
+    nd = max(0, int(nd))
+    try:
+        d = Decimal(repr(round(float(v), 9))).quantize(Decimal(1).scaleb(-nd), rounding=ROUND_HALF_UP)
+    except (ValueError, ArithmeticError):
+        return f"{v:.{nd}f}"
+    txt = f"{d:.{nd}f}"
+    if txt.startswith("-") and not any(c in "123456789" for c in txt):
+        txt = txt[1:]                       # -0.00 -> 0.00
+    return txt
+
+
+def num_text(v, nd=6):
+    """Nombre lisible, sans notation scientifique : jusqu'à nd décimales, zéros inutiles retirés (12345, 2.5, 0.125)."""
+    txt = fixed(v, nd)
+    if "." in txt:
+        txt = txt.rstrip("0").rstrip(".")
+    return "0" if txt in ("", "-0") else txt
+
+
+def round_half_up(v):
+    """Entier le plus proche, la moitié vers le haut (en valeur absolue)."""
+    return int(math.floor(abs(round(float(v), 9)) + 0.5)) * (1 if v >= 0 else -1)
+
+
 def fraction_text(v, denom=16):
     """Pouces avec fraction : 6.5 -> '6 1/2', 0.25 -> '1/4', 7.0 -> '7'. Arrondi au 1/denom le plus proche."""
     denom = max(1, int(denom))
-    n = int(round(abs(v) * denom))
+    n = round_half_up(abs(v) * denom)
     whole, rest = divmod(n, denom)
     g = math.gcd(rest, denom) if rest else 1
     parts = []
@@ -180,7 +208,7 @@ def format_imperial(metres, unit='FEET', denom=16):
     neg = inches < 0
     inches = abs(inches)
     denom = max(1, int(denom))
-    n = int(round(inches * denom))          # arrondi une seule fois : 11 63/64" ne devient pas 0' - 12"
+    n = round_half_up(inches * denom)       # arrondi une seule fois : 11 63/64" ne devient pas 0' - 12"
     if unit == 'INCHES':
         return ("-" if neg and n else "") + fraction_text(n / denom, denom) + '"'
     ft, rest = divmod(n, 12 * denom)

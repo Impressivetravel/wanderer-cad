@@ -7,7 +7,7 @@ import numpy as np
 from mathutils import Matrix, Vector, geometry
 
 from .history import history_pipe
-from .core import NAV_TYPES, TAU, build_polyline, drawing_axis, plane_axes, plane_origin
+from .core import NAV_TYPES, TAU, build_polyline, drawing_axis, mesh_co, plane_axes, plane_origin
 from .drawing import find_window_region, main_window_region, region_rv3d
 from .base import DessinBase
 from .solids import build_solid
@@ -40,8 +40,10 @@ def _scene_extent(arrays):
     pts = [np.asarray(a, dtype=np.float64).reshape(-1, 3) for a in arrays if len(a)]
     if not pts:
         return 1.0
-    allp = np.vstack(pts)
-    return float(np.ptp(allp, axis=0).max()) or 1.0
+    # mini / maxi de chaque tableau, sans les recopier tous dans un seul (millions de triangles d'une Section)
+    lo = np.min([p.min(axis=0) for p in pts], axis=0)
+    hi = np.max([p.max(axis=0) for p in pts], axis=0)
+    return float((hi - lo).max()) or 1.0
 
 
 def _drop_collinear(P, closed, tol):
@@ -64,7 +66,10 @@ def _drop_collinear(P, closed, tol):
             if L < 1e-300:
                 out.append(b)
                 continue
-            if np.linalg.norm(np.cross(b - a, ac)) / L <= tol and 0.0 <= (b - a).dot(ac) <= L * L:
+            u = b - a
+            # produit vectoriel écrit à la main (mêmes opérations que np.cross, sans son coût d'appel : sections denses)
+            cr = np.array((u[1] * ac[2] - u[2] * ac[1], u[2] * ac[0] - u[0] * ac[2], u[0] * ac[1] - u[1] * ac[0]))
+            if np.linalg.norm(cr) / L <= tol and 0.0 <= u.dot(ac) <= L * L:
                 changed = True
                 continue
             out.append(b)
@@ -131,8 +136,7 @@ def _world_tris(obj, dg):
     try:
         me.calc_loop_triangles()
         nv, nt = len(me.vertices), len(me.loop_triangles)
-        V = np.empty(nv * 3, dtype=np.float64)
-        me.vertices.foreach_get("co", V)
+        V = mesh_co(me, np.float64)
         T = np.empty(nt * 3, dtype=np.int32)
         me.loop_triangles.foreach_get("vertices", T)
     finally:
@@ -277,6 +281,8 @@ class DESSIN_OT_pipe(bpy.types.Operator):
     def invoke(self, context, event):
         if not _curve_targets(context):
             return nothing_done(self, "Pipe: click the curves first, then Enter")
+        from .core import scene_sized
+        scene_sized(self, "radius", 0.1, context)
         return context.window_manager.invoke_props_dialog(self, width=260)
 
     def execute(self, context):
@@ -381,10 +387,16 @@ def _segments_to_chains(P, Q, tol):
         return []
     seen, paths = set(), []
     k = 1.0 / max(tol, 1e-300)
-    for p, q in zip(P, Q):
-        if np.linalg.norm(q - p) <= tol:
+    # clés arrondies et longueurs calculées d'un bloc (des milliers de segments) ; une longueur trop proche de tol
+    # pour trancher est recalculée comme avant, segment par segment
+    RA = np.round(P * k).astype(np.int64).tolist()
+    RB = np.round(Q * k).astype(np.int64).tolist()
+    Ls = np.sqrt(((Q - P) ** 2).sum(axis=1))
+    for i, (p, q) in enumerate(zip(P, Q)):
+        Li = Ls[i]
+        if Li <= tol * (1.0 - 1e-9) or (Li <= tol * (1.0 + 1e-9) and np.linalg.norm(q - p) <= tol):
             continue
-        a, b = tuple(np.round(p * k).astype(np.int64)), tuple(np.round(q * k).astype(np.int64))
+        a, b = tuple(RA[i]), tuple(RB[i])
         key = (a, b) if a <= b else (b, a)
         if key in seen:
             continue            # même segment vu depuis deux triangles voisins (arête posée sur le plan de coupe)
@@ -669,12 +681,29 @@ class DESSIN_OT_section(_SliceTool):
             self.report({'WARNING'}, "Section: nothing to cut")
             return None
         sl.set_normal(no)
-        made, n_crv, n_pts = self.emit(context, "Section", [sl.cut(float(Vector(a).dot(no)))])
+        cplane = float(Vector(a).dot(no))
+        made, n_crv, n_pts = self.emit(context, "Section", [sl.cut(cplane)])
         if not made:
             nothing_done(self, "Section: the plane does not cross the selected objects")
             return None
+        # motifs de coupe des matériaux (fiche du matériau > On drawings > Cut)
+        hatches = []
+        try:
+            from .annotations import section_cut_hatches
+            objs = [bpy.data.objects[n] for n in self._targets if n in bpy.data.objects]
+            hatches = section_cut_hatches(context, objs, no, cplane)
+        except (RuntimeError, ValueError, ImportError) as err:
+            cmd_log(f"Section: cut patterns skipped ({err})")
         _select_only(context, made)
-        cmd_log(f"Section: {n_crv} curve(s)" + (f", {n_pts} point(s)" if n_pts else ""))
+        cmd_log(f"Section: {n_crv} curve(s)" + (f", {n_pts} point(s)" if n_pts else "")
+                + (f", {len(hatches)} cut pattern(s)" if hatches else ""))
+        try:
+            from .annotations import SECTION_SKIPPED
+            if SECTION_SKIPPED:
+                cmd_notice("Section: cut pattern too dense for " + ", ".join(sorted(set(SECTION_SKIPPED)))
+                           + " — check its Spacing (material > On drawings)")
+        except ImportError:
+            pass
         return made[0]
 
 
@@ -753,6 +782,7 @@ class DESSIN_OT_contour(_SliceTool):
                 + (f", {n_pts} point(s)" if n_pts else ""))
         return made[0]
 
+
 # ---- ExtractSrf / DupEdge : outils qui désignent une face au survol ----
 
 def rhino_face(bm, f0):
@@ -802,6 +832,13 @@ class _FacePickOp(bpy.types.Operator):
     bl_options = {'REGISTER', 'UNDO'}
     stage = 'PICK'
     hit_face = DESSIN_OT_pushpull.hit_face
+
+    def cancel(self, context):
+        """Blender arrête la commande lui-même (fichier chargé, fenêtre fermée) : on retire ce qu'elle dessine."""
+        try:
+            self.cleanup()
+        except (ReferenceError, AttributeError, RuntimeError, ValueError, TypeError):
+            pass
 
     @classmethod
     def poll(cls, context):
@@ -1422,8 +1459,20 @@ class DESSIN_OT_unroll(bpy.types.Operator):
         u, v, n = plane_axes(axis)
         o0 = plane_origin(axis)
         made, errors = [], []
+        grid_made = 0
         for o in objs:
             pts, faces, info = unroll_mesh(o)
+            if pts is None and "not developable" in str(info):
+                # ruban qui se courbe dans deux directions, fait d'une grille de quadrilatères : redressé en rectangle avec
+                # les mêmes divisions (pour y dessiner, puis Flow Along Surface), au lieu d'un refus
+                from .flatten import grid_pattern
+                res, _m = grid_pattern(o, context.evaluated_depsgraph_get())
+                if res is not None:
+                    P2, gfaces, S3, _SN = res
+                    pts = [(float(p[0]), float(p[1])) for p in P2]
+                    faces = gfaces
+                    info = 0.0
+                    grid_made += 1
             if pts is None:
                 errors.append(f"{o.name}: {info}")
                 continue
@@ -1437,7 +1486,12 @@ class DESSIN_OT_unroll(bpy.types.Operator):
             flat = mesh_object_from_arrays(context, "Unrolled", V, faces, V[0], False)
             made.append(flat)
             fa = sum(p.area for p in flat.data.polygons)
-            cmd_log(f"Unroll: {o.name}: area {info:.6g} -> {fa:.6g}")
+            if info == 0.0 and grid_made:
+                flat.name = "Unrolled (grid)"
+                cmd_log(f"Unroll: {o.name} is not developable: straightened along its grid (same divisions, "
+                        "lengths measured along the strip)")
+            else:
+                cmd_log(f"Unroll: {o.name}: area {info:.6g} -> {fa:.6g}")
         for e in errors:
             cmd_log("Unroll: " + e)
         if not made:

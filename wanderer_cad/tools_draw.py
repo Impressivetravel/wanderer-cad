@@ -4,12 +4,13 @@ import bpy
 import math
 import numpy as np
 import time
-from bpy_extras.view3d_utils import region_2d_to_origin_3d, region_2d_to_vector_3d
+from .view3d_safe import region_2d_to_origin_3d, region_2d_to_vector_3d
 from mathutils import Vector, geometry
 
 from .core import (
+    recenter_origin,
     oneshot_keys, AXES3, SNAP_RADIUS, TAU, _link_object, arc_samples, build_plane, build_polyline, build_shape_mesh,
-    circle_through_origin, drawing_axis, edit_add_geometry, idle_tool, plane_axes, plane_origin,
+    circle_through_origin, drawing_axis, edit_add_geometry, idle_tool, plane_axes, plane_origin, shape_output,
 )
 from .drawing import _TAN, find_window_region, project_px, px_scale, region_rv3d
 from .base import DessinBase
@@ -101,6 +102,7 @@ class PolylineBase(DessinBase):
     """Saisie point par point (classe non enregistrée) : polyligne, courbe à points de contrôle."""
     NEEDED = 2
     NUMFIELDS = 1  # longueur du segment
+    DYN_POLAR = True    # Dynamic Input : distance et angle depuis le dernier point
     CAN_CLOSE = False   # C ferme sur le premier point (Polyline et courbes, comme l'option Close de Rhino / AutoCAD)
     LOCK_3D = True      # X / Y / Z : l'axe hors du plan de construction est permis (segment vertical : touche Z)
     SNAP_3D = True      # point accroché à un objet : sa vraie position 3D (relier deux points à des hauteurs différentes, #33),
@@ -251,7 +253,7 @@ class PolylineBase(DessinBase):
             edges = [(i, i + 1) for i in range(n - 1)] + ([(n - 1, 0)] if closed else [])
             edit_add_geometry(context, list(self.points), edges, [])
         else:
-            build_polyline(context, "Polyline", list(self.points), closed)      # les outils de courbe créent toujours une vraie courbe
+            recenter_origin(build_polyline(context, "Polyline", list(self.points), closed))      # les outils de courbe créent toujours une vraie courbe
         self.finished = True
         return True
 
@@ -510,12 +512,19 @@ class DESSIN_OT_polyligne(PolylineBase):
         if len(self.points) < 2:
             return False
         self._sync()
+        mode = shape_output(context) if context.mode != 'EDIT_MESH' else 'CURVE'
+        if mode != 'CURVE':
+            # « Shapes as » Mesh (edges) ou Mesh (face) : un contour en maillage, les arcs découpés en petits segments
+            pts = self.expanded() + list(close_mid or [])
+            recenter_origin(build_shape_mesh(context, "Polyline", pts, closed, pts[0], mode, plane_axes(self.axis)[2]))
+            self.finished = True
+            return True
         if context.mode != 'EDIT_MESH' and (close_arc is not None or any(a is not None for a in self.seg_arc)):
             # avec des arcs : une courbe de Bézier (droites et vrais arcs), comme les arcs de l'outil Arc
             arcs = list(self.seg_arc)
             arcs[0] = close_arc
             n = plane_axes(self.axis)[2]
-            build_bezier_polyline(context, "Polyline", polyline_bezier_data(list(self.points), arcs, closed, n), closed)
+            recenter_origin(build_bezier_polyline(context, "Polyline", polyline_bezier_data(list(self.points), arcs, closed, n), closed))
             self.finished = True
             return True
         verts = self.points
@@ -647,7 +656,7 @@ class CurveCpLogic(PolylineBase):
                 edges = [(i, i + 1) for i in range(n - 1)] + ([(n - 1, 0)] if closed else [])
                 edit_add_geometry(context, samples, edges, [])
             else:
-                build_shape_mesh(context, "Control Point Curve", samples, closed, pts[0], mode, plane_axes(self.axis)[2])
+                recenter_origin(build_shape_mesh(context, "Control Point Curve", samples, closed, pts[0], mode, plane_axes(self.axis)[2]))
         else:
             cu = bpy.data.curves.new("Control Point Curve", 'CURVE')
             cu.dimensions = '3D'
@@ -659,7 +668,7 @@ class CurveCpLogic(PolylineBase):
             sp.use_endpoint_u = not closed
             sp.use_cyclic_u = closed
             sp.resolution_u = 12
-            _link_object(context, "Control Point Curve", cu)
+            recenter_origin(_link_object(context, "Control Point Curve", cu))
         self.finished = True
         return True
 
@@ -763,9 +772,9 @@ class DESSIN_OT_curve_interp(CurveCpLogic):
                 edges = [(i, i + 1) for i in range(n - 1)] + ([(n - 1, 0)] if closed else [])
                 edit_add_geometry(context, samples, edges, [])
             else:
-                build_shape_mesh(context, "Interpolate Curve", samples, closed, pts[0], mode, plane_axes(self.axis)[2])
+                recenter_origin(build_shape_mesh(context, "Interpolate Curve", samples, closed, pts[0], mode, plane_axes(self.axis)[2]))
         else:
-            _link_object(context, "Interpolate Curve", bezier_auto_curve("Interpolate Curve", pts, closed))
+            recenter_origin(_link_object(context, "Interpolate Curve", bezier_auto_curve("Interpolate Curve", pts, closed)))
         self.finished = True
         return True
 
@@ -942,9 +951,9 @@ class DESSIN_OT_sketch(PolylineBase):
                 edges = [(i, i + 1) for i in range(n - 1)] + ([(n - 1, 0)] if closed else [])
                 edit_add_geometry(context, samples, edges, [])
             else:
-                build_shape_mesh(context, "Sketch", samples, closed, pts[0], mode, plane_axes(self.axis)[2])
+                recenter_origin(build_shape_mesh(context, "Sketch", samples, closed, pts[0], mode, plane_axes(self.axis)[2]))
         else:
-            _link_object(context, "Sketch", bezier_auto_curve("Sketch", pts, closed))
+            recenter_origin(_link_object(context, "Sketch", bezier_auto_curve("Sketch", pts, closed)))
         try:
             bpy.ops.ed.undo_push(message="Sketch")
         except (RuntimeError, AttributeError):
@@ -1083,7 +1092,7 @@ class DESSIN_OT_pen(PolylineBase):
                 edges = [(i, i + 1) for i in range(n - 1)] + ([(n - 1, 0)] if closed else [])
                 edit_add_geometry(context, samples, edges, [])
             else:
-                build_shape_mesh(context, "Pen Curve", samples, closed, pts[0], mode, plane_axes(self.axis)[2])
+                recenter_origin(build_shape_mesh(context, "Pen Curve", samples, closed, pts[0], mode, plane_axes(self.axis)[2]))
         else:
             cu = bpy.data.curves.new("Pen Curve", 'CURVE')
             cu.dimensions = '3D'
@@ -1101,7 +1110,7 @@ class DESSIN_OT_pen(PolylineBase):
                     bp.handle_right_type = 'ALIGNED'
             sp.use_cyclic_u = closed
             sp.resolution_u = 12
-            _link_object(context, "Pen Curve", cu)
+            recenter_origin(_link_object(context, "Pen Curve", cu))
         self.finished = True
         return True
 
@@ -1589,6 +1598,7 @@ def star_polygon(c, u, v, R, r, n, theta0):
 
 class DessinPolygon(DessinBase):
     """Base des polygones (classe non enregistrée) : le nombre de côtés se règle avec ↑ / ↓."""
+    DYN_NO_ARROW = True     # (flèches : nombre de côtés)
 
     NEEDED = 2
     NUMFIELDS = 1

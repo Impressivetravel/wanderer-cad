@@ -7,7 +7,7 @@ import math
 import numpy as np
 import time
 import types
-from bpy_extras.view3d_utils import region_2d_to_origin_3d, region_2d_to_vector_3d
+from .view3d_safe import region_2d_to_origin_3d, region_2d_to_vector_3d
 from gpu_extras.batch import batch_for_shader
 from mathutils import Vector
 
@@ -200,6 +200,13 @@ class DESSIN_OT_trim(bpy.types.Operator):
                       "click the part to remove: of a curve (between two intersections) or of a surface (the outline is projected along the view; in a perspective view, "
                       "planar curves are projected square to their plane); drag a fence line or a box to remove every part of curve or of surface it touches")
     bl_options = {'REGISTER', 'UNDO'}
+
+    def cancel(self, context):
+        """Blender arrête la commande lui-même (fichier chargé, fenêtre fermée) : on retire ce qu'elle dessine."""
+        try:
+            self.end_modal()
+        except (ReferenceError, AttributeError, RuntimeError, ValueError, TypeError):
+            pass
 
     @classmethod
     def poll(cls, context):
@@ -564,6 +571,7 @@ class DESSIN_OT_trim_mode(bpy.types.Operator):
 
 class DESSIN_OT_tool_from_edit(bpy.types.Operator):
     """Outil de la barre du mode édition dont la commande ne travaille qu'en mode objet : quitte l'édition puis la lance."""
+    bl_description = "This command works in Object mode: leaves Edit mode, then runs it"
     bl_idname = "dessin.tool_from_edit"
     bl_label = "Leave Edit Mode and run the tool"
     bl_options = {'INTERNAL'}
@@ -647,6 +655,7 @@ def _edit_variant(cls, mode='EDIT_MESH'):
 
 class DESSIN_OT_bar_click(bpy.types.Operator):
     """Clic sur une puce de la barre du bas (Quick Type, OSnap, Gizmo...) avec un outil de sélection natif de Blender."""
+    bl_description = "Click on a button of the bottom bar (Quick Type, OSnap, Gizmo...) while a native selection tool is active"
     bl_idname = "dessin.bar_click"
     bl_label = "Command bar click"
     bl_options = {'INTERNAL'}
@@ -679,6 +688,7 @@ def pick_run(context, cmd, action=""):
 
 class DESSIN_OT_pick_run(bpy.types.Operator):
     """Outils « on désigne les objets, puis Entrée » (Join, Simplify...) : Entrée / Espace lancent la commande, puis Select."""
+    bl_description = "Runs the command on the picked objects (Enter / Space), then returns to Select"
     bl_idname = "dessin.pick_run"
     bl_label = "Run the command"
     bl_options = {'INTERNAL'}
@@ -693,6 +703,7 @@ class DESSIN_OT_pick_run(bpy.types.Operator):
 
 class DESSIN_OT_rclick_run(bpy.types.Operator):
     """Outils « on désigne les objets, puis Entrée » (Join, Explode...) : clic droit rapide = Entrée (option des préférences)."""
+    bl_description = "Quick right click = Enter: runs the command on the picked objects"
     bl_idname = "dessin.rclick_run"
     bl_label = "Right click = Enter"
     bl_options = {'INTERNAL'}
@@ -897,11 +908,80 @@ def _new_object_like(src, data, name):
     return obj
 
 
+def _bez_seg_kind(p0, p1, p2, p3):
+    """Nature d'un segment de Bézier : ('line',), ('arc', centre, rayon) ou ('free',)."""
+    ch = p3 - p0
+    L = ch.length
+    if L < 1e-12:
+        return ('free',)
+    u = ch / L
+    if all((q - p0 - u * (q - p0).dot(u)).length <= 1e-6 * L for q in (p1, p2)):
+        return ('line',)
+
+    def at(t):
+        s_ = 1.0 - t
+        return p0 * s_ ** 3 + p1 * (3 * s_ * s_ * t) + p2 * (3 * s_ * t * t) + p3 * t ** 3
+    m = at(0.5)
+    a, b = p0 - m, p3 - m
+    axb = a.cross(b)
+    den = 2.0 * axb.length_squared
+    if den < 1e-24:
+        return ('free',)
+    c = m + (b * a.length_squared - a * b.length_squared).cross(axb) / den
+    r = (p0 - c).length
+    if r < 1e-12 or any(abs((at(t) - c).length - r) > 1e-3 * r for t in (0.25, 0.75)):
+        return ('free',)
+    return ('arc', c, r)
+
+
+def bezier_explode_groups(sp):
+    """Segments d'une spline de Bézier regroupés comme les éléments d'une polyligne : chaque ligne seule, les segments d'un
+    même arc (même centre, même rayon) ensemble, une courbe libre d'un seul tenant tant qu'elle reste lisse. Un cercle
+    ou un arc donne donc un seul groupe (il ne s'éclate pas), comme en DAO. Retourne [[indices de segments]]."""
+    bp = sp.bezier_points
+    n = len(bp)
+    cyc = bool(sp.use_cyclic_u)
+    count = n if cyc else n - 1
+    segs = [(bp[i].co.copy(), bp[i].handle_right.copy(), bp[(i + 1) % n].handle_left.copy(), bp[(i + 1) % n].co.copy())
+            for i in range(count)]
+    kinds = [_bez_seg_kind(*g) for g in segs]
+
+    def same(i, j):
+        ki, kj = kinds[i], kinds[j]
+        if ki[0] != kj[0] or ki[0] == 'line':
+            return False
+        if ki[0] == 'arc':
+            r = max(ki[2], kj[2])
+            return (ki[1] - kj[1]).length <= 1e-4 * r and abs(ki[2] - kj[2]) <= 1e-4 * r
+        t0 = segs[i][3] - segs[i][2]                 # courbe libre : raccord lisse (tangentes alignées)
+        t1 = segs[j][1] - segs[j][0]
+        if t0.length < 1e-12 or t1.length < 1e-12:
+            return False
+        t0.normalize()
+        t1.normalize()
+        return t0.dot(t1) > 0.9998
+    cuts = [i for i in range(1, count) if not same(i - 1, i)]
+    if cyc and count > 1 and not same(count - 1, 0):
+        cuts = [0] + cuts
+    if not cuts:
+        return [list(range(count))]
+    if not cyc:
+        bounds = [0] + cuts + [count]
+        return [list(range(a_, b_)) for a_, b_ in zip(bounds, bounds[1:])]
+    out = []
+    for k, c0 in enumerate(cuts):                     # fermée : les groupes vont d'une coupure à la suivante
+        c1 = cuts[(k + 1) % len(cuts)]
+        span = (c1 - c0) % count or count
+        out.append([(c0 + j) % count for j in range(span)])
+    return out
+
+
 class DESSIN_OT_explode(bpy.types.Operator):
     bl_idname = "dessin.explode"
     bl_label = "Explode"
-    bl_description = ("Explodes the selected objects: polylines into segments, curves with several parts into separate curves, "
-                      "meshes into one object per face (or per edge for outlines)")
+    bl_description = ("Explodes the selected objects: polylines into segments, curves into their lines and arcs (a circle or "
+                      "an arc stays whole), curves with several parts into separate curves, meshes into one object per face "
+                      "(or per edge for outlines)")
     bl_options = {'REGISTER', 'UNDO'}
 
     @classmethod
@@ -1060,15 +1140,19 @@ class DESSIN_OT_explode(bpy.types.Operator):
         count = n if sp.use_cyclic_u else n - 1
         if count <= 1:
             return None
-        for i in range(count):
-            a, b = bp[i], bp[(i + 1) % n]
+        groups = bezier_explode_groups(sp)
+        if len(groups) <= 1:
+            return None                  # un cercle, un arc ou une courbe lisse d'un seul tenant : rien à éclater
+        for grp in groups:
+            idx = [grp[0]] + [(i + 1) % n for i in grp]
             nc = bpy.data.curves.new(obj.name, 'CURVE')
             nc.dimensions = cu.dimensions
             for m in cu.materials:
                 nc.materials.append(m)
             s2 = nc.splines.new('BEZIER')
-            s2.bezier_points.add(1)
-            for q, src in ((s2.bezier_points[0], a), (s2.bezier_points[1], b)):
+            s2.bezier_points.add(len(idx) - 1)
+            for q, k in zip(s2.bezier_points, idx):
+                src = bp[k]
                 q.handle_left_type = q.handle_right_type = 'FREE'
                 q.co, q.handle_left, q.handle_right = src.co, src.handle_left, src.handle_right
             out.append(_new_object_like(obj, nc, obj.name))
@@ -1083,6 +1167,16 @@ class DESSIN_OT_explode(bpy.types.Operator):
         created = []
         for inst in insts:                  # un bloc éclaté redonne ses objets (comme Explode sur un bloc dans Rhino)
             created.extend(explode_block(context, inst))
+        from .edges import built_by_modifiers
+        built = [o for o in objs if o.type == 'MESH' and built_by_modifiers(o)]
+        if built:
+            # sa forme visible vient de modificateurs (History, Array, Mirror, SubD…) : éclater le maillage de base perdrait
+            # ce qui est montré (l'original est ensuite supprimé)
+            self.report({'WARNING'}, f"Explode: “{built[0].name}” is built by modifiers (History, Array, Mirror, SubD…): "
+                                     "freeze its modifiers first (Properties > Modifiers > Freeze)")
+            objs = [o for o in objs if o not in built]
+            if not objs and not created:
+                return {'CANCELLED'}
         for obj in objs:
             res = self.explode_mesh(obj) if obj.type == 'MESH' else self.explode_curve(obj)
             if not res:

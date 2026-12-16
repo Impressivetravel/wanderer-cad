@@ -773,10 +773,17 @@ def expand_groups(context, objs):
     return out
 
 
-def duplicate_hierarchy(obj, parent=None, linked=False):
+def duplicate_hierarchy(obj, parent=None, linked=False, _map=None):
     """Copie obj (données comprises) et tous ses enfants : un groupe copié reste un groupe complet.
-    linked : les copies partagent la géométrie de l'original (Instance de 3ds Max, Alt+D de Blender)."""
+    linked : les copies partagent la géométrie de l'original (Instance de 3ds Max, Alt+D de Blender).
+    Les liens d'History suivent la copie : ses modificateurs visent les copies des enfants (axe d'un réseau polaire) et
+    les opérandes de ses booléens sont copiés avec elle (la prise de main d'un tiroir copié reste sur ce tiroir)."""
+    top = _map is None
+    finalize = top and _BATCH["map"] is None
+    if top:
+        _map = _BATCH["map"] if _BATCH["map"] is not None else {}
     dup = obj.copy()
+    _map[obj] = dup
     if obj.data is not None and not linked:
         dup.data = obj.data.copy()
     for coll in obj.users_collection:
@@ -785,8 +792,181 @@ def duplicate_hierarchy(obj, parent=None, linked=False):
         dup.parent = parent
         dup.matrix_parent_inverse = obj.matrix_parent_inverse.copy()
     for ch in obj.children:
-        duplicate_hierarchy(ch, dup, linked)
+        duplicate_hierarchy(ch, dup, linked, _map)
+    if finalize:
+        _copy_history_links(_map)
     return dup
+
+
+_BATCH = {"map": None}
+
+
+class copy_batch:
+    """Copie d'une sélection d'un seul tenant : with copy_batch(): duplicate_hierarchy(...) pour chaque objet. Les liens
+    entre objets copiés ensemble (plan de symétrie, axe, découpe sélectionnés avec leur objet) visent les copies."""
+
+    def __enter__(self):
+        self.prev = _BATCH["map"]
+        _BATCH["map"] = {}
+        return self
+
+    def __exit__(self, *exc):
+        m = _BATCH["map"]
+        _BATCH["map"] = self.prev
+        if m:
+            try:
+                _copy_history_links(m)
+            except (RuntimeError, ReferenceError, AttributeError):
+                pass
+        return False
+
+
+_MOD_REFS = (("BOOLEAN", "object"), ("ARRAY", "offset_object"), ("ARRAY", "start_cap"), ("ARRAY", "end_cap"),
+             ("MIRROR", "mirror_object"), ("SCREW", "object"), ("CURVE", "object"), ("SHRINKWRAP", "target"),
+             ("SIMPLE_DEFORM", "origin"), ("LATTICE", "object"))
+
+
+def _mod_refs(md):
+    """[(objet référencé, fonction qui le remplace)] d'un modificateur : ses champs objet connus, et les entrées objet
+    d'un modificateur Geometry Nodes de Wanderer (rail, profil, courbe, surface d'History)."""
+    out = []
+    for mtype, attr in _MOD_REFS:
+        if md.type == mtype and hasattr(md, attr):
+            ref = getattr(md, attr)
+            if ref is not None:
+                out.append((ref, lambda v, a=attr: setattr(md, a, v)))
+    if md.type == 'NODES' and md.node_group is not None:
+        try:
+            from .history import gn_input_get, gn_input_set
+            for it in md.node_group.interface.items_tree:
+                if getattr(it, "in_out", "") == 'INPUT' and it.socket_type == 'NodeSocketObject':
+                    ref = gn_input_get(md, it.name)
+                    if ref is not None:
+                        out.append((ref, lambda v, n=it.name: gn_input_set(md, n, v)))
+        except (ImportError, AttributeError, ReferenceError):
+            pass
+    return out
+
+
+def _copy_history_links(mapping):
+    """Après une copie : références des modificateurs vers des objets copiés remplacées par leurs copies ; un opérande de
+    booléen (calque Cutters) ou un plan de symétrie qui ne sert qu'aux objets copiés est copié lui aussi et attaché à la
+    copie."""
+    try:
+        from .history import CUTTER_KEY
+    except ImportError:
+        CUTTER_KEY = None
+    names = {o.name: c for o, c in mapping.items()}
+    uids = {}
+    try:                        # une copie de la source d'un lien a son propre identifiant (sinon un renommage les confond)
+        from .param_shapes import UID_KEY, obj_uid
+        for dup in mapping.values():
+            if dup.get(UID_KEY):
+                old = dup[UID_KEY]
+                del dup[UID_KEY]
+                uids[old] = obj_uid(dup)
+    except (ImportError, AttributeError, ReferenceError):
+        pass
+    done = set()
+    while True:     # (un opérande copié est traité à son tour : la découpe d'une découpe suit sa copie)
+        todo = [(s, d) for s, d in mapping.items() if s not in done]
+        if not todo:
+            break
+        for src, dup in todo:
+            done.add(src)
+            _copy_links_of(src, dup, mapping, names, uids, CUTTER_KEY)
+
+
+def _copy_links_of(src, dup, mapping, names, uids, CUTTER_KEY):
+    """Liens d'History d'un objet copié (voir _copy_history_links)."""
+    try:                    # copie d'un décalage (History) : elle suit la copie de sa source, ou devient une forme libre
+        sh = dup.wd_shape
+        if sh.kind and sh.offset_of:
+            if sh.offset_of in names:
+                sh.offset_of = names[sh.offset_of].name
+                sh.offset_uid = uids.get(sh.offset_uid, sh.offset_uid)
+            else:
+                from .param_shapes import bake_offset
+                bake_offset(dup)
+    except (AttributeError, ImportError, ReferenceError):
+        pass
+    for con in getattr(dup, "constraints", ()):           # (caméra copiée : elle vise la copie de sa cible)
+        for attr in ("target", "pole_target"):
+            ref = getattr(con, attr, None)
+            if ref is not None and ref in mapping:
+                setattr(con, attr, mapping[ref])
+    try:
+        rel = _world(dup) @ _world(src).inverted()
+    except ValueError:
+        rel = None
+    for md in dup.modifiers:
+        for ref, put in _mod_refs(md):
+            if ref in mapping:
+                put(mapping[ref])
+            elif ((md.type == 'BOOLEAN' and CUTTER_KEY and ref.get(CUTTER_KEY)) or ref.get("wd_history_ref")) and \
+                    _only_used_by(ref, list(mapping.keys()) + list(mapping.values())):
+                # (opérande ou plan de symétrie partagé par des objets tous copiés ensemble : une seule copie, partagée
+                # par leurs copies ; ses enfants, découpes de la découpe, sont copiés avec elle)
+                cc = duplicate_hierarchy(ref, None, False, mapping)
+                mw = (rel @ _world(ref)) if rel is not None else _world(ref)   # même place par rapport à la copie
+                cc.parent = dup                      # suit la copie quand on la déplace
+                try:
+                    cc.matrix_parent_inverse = _world(dup).inverted()
+                except ValueError:
+                    pass
+                cc.matrix_basis = mw
+                mapping[ref] = cc
+                put(cc)
+
+
+def rebind_history_refs(src, dst):
+    """Modificateurs recopiés de src sur dst (Match Properties) : les objets d'History propres à src (opérande de booléen
+    du calque Cutters, axe d'un réseau polaire, enfant de src) sont copiés pour dst, à la même place par rapport à lui."""
+    try:
+        from .history import CUTTER_KEY
+    except ImportError:
+        CUTTER_KEY = None
+    rel = _world(dst) @ _world(src).inverted()
+    made = {}
+    for md in dst.modifiers:
+        for ref, put in _mod_refs(md):
+            if ref is dst:
+                continue
+            own = ref.parent is src or (md.type == 'BOOLEAN' and CUTTER_KEY and ref.get(CUTTER_KEY) and _only_used_by(ref, [src, dst]))
+            if not own:
+                continue
+            cc = made.get(ref)
+            if cc is None:
+                cc = duplicate_hierarchy(ref)       # (avec ses propres découpes : la découpe d'une découpe suit)
+                mw = rel @ _world(ref)
+                cc.parent = dst
+                try:
+                    cc.matrix_parent_inverse = _world(dst).inverted()
+                except ValueError:
+                    pass
+                cc.matrix_basis = mw
+                made[ref] = cc
+            put(cc)
+    return len(made)
+
+
+def _world(o):
+    M = o.matrix_basis.copy()
+    if o.parent is not None:
+        M = _world(o.parent) @ o.matrix_parent_inverse @ M
+    return M
+
+
+def _only_used_by(cutter, objs):
+    """Ce cutter (ou ce plan de symétrie, cet axe) ne sert qu'aux modificateurs portés par ces objets."""
+    names = {o.name for o in objs}
+    for o in bpy.data.objects:
+        if o.name in names:
+            continue
+        for md in getattr(o, "modifiers", ()):
+            if any(ref is cutter for ref, _p in _mod_refs(md)):
+                return False
+    return True
 
 
 _GHOST = {"pts": None, "batch": None, "handle": None, "area": None}
@@ -860,7 +1040,7 @@ def draw_ghost_cb():
     if pts is None:
         return
     try:
-        if bpy.context.area.as_pointer() != _GHOST["area"].as_pointer():
+        if bpy.context.area.as_pointer() != _GHOST["area"]:
             return
     except (ReferenceError, AttributeError):
         return
@@ -882,7 +1062,8 @@ def ghost_show(area, pts):
         return
     if _GHOST["pts"] is not pts:
         _GHOST["pts"], _GHOST["batch"] = pts, None
-    _GHOST["area"] = area
+    # (le pointeur seulement : une zone fermée entre-temps n'est jamais relue par le dessin)
+    _GHOST["area"] = area.as_pointer() if area is not None else None
     if _GHOST["handle"] is None:
         _GHOST["handle"] = bpy.types.SpaceView3D.draw_handler_add(draw_ghost_cb, (), 'WINDOW', 'POST_VIEW')
     try:
@@ -891,8 +1072,19 @@ def ghost_show(area, pts):
         pass
 
 
+def _area_by_pointer(ptr):
+    try:
+        for win in bpy.context.window_manager.windows:
+            for a in win.screen.areas:
+                if a.as_pointer() == ptr:
+                    return a
+    except (AttributeError, ReferenceError, RuntimeError):
+        pass
+    return None
+
+
 def ghost_hide():
-    area = _GHOST["area"]
+    area = _area_by_pointer(_GHOST["area"]) if _GHOST["area"] else None
     if _GHOST["handle"] is not None:
         try:
             bpy.types.SpaceView3D.draw_handler_remove(_GHOST["handle"], 'WINDOW')
@@ -910,13 +1102,14 @@ def ghost_hide():
 def copy_moved_objects(context, items):
     """items : [(objet, matrice monde d'origine)] déjà déplacés : les originaux reviennent en place, les copies gardent la position."""
     dups = []
-    for obj, mw in items:
-        try:
-            dup = duplicate_hierarchy(obj)            # (la copie garde la position posée : mêmes valeurs locales)
-            set_world_matrix(obj, mw)
-        except ReferenceError:
-            continue
-        dups.append(dup)
+    with copy_batch():
+        for obj, mw in items:
+            try:
+                dup = duplicate_hierarchy(obj)        # (la copie garde la position posée : mêmes valeurs locales)
+                set_world_matrix(obj, mw)
+            except ReferenceError:
+                continue
+            dups.append(dup)
     for o in context.view_layer.objects:
         try:
             o.select_set(False)
@@ -998,16 +1191,32 @@ def drag_copy_commit(context, items, edit, ctrl=False):
     """Fin d'un glisser avec la touche de copie (objet, sous-objets, poignée du Gizmo).
     Alt (Rhino) : une copie. Maj (3ds Max) : en mode objet, la fenêtre Clone Options (copie ou instance, nombre, nom) ;
     en mode édition, une extrusion (Ctrl + Maj : une copie détachée)."""
+    from . import copy_repeat
     if edit:
         if copy_shift() and not ctrl:
             extrude_moved_edit(items)
         else:
+            after = []
+            for obj, idx, w0 in items:          # positions posées, avant que l'original revienne en place
+                try:
+                    bm = bmesh.from_edit_mesh(obj.data)
+                    bm.verts.ensure_lookup_table()
+                    mw = obj.matrix_world
+                    after.append((obj, list(idx), np.asarray(w0, dtype=np.float64),
+                                  np.array([tuple(mw @ bm.verts[i].co) for i in idx], dtype=np.float64)))
+                except (ValueError, ReferenceError, IndexError):
+                    after = []
+                    break
             copy_moved_edit(items)
+            copy_repeat.remember_edit(after)
+            copy_repeat.start(context)          # *N / /N juste après la copie (issue #54)
         return
     if copy_shift():
         clone_dialog(context, items)
     else:
-        copy_moved_objects(context, items)
+        dups = copy_moved_objects(context, items)
+        copy_repeat.remember_objects(context, items, dups)
+        copy_repeat.start(context)
 
 
 # ---- Clone Options (3ds Max) : après Maj + glisser un objet ----
@@ -1062,8 +1271,9 @@ def clone_make(context, mode, count, name):
         m = mw0
         for k in range(max(1, int(count))):
             m = step @ m
-            dup = duplicate_hierarchy(obj, linked=(mode == 'INSTANCE'))
-            set_world_matrix(dup, m)
+            with copy_batch():
+                dup = duplicate_hierarchy(obj, linked=(mode == 'INSTANCE'))
+                set_world_matrix(dup, m)
             if name and len(_CLONE["items"]) == 1:
                 dup.name = clone_name_next(name, k)
             made.append(dup)
