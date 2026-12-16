@@ -164,6 +164,8 @@ It became a project close to my heart. I share it so that as many people as poss
 
 Wanderer CAD has now been downloaded more than 2,000 times, and that is a real pleasure to see. Thank you for joining the Wanderers!
 
+Thanks to **[@wesd6r](https://github.com/wesd6r)** for the Simplified Chinese translation.
+
 If you would like to support me, you can leave a small tip on [Ko-fi](https://ko-fi.com/hostylmatic). Every contribution helps keep the project going.
 
 ## License

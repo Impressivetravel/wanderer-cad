@@ -14,6 +14,13 @@ with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
     for name in sorted(os.listdir(src)):
         if name.endswith(".py") or name in ("blender_manifest.toml", "THIRD_PARTY_NOTICES.md"):
             z.write(os.path.join(src, name), name)
+    # les infobulles traduites (i18n/tips_XX.json) : sans elles, l'interface reste en anglais dans les autres langues
+    for sub in ("i18n",):
+        d = os.path.join(src, sub)
+        if os.path.isdir(d):
+            for name in sorted(os.listdir(d)):
+                if name.endswith(".json"):
+                    z.write(os.path.join(d, name), f"{sub}/{name}")
 print("Built", out)
 
 # Thèmes : une seule extension de type « theme » avec les six thèmes (règle de la plateforme d'extensions : pas de thème
