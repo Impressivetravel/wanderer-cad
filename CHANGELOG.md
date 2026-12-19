@@ -1,3 +1,14 @@
+# Wanderer CAD 2.96.133 — fixes
+
+Small fixes, but important ones for drawing with SmartTrack and for switching back to Blender's tools.
+
+- **SmartTrack on the same polyline** ([#58](https://github.com/Impressivetravel/wanderer-cad/issues/58)): the points already placed in the running command (all but the last) can be snapped to again (End), as the vertices of the segments already drawn in AutoCAD. Hover the first point of the polyline you are drawing to acquire it and get its tracking lines, and close cleanly on it. In 2.96.132 this only worked with another curve.
+- **Where Polar or Ortho meets SmartTrack** ([#58](https://github.com/Impressivetravel/wanderer-cad/issues/58)): near the crossing of a SmartTrack line and the Polar (or Ortho) line from the last point, the cursor snaps exactly to the intersection, and both lines stay visible ("Y ∩ Polar 225°"). Before, the Polar line disappeared as soon as a SmartTrack line showed up.
+- **W (Blender's tools) brings Blender's gizmos back**: in a view switched to Blender's tools, the Move / Rotate / Scale tool gizmo and the object gizmos (Viewport Gizmos > Object Gizmos) that Wanderer had hidden for its own Gizmo come back, in Object and Edit Mode, with the select tools too; the view behaves as if the add-on were not there. Back to Wanderer's tools, its Gizmo takes over again. Gizmos you turned off yourself stay off.
+- **Toolbar icons** for Level Marker and Material Tag (they showed the box selection icon).
+
+---
+
 # Wanderer CAD 2.96.132 — what's new since 2.96.131
 
 132 adds **Dynamic Input** next to the cursor, a family of **non-destructive deformations** (Bend, Twist, Taper, Stretch, Flow and Array Along Curve, Cage Edit), **parametric shapes** that keep their dimensions, **AutoCAD layer commands**, **material tags and level markers**, **dimensions exported as real DXF dimensions**, and **tooltips in all eleven languages**.

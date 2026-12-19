@@ -1390,6 +1390,8 @@ def register():
         for _c in _nav_flat(_grp):          # (nav : un menu déroulant est une liste d'outils)
             _c.bl_icon = ensure_icon(_c.dessin_icon, "ops.generic.select_box")
     DESSIN_TT_selection_boite.bl_icon = ensure_icon("select", "ops.generic.select_box")
+    DESSIN_TT_mtag.bl_icon = ensure_icon("mtag", "ops.generic.select_box")
+    DESSIN_TT_level.bl_icon = ensure_icon("level", "ops.generic.select_box")
     DESSIN_TT_selection_rect.bl_icon = ensure_icon("sel_box", "ops.generic.select_box")
     DESSIN_TT_selection_cercle.bl_icon = ensure_icon("sel_circle", "ops.generic.select_circle")
     DESSIN_TT_offset_surface.bl_icon = ensure_icon("offset_srf", "ops.generic.select_box")

@@ -1,7 +1,7 @@
 schema_version = "1.0.0"
 
 id = "wanderer"
-version = "2.96.132"
+version = "2.96.133"
 name = "Wanderer CAD"
 tagline = "Precision CAD modeling with snapping and a command line"
 maintainer = "Hostylmatic / OZLUK Tolga"

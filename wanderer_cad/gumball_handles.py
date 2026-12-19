@@ -1185,11 +1185,22 @@ def tool_gizmo_sync(windows):
                     continue
                 sp = area.spaces.active
                 key = sp.as_pointer()
-                if want_hide and sp.show_gizmo_tool:
+                hide = want_hide
+                if hide:
+                    from .core import toolbar_blender
+                    if toolbar_blender(area, win.screen):
+                        hide = False     # vue passée aux outils de Blender (W) : le Gizmo n'y est pas, Blender garde le sien
+                if (_NATIVE_GIZMOS.get("off") and key in _NATIVE_GIZMOS["off"]) or _screen_has_gz(win.screen):
+                    from .core import toolbar_blender, _normal_area
+                    if toolbar_blender(area, win.screen):
+                        scr, k = _normal_area(area, win.screen)
+                        if key in _NATIVE_GIZMOS.get("off", {}) or k in (scr.get(_GZ_KEY, {}) or {}):
+                            native_gizmos_back(area, screen=win.screen)
+                if hide and sp.show_gizmo_tool:
                     sp.show_gizmo_tool = False
                     _TOOL_GIZMO["hidden"].add(key)
                     area.tag_redraw()
-                elif not want_hide and key in _TOOL_GIZMO["hidden"]:
+                elif not hide and key in _TOOL_GIZMO["hidden"]:
                     sp.show_gizmo_tool = True
                     _TOOL_GIZMO["hidden"].discard(key)
                     area.tag_redraw()
@@ -1215,6 +1226,7 @@ def tool_gizmo_restore():
     except (AttributeError, RuntimeError, ReferenceError):
         pass
     _TOOL_GIZMO["hidden"].clear()
+    native_gizmos_back(all_views=True)
 
 
 
@@ -1237,9 +1249,76 @@ def _native_gizmos_off():
                         for attr in ("show_gizmo_object_translate", "show_gizmo_object_rotate", "show_gizmo_object_scale"):
                             if getattr(sp, attr, False):
                                 setattr(sp, attr, False)
+                                _NATIVE_GIZMOS.setdefault("off", {}).setdefault(sp.as_pointer(), set()).add(attr)
+                                _gz_off_store(win.screen, area, attr)
     except (AttributeError, RuntimeError, ReferenceError):
         pass
     return None
+
+
+_GZ_KEY = "wd_gizmos_off"      # sur l'écran : gizmos d'objet coupés par Wanderer, par vue (gardé dans le fichier)
+
+
+def _screen_has_gz(screen):
+    try:
+        return _GZ_KEY in screen
+    except (TypeError, AttributeError, ReferenceError):
+        return False
+
+
+def _gz_off_store(screen, area, attr):
+    try:
+        from .core import _normal_area
+        scr, k = _normal_area(area, screen)
+        if k is None:
+            return
+        d = dict(scr.get(_GZ_KEY, {}) or {})
+        cur = set(str(d.get(k, "")).split(",")) - {""}
+        cur.add(attr)
+        d[k] = ",".join(sorted(cur))
+        scr[_GZ_KEY] = d
+    except (AttributeError, ReferenceError, RuntimeError, TypeError):
+        pass
+
+
+def _gz_off_take(screen, area):
+    """Gizmos coupés gardés sur l'écran pour cette vue (et effacés) : utile après réouverture du fichier."""
+    try:
+        from .core import _normal_area
+        scr, k = _normal_area(area, screen)
+        d = dict(scr.get(_GZ_KEY, {}) or {})
+        raw = d.pop(k, "") if k is not None else ""
+        scr[_GZ_KEY] = d
+        return set(str(raw).split(",")) - {""}
+    except (AttributeError, ReferenceError, RuntimeError, TypeError):
+        return set()
+
+
+def native_gizmos_back(area=None, all_views=False, screen=None):
+    """Rend aux vues les gizmos Déplacer / Pivoter / Échelle de Blender que Wanderer y avait coupés : à la vue passée aux
+    outils de Blender par le W (ou à toutes, à la désactivation de l'add-on), comme si l'add-on n'était pas là."""
+    off = _NATIVE_GIZMOS.setdefault("off", {})
+    try:
+        if area is not None:
+            pairs = [(area, screen)]
+        else:
+            pairs = [(a, w.screen) for w in bpy.context.window_manager.windows for a in w.screen.areas]
+        for a, scr in pairs:
+            if a is None or a.type != 'VIEW_3D':
+                continue
+            saved = _gz_off_take(scr, a) if scr is not None else set()
+            for sp in a.spaces:
+                if sp.type != 'VIEW_3D':
+                    continue
+                attrs = set(off.pop(sp.as_pointer(), None) or ()) | (saved if sp == a.spaces.active else set())
+                for attr in attrs:
+                    if hasattr(sp, attr):
+                        setattr(sp, attr, True)
+            a.tag_redraw()
+    except (AttributeError, RuntimeError, ReferenceError):
+        pass
+    if all_views:
+        off.clear()
 
 
 def native_gizmos_hidden():

@@ -392,7 +392,33 @@ class DessinBase(bpy.types.Operator):
         data = getattr(self, "snap_data", None)
         if data is None or data[0] is not self.snap_pts:
             data = (self.snap_pts, self.snap_hom, self.snap_kinds, self.snap_bias)
-        return find_snap_in(data, mx, my, region, rv3d, ref=self.points[-1] if self.points else None)
+        res = find_snap_in(data, mx, my, region, rv3d, ref=self.points[-1] if self.points else None)
+        return self.own_snap(res, mx, my, region, rv3d)
+
+    def own_snap(self, res, mx, my, region, rv3d):
+        """Les points déjà posés dans la commande (sauf le dernier) sont accrochables (End), comme les sommets des segments
+        déjà tracés dans AutoCAD : on peut fermer sur le premier point, et le survoler l'acquiert pour SmartTrack (ses
+        lignes de repérage), sur la même polyligne comme sur une autre."""
+        pts = list(getattr(self, "points", ()) or ())[:-1]
+        if not pts or osnap("disable") or not osnap("end"):
+            return res
+        from .core import SNAP_RADIUS
+        best = None
+        R = SNAP_RADIUS * px_scale()
+        for q in pts:
+            sp = project_px(rv3d, region, q)
+            if sp is None:
+                continue
+            d = ((sp.x - mx) ** 2 + (sp.y - my) ** 2) ** 0.5
+            if d <= R and (best is None or d < best[0]):
+                best = (d, q, (sp.x, sp.y))
+        if best is None:
+            return res
+        if res is not None:
+            rd = ((res[1][0] - mx) ** 2 + (res[1][1] - my) ** 2) ** 0.5
+            if rd < best[0] - 0.5:
+                return res
+        return (best[1].copy(), best[2], 0)
 
     def update_cursor(self, context, event):
         if self.coord_pt is not None:
@@ -473,6 +499,9 @@ class DessinBase(bpy.types.Operator):
         elif (self.points and self.cur is not None and self.PLANAR and self.snap_screen is None and not self.track_lines
               and self.lock_allowed()):
             self.apply_ortho_polar(context, region, rv3d)
+        elif (self.points and self.cur is not None and self.PLANAR and self.snap_screen is None
+              and len(self.track_lines) == 1 and self.lock_allowed()):
+            self.polar_track_cross(context, region, rv3d, mx, my)
         self.grid_snap_on_line(context, region, rv3d)
         if (self.cur is not None and self.snap_screen is None and self.track_screen is None
                 and grid_snap_step(context) > 0.0):
@@ -548,6 +577,60 @@ class DessinBase(bpy.types.Operator):
             self.track_label = f"Polar {target % 360:g}°"
         sp = project_px(rv3d, region, self.cur)
         self.track_screen = (sp.x, sp.y) if sp is not None else None
+
+    def polar_track_cross(self, context, region, rv3d, mx, my):
+        """Croisement d'une ligne SmartTrack et d'une ligne Ortho / Polar issue du dernier point posé : le curseur s'y
+        accroche quand il passe à proximité, comme le repérage polaire combiné au repérage d'objet d'AutoCAD. Sans cela,
+        dès qu'une ligne SmartTrack apparaissait, la ligne Polar disparaissait et leur intersection était inatteignable."""
+        try:
+            st = context.scene.dessin
+            ortho, polar = st.ortho, st.polar
+        except (AttributeError, ReferenceError):
+            return
+        if not (ortho or polar) or len(self.points) in self.CORNER_STAGES:
+            return
+        u, v, n = plane_axes(self.axis)
+        O = self.points[-1]
+        T, k = self.track_lines[0]
+        dt = k if isinstance(k, Vector) else AXES3[k]
+        if dt.length < 1e-12:
+            return
+        dt = dt.normalized()
+        dirs = []
+        if ortho:
+            dirs = [(u.copy(), "Ortho"), (-u, "Ortho"), (v.copy(), "Ortho"), (-v, "Ortho")]
+        else:
+            inc = float(st.polar_angle)
+            if inc <= 1e-6:
+                return
+            for i in range(int(round(360.0 / inc))):
+                t = math.radians(i * inc)
+                dirs.append((u * math.cos(t) + v * math.sin(t), f"Polar {(i * inc) % 360:g}°"))
+        here = Vector((mx, my))
+        R = TRACK_RADIUS * px_scale(1.0)
+        best = None
+        for d, lab in dirs:
+            if abs(abs(d.normalized().dot(dt)) - 1.0) < 1e-6:
+                continue          # parallèle à la ligne de repérage : pas de croisement
+            res = geometry.intersect_line_line(O, O + d, T, T + dt)
+            if not res:
+                continue
+            q = res[0]
+            if (q - O).dot(d) <= 1e-9 or (q - res[1]).length > 1e-6 * max(1.0, (q - O).length):
+                continue          # derrière le dernier point, ou lignes qui ne se coupent pas (hors du plan)
+            sp = project_px(rv3d, region, q)
+            if sp is None:
+                continue
+            dd = (sp - here).length
+            if dd <= R and (best is None or dd < best[0]):
+                best = (dd, q, d, lab, sp)
+        if best is None:
+            return
+        _dd, q, d, lab, sp = best
+        self.cur = q
+        self.track_lines = [self.track_lines[0], (O, d.normalized())]
+        self.track_label = f"{self.track_label} ∩ {lab}" if self.track_label else lab
+        self.track_screen = (sp.x, sp.y)
 
     # ---- verrouillage d'axe (touches X / Y / Z) ----
     def lock_allowed(self):
